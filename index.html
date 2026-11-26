@@ -102,7 +102,7 @@ button:disabled{opacity:.4;cursor:not-allowed}
 <div id="drawer">
   <h3 style="margin:0">⚙ 설정 (개발용)</h3>
   <h4>조작</h4>
-  <div class="keys"><kbd>Space</kbd> 행 → 열 주사위 (같이 던지기 모드면 동시에)<br><kbd>E</kbd> 강화 주사위 — 다음 소환 유닛에 적용<br>보드 연출(선택·체이닝·강화)이 모두 끝나면 유닛이 전투 화면 진형으로 나갑니다.<br>전투 화면 유닛은 끌어서 자리 이동·교체. 같은 기물 3개 = 자동 합성(성급 +1) → 승급 창에서 다음 직업 선택 (<kbd>1</kbd> <kbd>2</kbd>)<br><kbd>F</kbd> 전투 시작 — 자동 전투. 끝나면 진형으로 돌아옴 (전투 중에는 진형 이동 잠금)</div>
+  <div class="keys"><kbd>Space</kbd> 행 → 열 주사위 (같이 던지기 모드면 동시에)<br><kbd>E</kbd> 강화 주사위 — 다음 소환 유닛에 적용<br>보드 연출(선택·체이닝·강화)이 모두 끝나면 유닛이 전투 화면 진형으로 나갑니다.<br>전투 화면 유닛은 끌어서 자리 이동·교체. 같은 기물 3개 = 자동 합성(성급 +1) → 승급 창에서 다음 직업 선택 (<kbd>1</kbd> <kbd>2</kbd>)<br><kbd>M</kbd> 소리 켜기/끄기 (전투 화면 왼쪽 위 🔊 버튼)<br><kbd>F</kbd> 전투 시작 — 자동 전투. 끝나면 진형으로 돌아옴 (전투 중에는 진형 이동 잠금)</div>
   <h4>적군 단계 (배치 미리보기)</h4><div id="levelSlot"></div>
   <h4>던지기 모드</h4><div id="modeSlot"></div>
   <h4>연출·주사위</h4><div id="settings"></div>
@@ -135,6 +135,7 @@ button:disabled{opacity:.4;cursor:not-allowed}
 <script src="js/sfx.js"></script>
 <script src="js/combat-sfx.js"></script>
 <script src="js/bgm.js"></script>
+<script src="js/sound-toggle.js"></script>
 <script src="js/settings.js"></script>
 <script>
 App.start();

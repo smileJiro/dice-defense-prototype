@@ -17,7 +17,8 @@
  *    build(ctx, out, t, o) — out에 노드를 연결해 소리를 만들고 길이(초)를 돌려줌 (합성음). App.audio.synth의 tone·noise를 쓰면 편함
  *    src — 오디오 파일 경로 (나중에 실제 효과음 파일로 바꿀 때. 불러오기 전/실패 시 build로 대신)
  *  재생: App.audio.play(name, {vol, pitch, pan, delay})
- *  제공: App.audio = { define, play, setVolume, getVolume, duck, unlock, synth, LAYERS, ctx(), bus(layer), stats() }
+ *  제공: App.audio = { define, play, setVolume, getVolume, setMuted(bool), isMuted(), duck, unlock, synth, LAYERS, ctx(), bus(layer), stats() }
+ *  보냄: audio:mute {muted}
  *  보냄: audio:ready {ctx} — 소리가 처음 켜졌을 때 (배경음 모듈이 이때 연주 시작)
  *  ※ 브라우저 정책상 첫 클릭·키 입력 뒤에 소리가 켜짐 (자동으로 처리) */
 (()=>{
@@ -59,13 +60,17 @@
 
   // ---- 볼륨 ----
   const curve=p=>Math.pow(p/100, 1.6); // 슬라이더(%) → 들리는 크기에 가깝게
-  function applyVolumes(){ if(!ctx) return; for(const k in LAYERS) buses[k].gain.setTargetAtTime(curve(vol[k]()), now(), 0.03); }
+  // 음소거: 볼륨 값은 그대로 두고 전체 레이어만 끔 (브라우저에 기억)
+  let muted=false; try{ muted=localStorage.getItem('coordDice.muted')==='1'; }catch(e){}
+  const level=k=>(k==='master' && muted) ? 0 : curve(vol[k]());
+  function applyVolumes(){ if(!ctx) return; for(const k in LAYERS) buses[k].gain.setTargetAtTime(level(k), now(), 0.03); }
+  function setMuted(m){ muted=!!m; try{ localStorage.setItem('coordDice.muted', muted?'1':'0'); }catch(e){} applyVolumes(); App.emit('audio:mute', {muted}); }
   function setVolume(layer, v01){ if(LAYERS[layer]) App.setSetting('vol_'+layer, Math.round(App.clamp(v01,0,1)*100)); }
   function getVolume(layer){ return LAYERS[layer] ? vol[layer]()/100 : 0; }
   App.on('settings:changed', ({key})=>{ if(String(key).startsWith('vol_')) applyVolumes(); });
   // 덕킹: layer 볼륨을 amount배로 잠깐 낮췄다가 dur초에 걸쳐 되돌림
   function duck(layer, amount, dur){
-    if(!ctx || !buses[layer]) return; const g=buses[layer].gain, t=now(), v=curve(vol[layer]());
+    if(!ctx || !buses[layer]) return; const g=buses[layer].gain, t=now(), v=level(layer);
     g.cancelScheduledValues(t); g.setTargetAtTime(v*amount, t, 0.02); g.setTargetAtTime(v, t+0.08, (dur||0.4)/3);
   }
 
@@ -141,7 +146,7 @@
     },
   };
 
-  App.audio={ define, play, setVolume, getVolume, duck, unlock, synth, LAYERS,
+  App.audio={ define, play, setVolume, getVolume, duck, unlock, synth, LAYERS, setMuted, isMuted:()=>muted,
     ctx:()=>ctx, bus:layer=>buses[layer]||null, // 음악처럼 보이스 관리 없이 직접 연주하는 모듈용 (audio:ready 뒤에 사용)
     stats:()=>{ prune(); return {state:ctx?ctx.state:'none', voices:voices.length, byName:voices.reduce((m,v)=>(m[v.name]=(m[v.name]||0)+1,m),{})}; } };
 })();
