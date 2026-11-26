@@ -43,7 +43,7 @@
     const enh=(u.enh||[]).filter(k=>App.enh && App.enh.byKey(k));
     const same=App.battle.units().filter(x=>x.type===u.type && (x.job||'')===(u.job||'') && x.star===u.star && !(App.jobs && x.star>=2 && !x.job)).length;
     return `<div class="hd">${src?`<img src="${src}" alt="">`:''}<div><div class="nm">${name}<span class="st">${'★'.repeat(u.star)}</span></div>
-        <div class="sub">${T.ico} ${T.name} 계열 · ${tier}${u.copy?' · 복제':''}</div><span class="tag">${s.role}</span></div></div>
+        <div class="sub">${T.ico} ${T.name} 계열 · ${tier}</div><span class="tag">${s.role}</span></div></div>
       ${grid([['체력',fmt(s.hp),s.hp>base.hp*sm+0.5],['공격',fmt(s.atk),s.atk>base.atk*sm+0.5],['방어',fmt(s.def),s.def>base.def],['공속',fmt(s.aspd)+'/초',s.aspd>base.aspd+0.01],
         ['사거리',s.range+'칸',s.range>base.range],['초당 피해',fmt(s.dps)], s.heal?['회복',fmt(s.heal)]:null])}
       ${enh.length?`<div class="row enh">강화 ${enh.map(k=>{ const f=App.enh.byKey(k); return `<i style="color:${f.color}">${f.ico} ${f.desc}</i>`; }).join('')}</div>`:''}

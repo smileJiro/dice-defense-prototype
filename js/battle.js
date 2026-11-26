@@ -47,7 +47,6 @@
 .bu .st{position:absolute;top:2px;left:4px;font-size:10px;color:#ffd84a;letter-spacing:-1px}
 .bu .e{position:absolute;bottom:2px;right:4px;font-size:10px}
 .bu .e i{font-style:normal}
-.bu.copy{border-style:dashed}
 /* 초상화 타일: 그림이 칸을 꽉 채우고, 이름은 아래 어두운 띠 위에 */
 .bu.hasPt{overflow:hidden;padding:0;border-width:2px}
 .bu .pt{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none;user-select:none}
@@ -55,7 +54,6 @@
 .bu.hasPt .st,.bu.hasPt .x,.bu.hasPt .e{z-index:2;text-shadow:0 0 3px #000,0 1px 2px #000}
 .bu.hasPt .st{background:rgba(0,0,0,.55);border-radius:5px;padding:0 3px}
 .bu.hasPt .e{bottom:auto;top:18px;right:3px;background:rgba(0,0,0,.55);border-radius:5px;padding:0 3px}
-.bu.hasPt.copy .pt{opacity:.75}
 .flyUnit img{width:100%;height:100%;object-fit:cover;border-radius:inherit}
 .bu.dragging{opacity:.25}
 .buGhost{position:fixed;z-index:70;pointer-events:none;transform:translate(-50%,-50%) scale(1.1);box-shadow:0 10px 24px rgba(0,0,0,.6);animation:none;cursor:grabbing}
@@ -84,7 +82,7 @@
   }
   function draw(u, isNew){
     const s=slotEl(u.slot); if(!s) return;
-    s.innerHTML=`<div class="bu s${u.star}${isNew?' new':''}${u.copy?' copy':''}${App.portrait?' hasPt':''}" data-uid="${u.uid}"${App.tooltip?'':` title="${look(u).name} ${'★'.repeat(u.star)}"`}>${unitHTML(u)}</div>`;
+    s.innerHTML=`<div class="bu s${u.star}${isNew?' new':''}${App.portrait?' hasPt':''}" data-uid="${u.uid}"${App.tooltip?'':` title="${look(u).name} ${'★'.repeat(u.star)}"`}>${unitHTML(u)}</div>`;
   }
   function redrawAll(){ slots().forEach(s=>s.innerHTML=''); units.forEach(u=>draw(u,false)); }
 
@@ -132,7 +130,7 @@
     });
     setTimeout(()=>{
       units=units.filter(u=>!rest.includes(u));
-      keep.star=Math.min(MAX_STAR, keep.star+1); keep.copy=false; keep.n=Math.max(keep.n||1, ...rest.map(r=>r.n||1));
+      keep.star=Math.min(MAX_STAR, keep.star+1); keep.n=Math.max(keep.n||1, ...rest.map(r=>r.n||1));
       keep.enh=[...new Set([...(keep.enh||[]), ...rest.flatMap(r=>r.enh||[])])].filter(k=>k!=='clone' && k!=='promote');
       draw(keep,true); const el=slotEl(keep.slot).firstChild; el.classList.add('mergeHit');
       const wrap=$('battle'), wb=wrap.getBoundingClientRect(), st=document.createElement('div');
@@ -198,7 +196,7 @@
     const base=sp.unit;
     add({...base}, from);
     // 복제: 같은 유닛(강화 포함)이 원본 옆에 하나 더 → 합성 재료가 됨
-    for(let i=0;i<sp.copies;i++) setTimeout(()=>add({...base, enh:[...base.enh], copy:true}, from), 160*(i+1));
+    for(let i=0;i<sp.copies;i++) setTimeout(()=>add({...base, enh:[...base.enh]}, from), 160*(i+1)); // 복제는 원본과 완전히 같은 유닛 (화면 표시도 같음)
   });
   App.onBoot(()=>{
     const b=$('battle'); if(!b) return;
