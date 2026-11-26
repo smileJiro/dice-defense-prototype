@@ -42,7 +42,8 @@
 /* 보드 강화 연출 */
 .cell.enhWave{animation:enhWave .75s ease-out both;animation-delay:var(--d)}
 @keyframes enhWave{0%{}35%{background:var(--ec);color:#111;transform:scale(1.1);box-shadow:0 0 20px var(--ec)}100%{}}
-#board.enhCharged{border-radius:10px;box-shadow:0 0 0 2px var(--ec),0 0 24px 4px var(--ecA);animation:enhAura 1.4s ease-in-out infinite}
+/* enhHold: 결과 연출 중 — 테두리 빛만 남기고 칸 색은 뺌 (선택·체이닝이 흰색으로 또렷하게 보이도록) */
+#board.enhCharged,#board.enhHold{border-radius:10px;box-shadow:0 0 0 2px var(--ec),0 0 24px 4px var(--ecA);animation:enhAura 1.4s ease-in-out infinite}
 @keyframes enhAura{50%{box-shadow:0 0 0 3px var(--ec),0 0 44px 12px var(--ecA)}}
 /* 충전 중: 보드 칸 전체가 그 강화 색으로 물듦 (무엇이 충전됐는지 보드만 봐도 알 수 있게) */
 #board.enhCharged .cell{border-color:var(--ecB);box-shadow:inset 0 0 0 300px var(--ecT)}
@@ -56,7 +57,7 @@
 .cell.enhApplied{animation:enhApply .9s cubic-bezier(.2,1.6,.4,1) backwards!important;z-index:6}
 @keyframes enhApply{0%{transform:scale(1.12)}12%{transform:scale(1.85);background:#fff;color:#111;box-shadow:0 0 0 6px #fff,0 0 70px 30px var(--ec)}35%{transform:scale(1.25);background:var(--ec);color:#111;box-shadow:0 0 0 4px #fff,0 0 40px 14px var(--ec)}55%{transform:scale(1.45)}100%{transform:scale(1.12);background:var(--ec);color:#111;box-shadow:0 0 0 3px #fff,0 0 26px 6px var(--ecA)}}
 /* 충전 해제: 보드 테두리 빛이 0.6초에 걸쳐 사라짐 */
-#board.enhOut{animation:enhOut .6s ease-out forwards}
+#board.enhOut{animation:enhOut var(--outT,.6s) ease-in forwards}
 @keyframes enhOut{0%{box-shadow:0 0 0 3px var(--ec),0 0 44px 12px var(--ecA)}100%{box-shadow:0 0 0 0 transparent,0 0 0 0 transparent}}
 .cell.enhGroup{animation:enhGroup .7s cubic-bezier(.2,1.7,.4,1) both!important;z-index:5}
 @keyframes enhGroup{0%{transform:scale(1)}15%{transform:scale(1.4);background:#fff;color:#111;box-shadow:0 0 0 3px #fff,0 0 36px 12px var(--ec)}40%{background:var(--ec);color:#111;transform:scale(.95)}100%{transform:scale(1)}}
@@ -83,14 +84,22 @@
   function renderFaces(live, on){
     $('enhFaces').innerHTML=FACES.map((f,i)=>`<div class="${on===i+1?'on':live===i+1?'live':''}" style="--fc:${f.color}" title="${f.desc}"><span class="n">${i+1}</span><b style="color:${on===i+1?'#111':f.color}">${f.ico}</b>${f.name}</div>`).join('');
   }
-  function renderCharges(){
+  // keepBoard: 충전은 썼지만 보드 테두리 빛은 아직 유지 (결과 연출 중 — 강화 흡수 때 테두리가 칸으로 빨려 들어가며 사라짐)
+  function renderCharges(keepBoard){
     const box=$('enhCharges'); if(!box) return;
     box.innerHTML=charges.map(k=>{ const f=byKey(k); return `<span style="--fc:${f.color}" title="${f.name}: ${f.desc}">${f.ico}</span>`; }).join('');
     const board=$('board');
-    if(charges.length){ const col=byKey(charges[charges.length-1]).color; setColor($('boardWrap'), col); board.classList.remove('enhOut'); board.classList.add('enhCharged'); }
-    else if(board.classList.contains('enhCharged')){ board.classList.remove('enhCharged'); board.classList.add('enhOut'); setTimeout(()=>board.classList.remove('enhOut'), 650); } // 빛이 서서히 사라짐
+    if(charges.length){ const col=byKey(charges[charges.length-1]).color; setColor($('boardWrap'), col); board.classList.remove('enhOut','enhHold'); board.classList.add('enhCharged'); }
+    else if(keepBoard){ if(board.classList.contains('enhCharged')){ board.classList.remove('enhCharged'); board.classList.add('enhHold'); } }
+    else drainBorder(650);
     // (강화를 다 쓴 뒤에도 그 결과의 연출이 끝날 때까진 색 유지 → 다음 굴림 시작 때 기본 금색으로)
     updateBtn();
+  }
+  // 보드 테두리 빛을 ms에 걸쳐 꺼뜨림 (충전 표시 해제)
+  function drainBorder(ms){
+    const board=$('board'); if(!board.classList.contains('enhCharged') && !board.classList.contains('enhHold')) return;
+    board.style.setProperty('--outT', (ms/1000)+'s');
+    board.classList.remove('enhCharged','enhHold'); board.classList.add('enhOut'); setTimeout(()=>{ board.classList.remove('enhOut'); board.style.removeProperty('--outT'); }, ms+50);
   }
   function updateBtn(){ const b=$('bEnh'); if(b){ b.disabled=!App.dice || !App.dice.ready || App.dice.rolling || charges.length>=MAX_CHARGE; b.innerHTML = charges.length>=MAX_CHARGE ? `강화 가득 (${MAX_CHARGE}/${MAX_CHARGE}) — 유닛을 생성하면 적용` : `✨ 강화 주사위 굴리기 <small>(E)</small>`; } }
   function roll(){ if(!App.dice || App.dice.rolling || charges.length>=MAX_CHARGE) return; App.dice.roll(DIE); }
@@ -106,13 +115,21 @@
   // 강화 하나 = 흡수 → 팡 → 쉼(afterEnhPop) → 다음 강화. 간격은 core.js의 App.TIMING (이펙트 속도 슬라이더를 따름 → 매번 새로 읽음)
   const sMs=()=>App.TIMING.absorb, gMs=()=>App.TIMING.absorb+App.TIMING.afterEnhPop;
   const add=(cls, color, style, life)=>{ const e=document.createElement('div'); e.className=cls; setColor(e,color); Object.entries(style).forEach(([k,v])=>k.startsWith('--')?e.style.setProperty(k,v):e.style[k]=v); $('boardWrap').appendChild(e); setTimeout(()=>e.remove(),life); return e; };
-  function suck(f, tgt){ // 보드 가장자리 → 결과 칸으로 빛 입자
+  // 흡수: 빛나는 보드 테두리가 입자로 부서져 결과 칸(대부분)과 연결된 칸들로 빨려 들어감
+  //   테두리는 지금 흡수되는 강화 색으로 바뀌고, 마지막 강화 때 입자와 함께 사라짐
+  function suck(f, tgt, cells, final){
     const g=App.board.geo, span=6*g.PITCH, SUCK_MS=sMs();
-    for(let n=0;n<22;n++){
-      const side=Math.floor(Math.random()*4);
-      const sx = side===0 ? g.OX+Math.random()*span : side===1 ? g.OX+span : side===2 ? g.OX+Math.random()*span : g.OX;
-      const sy = side===0 ? g.OY : side===1 ? g.OY+Math.random()*span : side===2 ? g.OY+span : g.OY+Math.random()*span;
-      add('enhSpark', f.color, {left:(sx-5)+'px', top:(sy-5)+'px', '--dx':(tgt.x-sx)+'px', '--dy':(tgt.y-sy)+'px', '--t':(SUCK_MS/1000*(0.75+Math.random()*0.25))+'s'}, SUCK_MS+60);
+    setColor($('boardWrap'), f.color);
+    if(final) drainBorder(SUCK_MS);
+    const dests=(cells||[]).map(cl=>App.board.center(cl.r,cl.c));
+    const N=final?40:28;
+    for(let n=0;n<N;n++){
+      // 출발점: 테두리 위를 고르게 (둘레를 따라 n번째 위치 + 약간 흔들림)
+      const t=((n+Math.random()*0.6)/N)*4, side=Math.floor(t)%4, u=(t%1)*span;
+      const sx = side===0 ? g.OX+u : side===1 ? g.OX+span : side===2 ? g.OX+span-u : g.OX;
+      const sy = side===0 ? g.OY : side===1 ? g.OY+u : side===2 ? g.OY+span : g.OY+span-u;
+      const d = dests.length && Math.random()<0.35 ? dests[Math.floor(Math.random()*dests.length)] : tgt;
+      add('enhSpark', f.color, {left:(sx-5)+'px', top:(sy-5)+'px', '--dx':(d.x-sx)+'px', '--dy':(d.y-sy)+'px', '--t':(SUCK_MS/1000*(0.7+Math.random()*0.3))+'s'}, SUCK_MS+60);
     }
   }
   function pop(f, tgt, el, power, final){ // power 1~ : 강화 순서가 뒤일수록 큼
@@ -160,14 +177,14 @@
     cells=cells||[{r:r-1,c:c-1}];
     keys.forEach((k,ki)=>{
       const f=byKey(k), final=ki===keys.length-1;
-      setTimeout(()=>{ if(!alive()) return; suck(f, tgt); setTimeout(()=>{ if(!alive()) return; pop(f, tgt, el, ki+1, final); groupPop(f, cells, r-1, c-1, ki+1); }, SUCK_MS); }, ki*GAP_MS);
+      setTimeout(()=>{ if(!alive()) return; suck(f, tgt, cells, final); setTimeout(()=>{ if(!alive()) return; pop(f, tgt, el, ki+1, final); groupPop(f, cells, r-1, c-1, ki+1); }, SUCK_MS); }, ki*GAP_MS);
     });
     setTimeout(()=>{ if(alive()) cells.forEach(cl=>App.board.el(cl.r,cl.c).classList.remove('enhGroup')); }, keys.length*GAP_MS+SUCK_MS+900);
     // 강화가 2개 이상이면 마지막에 큰 문구 — 연결 콤보 문구(보드 가운데 위쪽)와 겹치지 않게 아래쪽에
     if(keys.length>1) setTimeout(()=>{ if(!alive()) return; const g=App.board.geo, b=add('enhBig', byKey(keys[keys.length-1]).color, {top:(g.OY+3.9*g.PITCH)+'px', fontSize:'32px'}, 1350); b.textContent=`✨ ${keys.length}중 강화!`; }, (keys.length-1)*GAP_MS+SUCK_MS+120);
     setTimeout(()=>{ if(alive()) el.classList.remove('enhApplied'); }, keys.length*GAP_MS+SUCK_MS+1000);
   }
-  function clearFx(){ fxId++; document.querySelectorAll('.cell.enhApplied,.cell.enhGroup,.cell.enhTinted').forEach(e=>e.classList.remove('enhApplied','enhGroup','enhTinted')); document.querySelectorAll('.enhTag,.enhBig').forEach(e=>e.remove()); }
+  function clearFx(){ fxId++; if(!charges.length) drainBorder(300); /* 결과 연출이 끝나기 전에 다시 굴리면 남은 테두리 정리 */ document.querySelectorAll('.cell.enhApplied,.cell.enhGroup,.cell.enhTinted').forEach(e=>e.classList.remove('enhApplied','enhGroup','enhTinted')); document.querySelectorAll('.enhTag,.enhBig').forEach(e=>e.remove()); }
 
   App.on('roll:start', ({i})=>{ clearFx(); plan=null; App.fxColor(); if(i===DIE){ rolling=true; renderFaces(null,null); } updateBtn(); });
   App.on('board:changed', clearFx);
@@ -185,7 +202,7 @@
   //   터질 때마다 연결된 칸 전체가 그 강화 색으로 바뀌며 같이 튐 (연결이 없으면 결과 칸에서 바로)
   App.on('result', ({r,c})=>{
     if(!charges.length) return;
-    const keys=[...charges]; charges=[]; renderCharges();
+    const keys=[...charges]; charges=[]; renderCharges(true); // 테두리 빛은 강화 흡수 때까지 유지
     App.sayMore(` <b>✨ ${keys.map(k=>byKey(k).ico+' '+byKey(k).name).join(' · ')} 적용</b>`);
     const id=fxId;
     setTimeout(()=>{ // 같은 result에서 chain.js가 보내는 chain:plan을 받은 뒤 일정 결정 (chain.js가 없으면 바로)
