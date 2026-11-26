@@ -23,7 +23,7 @@
 | | `uiscale.js` | 화면 전체 배율 (창 크기에 맞춰 자동) |
 | 소환 | `board.js` · `board-edit.js` | 소환 보드 · 보드 편집(개발용) |
 | | `dice3d.js` · `round.js` · `cursor.js` | 3D 주사위 · 굴리기 순서 · 커서 |
-| | `chain.js` · `enhance.js` | 체이닝 · 강화 주사위 |
+| | `chain.js` · `chain-view.js` · `enhance.js` | 체이닝 · 체인 묶음 표시 · 강화 주사위 |
 | 진형 | `battle.js` · `promote.js` · `portraits.js` | 진형·합성 · 승급 창·직업 트리 · 초상화 |
 | | `enemies.js` · `stats.js` · `tooltip.js` | 적 배치 · 능력치 계산 · 툴팁 |
 | 전투 | `attacks.js` | 직업·적별 기본 공격 정의 (데이터) |
