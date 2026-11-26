@@ -16,7 +16,7 @@
  *  유닛은 스테이지·라운드가 지나도 그대로 남음 (전투마다 체력은 가득 찬 상태로 시작)
  *  받음: combat:start · combat:end · gold:add {n, reason} · 버튼 상태가 바뀌는 이벤트들
  *  보냄: game:stage {stage, run} · game:round {round} · game:phase {phase} · gold:changed {gold, delta, reason} · game:over {win}
- *  제공: App.game = { state(), run(), COST, restart(), next(), Stage, Run, ROUND_LAYOUT, ROUNDS }
+ *  제공: App.game = { state(), run(), COST, restart(), next(), spend(n), refund(n), Stage, Run, ROUND_LAYOUT, ROUNDS }
  *  필요: App.enemies(LEVELS = 전투 레벨 순서) · App.battle · App.combat / 있으면 사용: App.round, App.enh, App.board, shop.js */
 (()=>{
   const $=App.$;
@@ -48,7 +48,10 @@
 
   let run=new Run();
   App.game={ state:()=>({stage:run.idx+1, id:run.current.id, round:run.current.round, type:run.current.type, gold:run.gold, hp:run.hp, phase:run.phase, total:run.stages.length}),
-    run:()=>run, COST, restart, next:()=>advance(), Stage, Run, ROUND_LAYOUT, ROUNDS };
+    run:()=>run, COST, restart, next:()=>advance(), Stage, Run, ROUND_LAYOUT, ROUNDS,
+    // 골드 쓰기 (상점 구매 등): 모자라면 false + 골드 흔들림 / refund: 환불 (보상 훅을 거치지 않음)
+    spend:(n, reason)=>{ if(run.gold<n){ short(); return false; } addGold(-n, reason||'spend'); return true; },
+    refund:(n, reason)=>{ run.gold+=n; render('gold'); App.emit('gold:changed', {gold:run.gold, delta:n, reason:reason||'refund'}); App.emit('gate:changed'); } };
 
   App.injectCSS(`
 @keyframes goldShort{0%,100%{transform:none}25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
