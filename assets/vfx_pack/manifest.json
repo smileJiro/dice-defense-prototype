@@ -1,0 +1,879 @@
+[
+  {
+    "id": "hit_small",
+    "file": "common/hit_small.png",
+    "category": "common",
+    "frameW": 256,
+    "frameH": 256,
+    "frames": 8,
+    "fps": 18,
+    "loop": false,
+    "facing": "none",
+    "anchor": [
+      0.5,
+      0.5
+    ],
+    "usedBy": [
+      "전체"
+    ],
+    "notes": "짧고 단단한 금속 불티"
+  },
+  {
+    "id": "hit_crit",
+    "file": "common/hit_crit.png",
+    "category": "common",
+    "frameW": 256,
+    "frameH": 256,
+    "frames": 8,
+    "fps": 18,
+    "loop": false,
+    "facing": "none",
+    "anchor": [
+      0.5,
+      0.5
+    ],
+    "usedBy": [
+      "전체"
+    ],
+    "notes": "굵은 금빛 섬광과 적갈색 파편"
+  },
+  {
+    "id": "death",
+    "file": "common/death.png",
+    "category": "common",
+    "frameW": 256,
+    "frameH": 256,
+    "frames": 8,
+    "fps": 12,
+    "loop": false,
+    "facing": "none",
+    "anchor": [
+      0.5,
+      0.5
+    ],
+    "usedBy": [
+      "전체"
+    ],
+    "notes": "옅은 재가 갈라져 위로 흩어짐"
+  },
+  {
+    "id": "spawn",
+    "file": "common/spawn.png",
+    "category": "common",
+    "frameW": 256,
+    "frameH": 256,
+    "frames": 8,
+    "fps": 12,
+    "loop": false,
+    "facing": "none",
+    "anchor": [
+      0.5,
+      0.5
+    ],
+    "usedBy": [
+      "아군",
+      "전체"
+    ],
+    "notes": "착지점에서 낮게 퍼지는 먼지 고리"
+  },
+  {
+    "id": "slash",
+    "file": "melee/slash.png",
+    "category": "melee",
+    "frameW": 256,
+    "frameH": 256,
+    "frames": 8,
+    "fps": 18,
+    "loop": false,
+    "facing": "right",
+    "anchor": [
+      0.5,
+      0.5
+    ],
+    "usedBy": [
+      "전사",
+      "검성",
+      "고블린"
+    ],
+    "notes": "오른쪽을 가르는 은빛 검흔"
+  },
+  {
+    "id": "slash_heavy",
+    "file": "melee/slash_heavy.png",
+    "category": "melee",
+    "frameW": 256,
+    "frameH": 256,
+    "frames": 8,
+    "fps": 12,
+    "loop": false,
+    "facing": "right",
+    "anchor": [
+      0.5,
+      0.5
+    ],
+    "usedBy": [
+      "광전사",
+      "오크 대장"
+    ],
+    "notes": "묵직한 호를 따라 내려찍고 튀는 돌가루"
+  },
+  {
+    "id": "arrow",
+    "file": "projectiles/arrow.png",
+    "category": "projectile",
+    "frameW": 256,
+    "frameH": 256,
+    "frames": 12,
+    "fps": 12,
+    "loop": true,
+    "facing": "right",
+    "anchor": [
+      0.5,
+      0.5
+    ],
+    "usedBy": [
+      "궁수",
+      "저격수",
+      "해골 궁수"
+    ],
+    "notes": "오른쪽으로 비행하는 나무 화살"
+  },
+  {
+    "id": "arrow_impact",
+    "file": "impacts/arrow_impact.png",
+    "category": "impact",
+    "frameW": 256,
+    "frameH": 256,
+    "frames": 8,
+    "fps": 12,
+    "loop": false,
+    "facing": "none",
+    "anchor": [
+      0.5,
+      0.5
+    ],
+    "usedBy": [
+      "궁수",
+      "저격수",
+      "해골 궁수"
+    ],
+    "notes": "명중점에서 부러져 튀는 나무 파편"
+  },
+  {
+    "id": "pierce_bolt",
+    "file": "projectiles/pierce_bolt.png",
+    "category": "projectile",
+    "frameW": 256,
+    "frameH": 256,
+    "frames": 12,
+    "fps": 12,
+    "loop": true,
+    "facing": "right",
+    "anchor": [
+      0.5,
+      0.5
+    ],
+    "usedBy": [
+      "석궁장인"
+    ],
+    "notes": "청록색 궤적을 끌고 가는 강철 볼트"
+  },
+  {
+    "id": "arrow_volley",
+    "file": "projectiles/arrow_volley.png",
+    "category": "projectile",
+    "frameW": 512,
+    "frameH": 512,
+    "frames": 12,
+    "fps": 12,
+    "loop": false,
+    "facing": "right",
+    "anchor": [
+      0.5,
+      0.5
+    ],
+    "usedBy": [
+      "폭풍궁수"
+    ],
+    "notes": "푸른 돌풍에 실린 부채꼴 일제 사격"
+  },
+  {
+    "id": "block",
+    "file": "melee/block.png",
+    "category": "melee",
+    "frameW": 256,
+    "frameH": 256,
+    "frames": 8,
+    "fps": 18,
+    "loop": false,
+    "facing": "none",
+    "anchor": [
+      0.5,
+      0.5
+    ],
+    "usedBy": [
+      "기사",
+      "수호기사"
+    ],
+    "notes": "방패 가장자리에서 튀는 방어 불꽃"
+  },
+  {
+    "id": "guard_shield",
+    "file": "support/guard_shield.png",
+    "category": "support",
+    "frameW": 256,
+    "frameH": 256,
+    "frames": 12,
+    "fps": 12,
+    "loop": true,
+    "facing": "none",
+    "anchor": [
+      0.5,
+      0.5
+    ],
+    "usedBy": [
+      "수호기사"
+    ],
+    "notes": "얼굴이 보이도록 속을 비운 강철빛 방벽"
+  },
+  {
+    "id": "fireball",
+    "file": "projectiles/fireball.png",
+    "category": "projectile",
+    "frameW": 256,
+    "frameH": 256,
+    "frames": 12,
+    "fps": 12,
+    "loop": true,
+    "facing": "right",
+    "anchor": [
+      0.5,
+      0.5
+    ],
+    "usedBy": [
+      "화염술사",
+      "폭염술사",
+      "대마법사"
+    ],
+    "notes": "주황빛 심지에서 뒤로 흐르는 화염"
+  },
+  {
+    "id": "fire_explosion",
+    "file": "impacts/fire_explosion.png",
+    "category": "impact",
+    "frameW": 512,
+    "frameH": 512,
+    "frames": 12,
+    "fps": 12,
+    "loop": false,
+    "facing": "none",
+    "anchor": [
+      0.5,
+      0.5
+    ],
+    "usedBy": [
+      "화염술사",
+      "폭염술사",
+      "대마법사"
+    ],
+    "notes": "짧게 솟구친 뒤 넓게 번지는 화염"
+  },
+  {
+    "id": "frost_shard",
+    "file": "projectiles/frost_shard.png",
+    "category": "projectile",
+    "frameW": 256,
+    "frameH": 256,
+    "frames": 12,
+    "fps": 12,
+    "loop": true,
+    "facing": "right",
+    "anchor": [
+      0.5,
+      0.5
+    ],
+    "usedBy": [
+      "빙결술사",
+      "서리군주"
+    ],
+    "notes": "예리한 오른쪽 끝과 파란 결정 꼬리"
+  },
+  {
+    "id": "frost_impact",
+    "file": "impacts/frost_impact.png",
+    "category": "impact",
+    "frameW": 256,
+    "frameH": 256,
+    "frames": 8,
+    "fps": 12,
+    "loop": false,
+    "facing": "none",
+    "anchor": [
+      0.5,
+      0.5
+    ],
+    "usedBy": [
+      "빙결술사",
+      "서리군주"
+    ],
+    "notes": "명중과 함께 갈라지는 얼음 파편"
+  },
+  {
+    "id": "ice_burst",
+    "file": "impacts/ice_burst.png",
+    "category": "impact",
+    "frameW": 512,
+    "frameH": 512,
+    "frames": 12,
+    "fps": 12,
+    "loop": false,
+    "facing": "none",
+    "anchor": [
+      0.5,
+      0.5
+    ],
+    "usedBy": [
+      "서리군주"
+    ],
+    "notes": "중심을 둘러싸며 돋아나는 얼음 결정"
+  },
+  {
+    "id": "burn",
+    "file": "status/burn.png",
+    "category": "status",
+    "frameW": 256,
+    "frameH": 256,
+    "frames": 12,
+    "fps": 12,
+    "loop": true,
+    "facing": "none",
+    "anchor": [
+      0.5,
+      0.5
+    ],
+    "usedBy": [
+      "폭염술사",
+      "광신도"
+    ],
+    "notes": "초상 양옆에서 타오르는 불길"
+  },
+  {
+    "id": "holy_orb",
+    "file": "projectiles/holy_orb.png",
+    "category": "projectile",
+    "frameW": 256,
+    "frameH": 256,
+    "frames": 12,
+    "fps": 12,
+    "loop": true,
+    "facing": "right",
+    "anchor": [
+      0.5,
+      0.5
+    ],
+    "usedBy": [
+      "심판관",
+      "성전사"
+    ],
+    "notes": "금빛 핵 뒤로 이어지는 짧은 꼬리"
+  },
+  {
+    "id": "holy_impact",
+    "file": "impacts/holy_impact.png",
+    "category": "impact",
+    "frameW": 256,
+    "frameH": 256,
+    "frames": 8,
+    "fps": 12,
+    "loop": false,
+    "facing": "none",
+    "anchor": [
+      0.5,
+      0.5
+    ],
+    "usedBy": [
+      "심판관",
+      "성전사"
+    ],
+    "notes": "상앗빛 중심에서 뻗는 태양 광선"
+  },
+  {
+    "id": "heal",
+    "file": "support/heal.png",
+    "category": "support",
+    "frameW": 256,
+    "frameH": 256,
+    "frames": 8,
+    "fps": 12,
+    "loop": false,
+    "facing": "none",
+    "anchor": [
+      0.5,
+      0.5
+    ],
+    "usedBy": [
+      "치유사",
+      "성기사"
+    ],
+    "notes": "아래에서 위로 올라오는 녹금빛 입자"
+  },
+  {
+    "id": "heal_aoe",
+    "file": "support/heal_aoe.png",
+    "category": "support",
+    "frameW": 512,
+    "frameH": 512,
+    "frames": 12,
+    "fps": 12,
+    "loop": false,
+    "facing": "none",
+    "anchor": [
+      0.5,
+      0.5
+    ],
+    "usedBy": [
+      "대주교"
+    ],
+    "notes": "금빛과 생명색의 고리가 넓어지는 회복"
+  },
+  {
+    "id": "holy_pillar",
+    "file": "impacts/holy_pillar.png",
+    "category": "impact",
+    "frameW": 512,
+    "frameH": 512,
+    "frames": 12,
+    "fps": 12,
+    "loop": false,
+    "facing": "none",
+    "anchor": [
+      0.5,
+      0.5
+    ],
+    "usedBy": [
+      "성전사",
+      "심판관"
+    ],
+    "notes": "위에서 아래로 내리꽂히는 신성한 빛"
+  },
+  {
+    "id": "revive",
+    "file": "support/revive.png",
+    "category": "support",
+    "frameW": 256,
+    "frameH": 256,
+    "frames": 8,
+    "fps": 12,
+    "loop": false,
+    "facing": "none",
+    "anchor": [
+      0.5,
+      0.5
+    ],
+    "usedBy": [
+      "생명술사"
+    ],
+    "notes": "두 잎이 위로 펼쳐지는 부활의 빛"
+  },
+  {
+    "id": "warcry_aura",
+    "file": "support/warcry_aura.png",
+    "category": "support",
+    "frameW": 512,
+    "frameH": 512,
+    "frames": 12,
+    "fps": 12,
+    "loop": true,
+    "facing": "none",
+    "anchor": [
+      0.5,
+      0.5
+    ],
+    "usedBy": [
+      "전쟁군주"
+    ],
+    "notes": "주변을 두르는 붉은색과 금색의 전투 함성"
+  },
+  {
+    "id": "time_warp",
+    "file": "status/time_warp.png",
+    "category": "status",
+    "frameW": 256,
+    "frameH": 256,
+    "frames": 12,
+    "fps": 12,
+    "loop": true,
+    "facing": "none",
+    "anchor": [
+      0.5,
+      0.5
+    ],
+    "usedBy": [
+      "시간술사"
+    ],
+    "notes": "모래시계 주위를 맴도는 시간의 고리"
+  },
+  {
+    "id": "dispel",
+    "file": "impacts/dispel.png",
+    "category": "impact",
+    "frameW": 256,
+    "frameH": 256,
+    "frames": 8,
+    "fps": 12,
+    "loop": false,
+    "facing": "none",
+    "anchor": [
+      0.5,
+      0.5
+    ],
+    "usedBy": [
+      "퇴마사"
+    ],
+    "notes": "보랏빛 봉인이 갈라지며 사라짐"
+  },
+  {
+    "id": "frozen",
+    "file": "status/frozen.png",
+    "category": "status",
+    "frameW": 256,
+    "frameH": 256,
+    "frames": 12,
+    "fps": 12,
+    "loop": true,
+    "facing": "none",
+    "anchor": [
+      0.5,
+      0.5
+    ],
+    "usedBy": [
+      "빙결술사",
+      "서리군주"
+    ],
+    "notes": "초상 가장자리를 붙잡은 서리 결정"
+  },
+  {
+    "id": "slow",
+    "file": "status/slow.png",
+    "category": "status",
+    "frameW": 256,
+    "frameH": 256,
+    "frames": 12,
+    "fps": 12,
+    "loop": true,
+    "facing": "none",
+    "anchor": [
+      0.5,
+      0.5
+    ],
+    "usedBy": [
+      "빙결술사",
+      "시간술사"
+    ],
+    "notes": "차갑게 맺히는 시간 지연의 문양"
+  },
+  {
+    "id": "stun",
+    "file": "status/stun.png",
+    "category": "status",
+    "frameW": 256,
+    "frameH": 256,
+    "frames": 12,
+    "fps": 12,
+    "loop": true,
+    "facing": "none",
+    "anchor": [
+      0.5,
+      0.5
+    ],
+    "usedBy": [
+      "전체"
+    ],
+    "notes": "금빛 별이 맴도는 기절 표시"
+  },
+  {
+    "id": "enrage",
+    "file": "status/enrage.png",
+    "category": "status",
+    "frameW": 256,
+    "frameH": 256,
+    "frames": 12,
+    "fps": 12,
+    "loop": true,
+    "facing": "none",
+    "anchor": [
+      0.5,
+      0.5
+    ],
+    "usedBy": [
+      "오크 대장"
+    ],
+    "notes": "안쪽을 감싸며 치솟는 붉은 분노"
+  },
+  {
+    "id": "boss_slam",
+    "file": "boss/boss_slam.png",
+    "category": "boss",
+    "frameW": 512,
+    "frameH": 512,
+    "frames": 12,
+    "fps": 12,
+    "loop": false,
+    "facing": "right",
+    "anchor": [
+      0.5,
+      0.5
+    ],
+    "usedBy": [
+      "오크 대장"
+    ],
+    "notes": "오른쪽으로 갈라지며 퍼지는 망치 충격파"
+  },
+  {
+    "id": "boss_enrage_aura",
+    "file": "boss/boss_enrage_aura.png",
+    "category": "boss",
+    "frameW": 512,
+    "frameH": 512,
+    "frames": 12,
+    "fps": 12,
+    "loop": true,
+    "facing": "none",
+    "anchor": [
+      0.5,
+      0.5
+    ],
+    "usedBy": [
+      "오크 대장"
+    ],
+    "notes": "체력 절반 이하에서 맥동하는 붉은 뿔 고리"
+  },
+  {
+    "id": "icon_atk_up",
+    "file": "icons/icon_atk_up.png",
+    "category": "icon",
+    "frameW": 128,
+    "frameH": 128,
+    "frames": 1,
+    "fps": 0,
+    "loop": false,
+    "facing": "none",
+    "anchor": [
+      0.5,
+      0.5
+    ],
+    "usedBy": [
+      "전체"
+    ],
+    "notes": "공격력 증가"
+  },
+  {
+    "id": "icon_def_up",
+    "file": "icons/icon_def_up.png",
+    "category": "icon",
+    "frameW": 128,
+    "frameH": 128,
+    "frames": 1,
+    "fps": 0,
+    "loop": false,
+    "facing": "none",
+    "anchor": [
+      0.5,
+      0.5
+    ],
+    "usedBy": [
+      "전체"
+    ],
+    "notes": "방어력 증가"
+  },
+  {
+    "id": "icon_spd_up",
+    "file": "icons/icon_spd_up.png",
+    "category": "icon",
+    "frameW": 128,
+    "frameH": 128,
+    "frames": 1,
+    "fps": 0,
+    "loop": false,
+    "facing": "none",
+    "anchor": [
+      0.5,
+      0.5
+    ],
+    "usedBy": [
+      "전체"
+    ],
+    "notes": "공격 속도 증가"
+  },
+  {
+    "id": "icon_heal_over_time",
+    "file": "icons/icon_heal_over_time.png",
+    "category": "icon",
+    "frameW": 128,
+    "frameH": 128,
+    "frames": 1,
+    "fps": 0,
+    "loop": false,
+    "facing": "none",
+    "anchor": [
+      0.5,
+      0.5
+    ],
+    "usedBy": [
+      "전체"
+    ],
+    "notes": "지속 회복"
+  },
+  {
+    "id": "icon_shield",
+    "file": "icons/icon_shield.png",
+    "category": "icon",
+    "frameW": 128,
+    "frameH": 128,
+    "frames": 1,
+    "fps": 0,
+    "loop": false,
+    "facing": "none",
+    "anchor": [
+      0.5,
+      0.5
+    ],
+    "usedBy": [
+      "전체"
+    ],
+    "notes": "보호막"
+  },
+  {
+    "id": "icon_burn",
+    "file": "icons/icon_burn.png",
+    "category": "icon",
+    "frameW": 128,
+    "frameH": 128,
+    "frames": 1,
+    "fps": 0,
+    "loop": false,
+    "facing": "none",
+    "anchor": [
+      0.5,
+      0.5
+    ],
+    "usedBy": [
+      "전체"
+    ],
+    "notes": "화상"
+  },
+  {
+    "id": "icon_frozen",
+    "file": "icons/icon_frozen.png",
+    "category": "icon",
+    "frameW": 128,
+    "frameH": 128,
+    "frames": 1,
+    "fps": 0,
+    "loop": false,
+    "facing": "none",
+    "anchor": [
+      0.5,
+      0.5
+    ],
+    "usedBy": [
+      "전체"
+    ],
+    "notes": "빙결"
+  },
+  {
+    "id": "icon_slow",
+    "file": "icons/icon_slow.png",
+    "category": "icon",
+    "frameW": 128,
+    "frameH": 128,
+    "frames": 1,
+    "fps": 0,
+    "loop": false,
+    "facing": "none",
+    "anchor": [
+      0.5,
+      0.5
+    ],
+    "usedBy": [
+      "전체"
+    ],
+    "notes": "둔화"
+  },
+  {
+    "id": "icon_stun",
+    "file": "icons/icon_stun.png",
+    "category": "icon",
+    "frameW": 128,
+    "frameH": 128,
+    "frames": 1,
+    "fps": 0,
+    "loop": false,
+    "facing": "none",
+    "anchor": [
+      0.5,
+      0.5
+    ],
+    "usedBy": [
+      "전체"
+    ],
+    "notes": "기절"
+  },
+  {
+    "id": "icon_enrage",
+    "file": "icons/icon_enrage.png",
+    "category": "icon",
+    "frameW": 128,
+    "frameH": 128,
+    "frames": 1,
+    "fps": 0,
+    "loop": false,
+    "facing": "none",
+    "anchor": [
+      0.5,
+      0.5
+    ],
+    "usedBy": [
+      "오크 대장"
+    ],
+    "notes": "분노"
+  },
+  {
+    "id": "fireball_red",
+    "file": "projectiles/fireball_red.png",
+    "category": "projectile",
+    "frameW": 256,
+    "frameH": 256,
+    "frames": 12,
+    "fps": 12,
+    "loop": true,
+    "facing": "right",
+    "anchor": [
+      0.5,
+      0.5
+    ],
+    "usedBy": [
+      "광신도"
+    ],
+    "notes": "광신도가 쏘는 진홍색 불덩이"
+  },
+  {
+    "id": "fire_explosion_red",
+    "file": "impacts/fire_explosion_red.png",
+    "category": "impact",
+    "frameW": 512,
+    "frameH": 512,
+    "frames": 12,
+    "fps": 12,
+    "loop": false,
+    "facing": "none",
+    "anchor": [
+      0.5,
+      0.5
+    ],
+    "usedBy": [
+      "광신도"
+    ],
+    "notes": "광신도의 붉은 화염 폭발"
+  }
+]
