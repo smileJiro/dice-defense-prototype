@@ -1,8 +1,8 @@
 'use strict';
 /* board.js — 6×6 보드 (기본: 유닛 4종 각 9칸, 차분한 단색 디자인) · 행/열 번호
  *  배치는 브라우저에 저장돼 새로고침해도 유지됨 (board-edit.js로 직접 편집 가능, 같은 직군 중복 허용)
- *  제공: App.board = { TYPES, type(r,c), el(r,c), center(r,c), geo, shuffle(), set(r,c,k), setGrid(grid), counts() }   (r,c는 0~5)
- *  보냄: board:changed
+ *  제공: App.board = { TYPES, type(r,c), el(r,c), center(r,c), geo, shuffle(), set(r,c,k), setGrid(grid), counts(), resetCells() }   (r,c는 0~5)
+ *  보냄: board:changed     받음: roll:start (칸 색·연출 상태 초기화)
  *  필요: #boardWrap 안의 #board, #legend, 보드 섞기 버튼(#bShuffle, 없어도 됨) */
 (()=>{
   // 아이콘은 모두 같은 톤의 단색 기호 (보드가 튀지 않게). ︎ = 컬러 이모지가 아닌 글자 모양으로 고정
@@ -62,8 +62,14 @@
     const n=counts();
     if($('legend')) $('legend').innerHTML=Object.entries(TYPES).map(([k,t])=>`<span><b>${t.ico}</b>${t.name} ${n[k]}칸</span>`).join('');
   }
+  // 칸 연출 상태 초기화: 다른 모듈(체이닝·강화·커서)이 칸에 남긴 클래스와 색 변수(--ec 등)를 모두 지우고 기본 모습으로
+  // 주사위를 새로 굴릴 때 한 번 실행 (이전 결과의 색이 다음 회차까지 남지 않게)
+  function resetCells(){
+    for(let r=0;r<6;r++) for(let c=0;c<6;c++){ const el=$(`c${r}_${c}`); if(el){ el.className='cell'; el.style.cssText=''; } }
+  }
+  App.on('roll:start', resetCells); // (커서 모듈이 이어서 굴리는 동안의 표시를 다시 그림)
   App.board={
-    TYPES, geo, shuffle, set, setGrid, counts,
+    TYPES, geo, shuffle, set, setGrid, counts, resetCells,
     type:(r,c)=>grid[r][c],
     el:(r,c)=>$(`c${r}_${c}`),
     center:(r,c)=>({x:geo.OX+c*geo.PITCH+geo.CELL/2, y:geo.OY+r*geo.PITCH+geo.CELL/2}),
