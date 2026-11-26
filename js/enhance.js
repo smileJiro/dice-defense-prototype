@@ -186,7 +186,11 @@
   }
   function clearFx(){ fxId++; if(!charges.length) drainBorder(300); /* 결과 연출이 끝나기 전에 다시 굴리면 남은 테두리 정리 */ document.querySelectorAll('.cell.enhApplied,.cell.enhGroup,.cell.enhTinted').forEach(e=>e.classList.remove('enhApplied','enhGroup','enhTinted')); document.querySelectorAll('.enhTag,.enhBig').forEach(e=>e.remove()); }
 
-  App.on('roll:start', ({i})=>{ clearFx(); plan=null; App.fxColor(); if(i===DIE){ rolling=true; renderFaces(null,null); } updateBtn(); });
+  App.on('roll:start', ({i})=>{
+    if(App.isBoardRoll(i)){ clearFx(); plan=null; App.fxColor(); } // 강화 주사위는 이전 결과 화면(체인 색·강화 색)을 그대로 둠
+    if(i===DIE){ rolling=true; renderFaces(null,null); }
+    updateBtn();
+  });
   App.on('board:changed', clearFx);
   App.on('die:live', ({i,val})=>{ if(i!==DIE) return; renderFaces(val,null); App.emit('cursor:move', {i:DIE, val}); });
   App.on('die:settled', ({i,val})=>{

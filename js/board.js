@@ -67,7 +67,7 @@
   function resetCells(){
     for(let r=0;r<6;r++) for(let c=0;c<6;c++){ const el=$(`c${r}_${c}`); if(el){ el.className='cell'; el.style.cssText=''; } }
   }
-  App.on('roll:start', resetCells); // (커서 모듈이 이어서 굴리는 동안의 표시를 다시 그림)
+  App.on('roll:start', ({i})=>{ if(App.isBoardRoll(i)) resetCells(); }); // 행·열 주사위 때만 (강화 주사위는 이전 결과 화면 유지) · 커서 모듈이 이어서 굴리는 동안의 표시를 다시 그림
   App.board={
     TYPES, geo, shuffle, set, setGrid, counts, resetCells,
     type:(r,c)=>grid[r][c],

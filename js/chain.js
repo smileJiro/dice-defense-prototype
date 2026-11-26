@@ -98,6 +98,6 @@
       App.emit('chain', {n, r, c});
     }, stepAt(maxD)+finMs());
   });
-  App.on('roll:start', clear);
+  App.on('roll:start', ({i})=>{ if(App.isBoardRoll(i)) clear(); }); // 강화 주사위는 이전 결과 화면 유지
   App.on('board:changed', clear);
 })();

@@ -9,7 +9,8 @@
  * 주요 이벤트 (보내는 모듈 → 데이터)
  *  board:changed  board.js      {}                      보드 배치가 바뀜
  *  dice:ready     dice3d.js     {}                      3D 주사위 준비 완료
- *  roll:start     dice3d.js     {i}                     주사위 i(0=행/흰, 1=열/검정) 던짐
+ *  roll:start     dice3d.js     {i}                     주사위 i(0=행/흰, 1=열/검정, 2=강화/금색) 던짐
+ *                 ※ 보드 연출 정리는 행·열 주사위 때만 (App.isBoardRoll(i)) — 강화 주사위는 이전 결과 화면을 그대로 둠
  *  die:live       dice3d.js     {i, val}                굴러가는 주사위의 윗면이 바뀜
  *  die:motion     dice3d.js     {i, val, spinRatio}     매 프레임: 윗면 + (현재 회전 속도 / 던질 때 회전 속도)
  *  cursor:move    cursor.js     {i, val, random}        커서가 다른 칸으로 옮겨 감 (random = 랜덤 구간 이동)
@@ -117,7 +118,9 @@ const App = (()=>{
   // 화면 배율 (uiscale.js가 있으면 그 값으로 바뀜). 마우스 좌표·getBoundingClientRect(실제 화면 px)를
   // style 좌표(배율 적용 전 px)로 쓸 때는 App.local(v)로 나눠서 씀
   const uiZ=()=>1;
+  // 행·열 주사위(0·1)를 굴릴 때만 true. 강화 주사위(2)는 보드의 이전 결과 화면을 지우지 않음
+  const isBoardRoll=i=>i===0 || i===1;
 
   return { $, clamp, on, emit, setting, setSetting, settings, injectCSS, onBoot, start, say, sayMore, fxColor, FX_DEFAULT, shake, TIMING, fxT, fxHold, img,
-    uiZ, local(v){ return v/this.uiZ(); } };
+    uiZ, isBoardRoll, local(v){ return v/this.uiZ(); } };
 })();
