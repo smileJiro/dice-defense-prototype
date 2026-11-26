@@ -1,0 +1,195 @@
+'use strict';
+/* battle.js — 전투 화면의 진형 (배치·합성. 실제 전투는 combat.js, 전투 장면은 combat-view.js)
+ *  · 결과의 보드 연출(선택·체이닝·강화)이 모두 끝나면(fx:done) 유닛이 보드 칸에서 날아와 내 진영(왼쪽)에 섬
+ *  · 판은 하나의 그리드 (가로 COLS × 세로 ROWS, 왼쪽 ALLY열 = 아군 배치 칸 / 나머지 = 적군 칸, 색으로 구분)
+ *  · 진형은 드래그로 재배치: 빈칸으로 옮기거나, 다른 유닛 위에 놓으면 자리 교체 (아군 칸에만)
+ *  · 같은 기물(직군·직업·성급이 같음) 3개가 모이면 자동 합성 → 성급 +1 (최대 3성). 합성되면 unit:merged를 보냄
+ *    (promote.js가 있으면 승급 창에서 다음 직업을 고름 → App.battle.setJob)
+ *  · 강화 '승급'은 성급 +1, '복제'는 같은 유닛 하나 더, 나머지 강화는 표시
+ *  받음: result · chain · enh:apply · fx:done     보냄: unit:added {u} · unit:merged {u}
+ *  제공: App.battle = { units(), setJob(uid, job), MAX_STAR }
+ *  필요: App.board(board.js), #battle (없으면 아무것도 안 함) — 직업 이름·아이콘은 App.jobs(promote.js)가 있으면 사용
+ *        캐릭터 그림은 App.portrait(portraits.js)가 있으면 초상화, 없으면 아이콘 */
+(()=>{
+  const $=App.$, MAX_STAR=3, FLY_MS=560;
+  // 그리드: 하나의 판 = 가로 COLS × 세로 ROWS. 왼쪽 ALLY열 = 아군 배치 칸, 나머지 = 적군 칸 (색으로만 구분)
+  //  페이지가 <div id="battle" data-cols="8" data-rows="5" data-ally="5">처럼 정할 수 있음 (기본 10×6, 아군 6열)
+  let COLS=10, ROWS=6, ALLY=6, MAX=ALLY*ROWS;
+  let units=[], uid=1, busy=false; // busy: 합성 연출 중 (그동안 드래그 잠금)
+
+  App.injectCSS(`
+#battle{position:relative;overflow:hidden;border-radius:14px;border:1px solid #2b3a35;background:
+  radial-gradient(900px 300px at 50% 120%,rgba(60,120,80,.25),transparent 70%),
+  repeating-linear-gradient(90deg,rgba(255,255,255,.03) 0 1px,transparent 1px 64px),
+  linear-gradient(180deg,#14221a,#1a2b20 60%,#16241b)}
+/* 무대(.stage): 기본은 전투 화면 전체. 페이지가 배경 그림 비율로 고정하고 .field를 그림 속 바닥 위치에 맞출 수 있음 (game.html) */
+#battle .stage{position:absolute;inset:0}
+/* 하나의 그리드: 칸은 정사각형, 영역(.field)의 가로·세로 중 빠듯한 쪽에 맞춰 칸 크기가 정해지고 가운데 정렬 */
+#battle .field{position:absolute;top:56px;bottom:14px;left:16px;right:16px;display:flex;align-items:center;justify-content:center;container-type:size}
+#battle .zlabel{position:absolute;top:12px;font-size:11px;letter-spacing:1px;color:var(--muted)}
+#bFight{position:absolute;left:50%;top:-46px;transform:translateX(-50%);z-index:3;white-space:nowrap;padding:10px 22px;font-size:15px;font-weight:800;background:linear-gradient(#c2453d,#9c2f29);border-color:#e0675f;color:#fff;border-radius:10px}
+#allyGrid{--cell:min(100cqh / var(--rows), 100cqw / var(--cols));width:calc(var(--cell) * var(--cols));height:calc(var(--cell) * var(--rows));display:grid;grid-template-columns:repeat(var(--cols),1fr);grid-template-rows:repeat(var(--rows),1fr);gap:4px;touch-action:none}
+#allyGrid .slot,#allyGrid .ecell{border-radius:8px;transition:background .12s,box-shadow .12s}
+#allyGrid .slot{background:rgba(90,150,230,.14);border:1px solid rgba(140,185,255,.32)}
+#allyGrid .ecell{background:rgba(230,90,90,.12);border:1px solid rgba(255,140,140,.28)}
+#allyGrid .slot.over{background:rgba(234,242,255,.22);box-shadow:inset 0 0 0 2px #eaf2ff}
+.bu{position:relative;width:100%;height:100%;border-radius:9px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:clamp(14px,calc(2.2vh / var(--uiz,1)),26px);line-height:1;background:linear-gradient(#2a3442,#1f2733);color:#d5dde8;border:1px solid #3f4b5c;box-shadow:0 4px 0 rgba(0,0,0,.35);animation:buLand .45s cubic-bezier(.2,1.6,.4,1);cursor:grab}
+.bu small{font-size:clamp(8px,calc(1.1vh / var(--uiz,1)),11px);margin-top:3px;color:#9aa6b6;white-space:nowrap}
+.bu.s2{background:linear-gradient(#34405a,#252e44);border-color:#8fb4ff}
+.bu.s3{background:linear-gradient(#4a3e1c,#2f2812);border-color:#ffd84a;box-shadow:0 0 14px rgba(255,216,74,.35),0 4px 0 rgba(0,0,0,.35)}
+.bu.new{border-color:#fff;box-shadow:0 0 16px rgba(255,255,255,.55),0 4px 0 rgba(0,0,0,.35)}
+.bu .x{position:absolute;top:2px;right:4px;font-size:10px;color:#ffd84a;font-weight:800}
+.bu .st{position:absolute;top:2px;left:4px;font-size:10px;color:#ffd84a;letter-spacing:-1px}
+.bu .e{position:absolute;bottom:2px;right:4px;font-size:10px}
+.bu .e i{font-style:normal}
+.bu.copy{border-style:dashed}
+/* 초상화 타일: 그림이 칸을 꽉 채우고, 이름은 아래 어두운 띠 위에 */
+.bu.hasPt{overflow:hidden;padding:0;border-width:2px}
+.bu .pt{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none;user-select:none}
+.bu.hasPt small{position:absolute;left:0;right:0;bottom:0;margin:0;padding:10px 2px 3px;text-align:center;color:#fff;font-weight:600;background:linear-gradient(transparent,rgba(0,0,0,.85));text-shadow:0 1px 2px #000}
+.bu.hasPt .st,.bu.hasPt .x,.bu.hasPt .e{z-index:2;text-shadow:0 0 3px #000,0 1px 2px #000}
+.bu.hasPt .st{background:rgba(0,0,0,.55);border-radius:5px;padding:0 3px}
+.bu.hasPt .e{bottom:auto;top:18px;right:3px;background:rgba(0,0,0,.55);border-radius:5px;padding:0 3px}
+.bu.hasPt.copy .pt{opacity:.75}
+.flyUnit img{width:100%;height:100%;object-fit:cover;border-radius:inherit}
+.bu.dragging{opacity:.25}
+.buGhost{position:fixed;z-index:70;pointer-events:none;transform:translate(-50%,-50%) scale(1.1);box-shadow:0 10px 24px rgba(0,0,0,.6);animation:none;cursor:grabbing}
+.bu.mergeHit{animation:mergeHit .7s cubic-bezier(.2,1.7,.4,1)}
+@keyframes mergeHit{0%{transform:scale(1)}20%{transform:scale(1.5);box-shadow:0 0 0 4px #fff,0 0 40px 14px rgba(255,216,74,.9)}100%{transform:scale(1)}}
+@keyframes buLand{0%{transform:scale(.3);opacity:0}60%{transform:scale(1.15);opacity:1}100%{transform:scale(1)}}
+.flyUnit{position:fixed;z-index:60;width:44px;height:44px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:22px;background:#fff;color:#111;box-shadow:0 0 24px rgba(255,255,255,.8);pointer-events:none;transition:transform .55s cubic-bezier(.4,0,.2,1),opacity .55s}
+.mergeFly{position:fixed;z-index:61;pointer-events:none;transition:transform .38s cubic-bezier(.6,0,.9,.4),opacity .38s}
+.mergeStar{position:absolute;z-index:8;pointer-events:none;font-weight:900;font-size:22px;color:#ffd84a;text-shadow:0 0 10px #ffd84a,0 2px 0 #000;transform:translate(-50%,-50%);animation:mergeStar 1s ease-out forwards}
+@keyframes mergeStar{0%{opacity:0;transform:translate(-50%,-50%) scale(.4)}25%{opacity:1;transform:translate(-50%,-90%) scale(1.3)}100%{opacity:0;transform:translate(-50%,-160%) scale(1)}}
+#battleHud{position:absolute;left:16px;right:16px;top:10px;display:flex;justify-content:space-between;pointer-events:none}`);
+
+  const grid=()=>$('allyGrid');
+  // 아군 칸 목록 (그리드 안 .slot을 줄 순서대로 = 번호 r*ALLY + c). 적군 칸(.ecell)은 배치 불가
+  const slots=()=>[...grid().querySelectorAll('.slot')];
+  const slotEl=i=>slots()[i];
+  const keyOf=u=>`${u.type}|${u.job||''}|${u.star}`;
+  // 이름·아이콘: 직업이 있으면 직업(App.jobs), 없으면 직군
+  function look(u){ const j=u.job && App.jobs ? App.jobs.info(u.job) : null, t=App.board.TYPES[u.type]; return j ? {ico:j.ico, name:j.name} : {ico:t.ico, name:t.name}; }
+  function unitHTML(u){
+    const E=App.enh, L=look(u), enh=(u.enh||[]).filter(k=>k!=='clone' && k!=='promote');
+    const src=App.portrait ? App.portrait(u.type, u.job) : null; // portraits.js가 있으면 초상화, 없으면 아이콘
+    const face = src ? `<img class="pt" src="${src}" alt="" draggable="false">` : L.ico;
+    return `${face}<small>${L.name}</small>`+(u.star>1?`<span class="st">${'★'.repeat(u.star)}</span>`:'')+(u.n>1?`<span class="x">🔗${u.n}</span>`:'')
+      +(E && enh.length?`<span class="e">${enh.map(k=>`<i style="color:${E.byKey(k).color}">${E.byKey(k).ico}</i>`).join('')}</span>`:'');
+  }
+  function draw(u, isNew){
+    const s=slotEl(u.slot); if(!s) return;
+    s.innerHTML=`<div class="bu s${u.star}${isNew?' new':''}${u.copy?' copy':''}${App.portrait?' hasPt':''}" data-uid="${u.uid}"${App.tooltip?'':` title="${look(u).name} ${'★'.repeat(u.star)}"`}>${unitHTML(u)}</div>`;
+  }
+  function redrawAll(){ slots().forEach(s=>s.innerHTML=''); units.forEach(u=>draw(u,false)); }
+
+  // 진형: 앞(적과 맞닿은 오른쪽 열)부터, 같은 열에서는 가운데 줄부터 채움 (부팅 때 칸 수에 맞춰 계산)
+  let slotOrder=[];
+  function buildOrder(){
+    const rows=[...Array(ROWS).keys()].sort((a,b)=>Math.abs(a-(ROWS-1)/2)-Math.abs(b-(ROWS-1)/2) || a-b);
+    slotOrder=[]; for(let c=ALLY-1;c>=0;c--) for(const r of rows) slotOrder.push(r*ALLY+c);
+  }
+  function freeSlot(){ const used=new Set(units.map(u=>u.slot)); return slotOrder.find(i=>!used.has(i)); }
+  function add(u, from){
+    if(units.length>=MAX){ units=[]; redrawAll(); }
+    u.uid=uid++; u.star=Math.min(MAX_STAR, u.star||1); u.slot=freeSlot(); units.push(u);
+    document.querySelectorAll('#allyGrid .bu.new').forEach(e=>e.classList.remove('new'));
+    const s=slotEl(u.slot), land=()=>{ draw(u,true); App.emit('unit:added', {u}); checkMerge(); };
+    if(from && s){ // 보드 칸 → 전투 화면 슬롯으로 날아감
+      const L=App.local.bind(App), a=from.getBoundingClientRect(), b=s.getBoundingClientRect(), f=document.createElement('div'); // 화면 px → style px (화면 배율)
+      f.className='flyUnit'; const src=App.portrait && App.portrait(u.type,u.job); if(src) f.innerHTML=`<img src="${src}" alt="">`; else f.textContent=look(u).ico; f.style.left=(L(a.left+a.width/2)-22)+'px'; f.style.top=(L(a.top+a.height/2)-22)+'px';
+      document.body.appendChild(f); void f.offsetWidth;
+      f.style.transform=`translate(${L(b.left+b.width/2-a.left-a.width/2)}px,${L(b.top+b.height/2-a.top-a.height/2)}px) scale(.8)`; f.style.opacity='.6';
+      setTimeout(()=>{ f.remove(); land(); }, FLY_MS);
+    } else land();
+  }
+
+  // ---- 합성: 같은 기물 3개 → 성급 +1 ----
+  function checkMerge(){
+    if(busy) return;
+    // (승급 모듈이 있으면 직업을 고르는 중인 유닛 — 2성 이상인데 직업 없음 — 은 합성 대상에서 잠시 제외)
+    const waiting=u=>App.jobs && u.star>=2 && !u.job;
+    const groups={}; for(const u of units){ if(u.star>=MAX_STAR || waiting(u)) continue; (groups[keyOf(u)]=groups[keyOf(u)]||[]).push(u); }
+    const g=Object.values(groups).find(x=>x.length>=3); if(!g) return;
+    // 남는 유닛 = 가장 앞(slotOrder 기준 먼저) 자리, 나머지 둘은 그 자리로 날아와 합쳐짐
+    const trio=g.slice(0,3).sort((a,b)=>slotOrder.indexOf(a.slot)-slotOrder.indexOf(b.slot)), keep=trio[0], rest=trio.slice(1);
+    busy=true;
+    const kb=slotEl(keep.slot).getBoundingClientRect();
+    rest.forEach(r=>{
+      const el=slotEl(r.slot).firstChild; if(!el) return; const rb=el.getBoundingClientRect(), f=el.cloneNode(true);
+      const L=App.local.bind(App);
+      f.className+=' mergeFly'; Object.assign(f.style,{left:L(rb.left)+'px', top:L(rb.top)+'px', width:L(rb.width)+'px', height:L(rb.height)+'px'});
+      document.body.appendChild(f); slotEl(r.slot).innerHTML=''; void f.offsetWidth;
+      f.style.transform=`translate(${L(kb.left-rb.left)}px,${L(kb.top-rb.top)}px) scale(.6)`; f.style.opacity='.3';
+      setTimeout(()=>f.remove(), 400);
+    });
+    setTimeout(()=>{
+      units=units.filter(u=>!rest.includes(u));
+      keep.star=Math.min(MAX_STAR, keep.star+1); keep.copy=false; keep.n=Math.max(keep.n||1, ...rest.map(r=>r.n||1));
+      keep.enh=[...new Set([...(keep.enh||[]), ...rest.flatMap(r=>r.enh||[])])].filter(k=>k!=='clone' && k!=='promote');
+      draw(keep,true); const el=slotEl(keep.slot).firstChild; el.classList.add('mergeHit');
+      const wrap=$('battle'), wb=wrap.getBoundingClientRect(), st=document.createElement('div');
+      st.className='mergeStar'; st.textContent='★'.repeat(keep.star)+' 합성!'; st.style.left=App.local(kb.left-wb.left+kb.width/2)+'px'; st.style.top=App.local(kb.top-wb.top)+'px';
+      wrap.appendChild(st); setTimeout(()=>st.remove(),1000);
+      App.shake(wrap, 6, 0.3);
+      busy=false;
+      App.emit('unit:merged', {u:keep});
+      checkMerge(); // 다른 3개 묶음이 또 있으면 이어서 합성 (직업을 고르는 중인 유닛은 고른 뒤 setJob에서 다시 확인)
+    }, 400);
+  }
+  function setJob(id, job){ const u=units.find(x=>x.uid===id); if(!u) return; u.job=job; draw(u,true); const el=slotEl(u.slot).firstChild; if(el) el.classList.add('mergeHit'); checkMerge(); }
+  App.battle={ units:()=>units, setJob, MAX_STAR, checkMerge, dims:()=>({cols:COLS, rows:ROWS, ally:ALLY}), grid:()=>grid() };
+
+  // ---- 드래그로 재배치 ----
+  let drag=null;
+  function onDown(e){
+    const s=e.target.closest('#allyGrid .slot'); if(!s || !s.firstChild || busy || grid().classList.contains('fighting')) return; // 전투 중에는 진형 잠금
+    const i=slots().indexOf(s), u=units.find(x=>x.slot===i); if(!u) return;
+    e.preventDefault(); drag={u, el:s.firstChild, sx:e.clientX, sy:e.clientY, active:false, over:null};
+    addEventListener('pointermove', onMove); addEventListener('pointerup', onUp); addEventListener('pointercancel', onUp);
+  }
+  function slotAt(x,y){ const el=document.elementFromPoint(x,y); const s=el && el.closest && el.closest('#allyGrid .slot'); return s ? slots().indexOf(s) : -1; }
+  function onMove(e){
+    const d=drag; if(!d) return;
+    if(!d.active){ if(Math.hypot(e.clientX-d.sx, e.clientY-d.sy)<5) return; d.active=true;
+      const r=d.el.getBoundingClientRect(); d.ghost=d.el.cloneNode(true); d.ghost.classList.add('buGhost'); Object.assign(d.ghost.style,{width:App.local(r.width)+'px', height:App.local(r.height)+'px'}); document.body.appendChild(d.ghost); d.el.classList.add('dragging'); }
+    d.ghost.style.left=App.local(e.clientX)+'px'; d.ghost.style.top=App.local(e.clientY)+'px';
+    const j=slotAt(e.clientX,e.clientY); if(j!==d.over){ if(d.over>=0 && slotEl(d.over)) slotEl(d.over).classList.remove('over'); d.over=j; if(j>=0) slotEl(j).classList.add('over'); }
+  }
+  function onUp(e){
+    removeEventListener('pointermove', onMove); removeEventListener('pointerup', onUp); removeEventListener('pointercancel', onUp);
+    const d=drag; drag=null; if(!d) return;
+    if(d.ghost) d.ghost.remove(); if(d.over>=0 && slotEl(d.over)) slotEl(d.over).classList.remove('over');
+    d.el.classList.remove('dragging'); if(!d.active) return;
+    const j=slotAt(e.clientX,e.clientY); if(j<0 || j===d.u.slot) return;
+    const other=units.find(x=>x.slot===j), from=d.u.slot;
+    d.u.slot=j; if(other) other.slot=from; // 빈칸이면 이동, 유닛이 있으면 자리 교체
+    slotEl(from).innerHTML=''; draw(d.u,false); if(other) draw(other,false);
+  }
+
+  // ---- 결과 → (보드 연출이 모두 끝나면) 출전 ----
+  let pending=null;
+  App.on('result', ({r,c,type})=>{ pending={type, n:1, enh:[], r, c}; });
+  App.on('chain', ({n})=>{ if(pending) pending.n=n; });
+  App.on('enh:apply', ({keys})=>{ if(pending) pending.enh.push(...keys); });
+  App.on('fx:done', ()=>{
+    const p=pending; pending=null; if(!p) return;
+    const from=App.board.el(p.r-1,p.c-1), star=1+p.enh.filter(k=>k==='promote').length;
+    const base={type:p.type, n:p.n, enh:p.enh.filter(k=>k!=='clone' && k!=='promote'), star};
+    add({...base}, from);
+    // 복제: 같은 유닛(강화 포함)이 원본 옆에 하나 더 → 합성 재료가 됨
+    p.enh.filter(k=>k==='clone').forEach((_,i)=>setTimeout(()=>add({...base, enh:[...base.enh], copy:true}, from), 160*(i+1)));
+  });
+  App.onBoot(()=>{
+    const b=$('battle'); if(!b) return;
+    const ds=b.dataset, num=(v,d)=>{ const n=parseInt(v); return n>0 ? n : d; };
+    COLS=num(ds.cols,COLS); ROWS=num(ds.rows,ROWS); ALLY=Math.min(COLS-1, num(ds.ally,ALLY)); MAX=ALLY*ROWS; buildOrder();
+    let cells=''; for(let r=0;r<ROWS;r++) for(let c=0;c<COLS;c++) cells += c<ALLY ? '<div class="slot"></div>' : '<div class="ecell"></div>';
+    b.innerHTML=`<div id="battleHud"><span class="zlabel" style="position:static">⚔ 전투 화면 <span style="opacity:.6">(유닛을 끌어서 진형 배치 · 같은 기물 3개 = 합성 · F = 전투 시작)</span></span><span class="zlabel" style="position:static" id="battleCount"></span></div>
+      <div class="stage"><div class="field">
+        <button id="bFight" disabled>⚔ 전투 시작</button>
+        <div id="allyGrid" style="--cols:${COLS};--rows:${ROWS}">${cells}</div>
+      </div></div>`;
+    grid().addEventListener('pointerdown', onDown);
+  });
+})();
