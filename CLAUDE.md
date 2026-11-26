@@ -1,0 +1,19 @@
+# 프로젝트 안내 (Claude용)
+
+주사위 소환 로그라이크 덱빌딩 디펜스 **프로토타입**입니다. 게임 전체가 `index.html` 한 파일에 있고, 3D 주사위 라이브러리는 `lib/`에 있습니다.
+본 프로젝트는 이후 Unity로 새로 만들 예정이며, 이 프로토타입은 재미·밸런스 검증용입니다.
+
+- 사용자에게는 한국어로 설명합니다.
+- 게임은 서버 없이 `index.html`을 브라우저로 열어 확인합니다.
+
+## Git 규칙 (반드시 지킬 것)
+전체 규칙은 `.claude/rules/`에 있습니다.
+- [gitbranch-rules.md](.claude/rules/gitbranch-rules.md): 브랜치 구조와 이름
+- [gitcommit-rules.md](.claude/rules/gitcommit-rules.md): 커밋 메시지 형식과 주의 사항
+- [GitWorkflow.md](.claude/rules/GitWorkflow.md): 작업 흐름, 머지 전 체크리스트, 배포, Claude 작업 규칙
+
+핵심 요약:
+- 커밋 메시지와 PR 설명에 **Claude나 AI 관련 문구, `Co-Authored-By` 트레일러를 절대 넣지 않습니다.**
+- 커밋·push·브랜치 작업은 **사용자가 요청하거나 승인했을 때만** 합니다.
+- 메시지 형식: `<타입>(<범위>): <한국어 설명>`
+- 강제 push와 이미 올린 커밋 수정은 하지 않습니다.
