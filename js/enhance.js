@@ -107,6 +107,8 @@
   // 보드가 강화되는 연출: 대각선으로 물결 + 배너
   function chargeFx(f){
     const w=$('boardWrap'); setColor(w, f.color);
+    // 직전 결과에서 칸에 남은 강화 색(선택 칸 enhTinted 등)을 걷어 냄 → 선택 칸·체인 칸도 새 충전 색으로 같이 물듦
+    document.querySelectorAll('#board .cell').forEach(el=>{ el.classList.remove('enhTinted','enhApplied','enhGroup'); ['--ec','--ecA','--ecB','--ecT'].forEach(p=>el.style.removeProperty(p)); });
     for(let r=0;r<6;r++) for(let c=0;c<6;c++){ const el=App.board.el(r,c); el.style.setProperty('--d',((r+c)*45)+'ms'); el.classList.remove('enhWave'); void el.offsetWidth; el.classList.add('enhWave'); setTimeout(()=>el.classList.remove('enhWave'), 800+(r+c)*45); }
     const bn=document.createElement('div'); bn.className='enhBanner'; setColor(bn, f.color); bn.style.top=(App.board.geo.OY+2.3*App.board.geo.PITCH)+'px';
     bn.textContent=`${f.ico} ${f.name} 강화!`; w.appendChild(bn); setTimeout(()=>bn.remove(),1450);
