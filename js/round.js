@@ -29,7 +29,7 @@ button.primary.both{background:linear-gradient(90deg,#f4f1e8 0%,#d8d2c2 49.5%,#2
   function update(){
     const b=$('bRoll');
     if(b){
-      b.disabled=busy();
+      b.disabled=busy() || ((mode==='both' || nextDie()===0) && !App.can('summon')); // 새 소환인데 비용·단계가 안 되면 잠금 (게임 진행 모듈)
       if(mode==='seq'){ const i=nextDie(); b.className='primary'+(i?' dark':''); b.innerHTML=`${NAME[i]} 주사위 굴리기 <small>(Space)</small>`; }
       else { b.className='primary both'; b.innerHTML='⚪⚫ 같이 던지기 <small>(Space)</small>'; }
     }
@@ -39,9 +39,10 @@ button.primary.both{background:linear-gradient(90deg,#f4f1e8 0%,#d8d2c2 49.5%,#2
   function roll(){
     if(busy()) return;
     if(mode==='seq'){
+      if(nextDie()===0 && !App.request('summon')) return; // 새 소환(행 주사위)을 시작할 때 허가·비용 (게임 진행 모듈)
       if(bothDone()) S.done=[null,null]; // 지난 회차 끝 → 새 회차
       App.dice.roll(nextDie());
-    } else { S.done=[null,null]; App.dice.rollMany([0,1]); }
+    } else { if(!App.request('summon')) return; S.done=[null,null]; App.dice.rollMany([0,1]); }
   }
   // 모드 선택은 #modeSlot이 있으면 거기(예: 설정 서랍), 없으면 굴리기 버튼 위
   function renderControls(){
@@ -75,6 +76,8 @@ button.primary.both{background:linear-gradient(90deg,#f4f1e8 0%,#d8d2c2 49.5%,#2
     else App.say(`${NAME[i]} <b>${val}</b> 확정 — 이제 ${NAME[1-i]} 주사위를 굴리세요`);
   });
   App.on('dice:ready', update);
+  App.on('gate:changed', update); // 골드·단계가 바뀌면 버튼 잠금 다시 계산
+  App.round={ nextIsNew:()=> mode==='both' || nextDie()===0, roll }; // 다음 굴림이 새 소환(행 주사위부터)인지 — 게임 진행 모듈이 비용 표시에 씀
   App.on('board:changed', ()=>{ if(!anyRolling()){ S.done=[null,null]; update(); } }); // 보드를 섞으면 회차 초기화
 
   App.onBoot(()=>{

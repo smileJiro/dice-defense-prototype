@@ -78,7 +78,7 @@ const App = (()=>{
   //  afterEnhPop: 강화 '팡' 뒤 다음 강화 흡수 시작까지
   //  실제 값 = 기본값 ÷ 이펙트 속도(슬라이더 fxSpeed). 다른 모듈의 연출 시간도 App.fxT(ms)로 같은 배율을 따름
   const TIMING_BASE={ select:320, afterChainPop:260, absorb:260, afterEnhPop:170 };
-  const fxSpeed=setting({key:'fxSpeed', label:'이펙트 속도 (배, 클수록 빠름)', min:0.5, max:3, step:0.1, def:1, numMax:6});
+  const fxSpeed=setting({key:'fxSpeed', label:'보드 연출 속도', unit:'배', hint:'선택·체인·강화 연출의 빠르기 (클수록 빠름)', group:'연출', min:0.5, max:3, step:0.1, def:1, numMax:6});
   const fxT=ms=>ms/Math.max(0.1, fxSpeed());
   const TIMING={}; for(const k in TIMING_BASE) Object.defineProperty(TIMING, k, {get:()=>fxT(TIMING_BASE[k]), enumerable:true});
   // 결과 연출 끝 신호: result 뒤 연출 모듈들이 App.fxHold(ms)로 '이만큼 걸린다'고 알리면,
@@ -120,7 +120,17 @@ const App = (()=>{
   const uiZ=()=>1;
   // 행·열 주사위(0·1)를 굴릴 때만 true. 강화 주사위(2)는 보드의 이전 결과 화면을 지우지 않음
   const isBoardRoll=i=>i===0 || i===1;
+  // 행동 허가: 비용이 드는 행동(소환·강화 등) 전에 App.request(action)으로 물어봄
+  //  게임 진행 모듈(game.js)이 App.gate(fn)으로 규칙을 등록 — fn(action, dry)이 false면 거절 (true면 허가, 비용 차감은 fn이 처리)
+  //  App.can(action): 비용을 내지 않고 가능 여부만 확인 (버튼 잠금 표시용, dry=true)
+  //  규칙이 바뀌면(골드·단계 변화) 규칙 모듈이 gate:changed를 보냄 → 버튼을 가진 모듈이 다시 그림
+  //  아무 규칙도 없으면 항상 허가 (게임 진행 모듈을 빼면 예전처럼 무료로 동작)
+  //  action: 'summon'(행·열 주사위 한 쌍) · 'enhance'(강화 주사위) · 'battle'(전투 시작)
+  const gates=[];
+  function gate(fn){ gates.push(fn); }
+  function request(action){ return gates.every(fn=>fn(action, false)!==false); }
+  function can(action){ return gates.every(fn=>fn(action, true)!==false); }
 
   return { $, clamp, on, emit, setting, setSetting, settings, injectCSS, onBoot, start, say, sayMore, fxColor, FX_DEFAULT, shake, TIMING, fxT, fxHold, img,
-    uiZ, isBoardRoll, local(v){ return v/this.uiZ(); } };
+    uiZ, isBoardRoll, local(v){ return v/this.uiZ(); }, gate, request, can };
 })();

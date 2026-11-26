@@ -1,60 +1,117 @@
 'use strict';
 /* combat.js — 자동 전투 엔진 (화면을 직접 그리지 않음: 상태 계산 + 이벤트만)
- *  · 좌표는 전투 그리드 칸 단위 (x = 열, y = 줄, 칸 가운데 = +0.5). 2×2 적은 크기 w=2
- *  · 매 틱: 상태 이상 → 표적 고르기 → 사거리 밖이면 표적 쪽으로 이동(겹치면 서로 밀어냄) → 사거리 안이면 쿨다운마다 기본 공격
+ *  · 칸 기반: 모든 유닛은 그리드 칸을 차지함 (c,r = 왼쪽 위 칸, w = 크기 — 에픽 2×2는 w=2). 한 칸에는 한 유닛만
+ *    이동은 상하좌우 이웃 칸으로 한 칸씩 (이동할 칸은 출발 때 미리 차지), 길은 빈칸만 따라 찾음(BFS)
+ *    화면용 좌표 x,y(칸 가운데, 이동 중엔 두 칸 사이를 보간)는 연출 모듈이 씀
+ *  · 사거리 = 칸 거리 (가로·세로 중 큰 쪽, 대각선 이웃도 1칸). 사거리 1 = 바로 옆 칸
+ *  · 적은 배치 자리(칸)를 처음부터 차지해 두고, 오른쪽 화면 밖에서 대형 그대로 부드럽게 걸어 들어옴 (칸 단위 아님)
+ *    (그동안 적은 공격 안 함, 화면 밖이면 표적도 안 됨, 아군은 진형을 지킨 채 사거리 안의 적만 공격)
+ *  · 매 행동: 상태 이상 → 표적 고르기 → 사거리 밖이면 한 칸 이동 → 사거리 안이면 쿨다운마다 기본 공격
  *  · 공격 방식은 attacks.js 표 (근접 / 투사체 / 회복 + 광역·치명타·둔화·화상·다중·관통 옵션)
  *  · 피해 = 공격력 × 배율 × 60 / (60 + 방어)
  *  · 한쪽이 전멸하면 끝. 제한 시간이 지나면 패배
  *  받음: (없음 — start()를 부르면 시작)
  *  보냄: combat:start {fighters} · combat:tick {t} · combat:attack {src, dst, atk} · combat:shot {src, dst, from, to, dur, atk}
  *        combat:hit {src, dst, dmg, crit, atk, splash} · combat:heal {src, dst, amt, atk} · combat:status {dst, key, on}
- *        combat:death {f} · combat:end {win, time, alive}
- *  제공: App.combat = { start(), stop(), running(), fighters(), speed(), cfg, _step(dt) }
+ *        combat:death {f} · combat:arrive {f} (적이 배치 자리에 도착) · combat:end {win, time, alive}
+ *  제공: App.combat = { start(), stop(), running(), fighters(), speed(), cfg, _step(dt), occupied(c,r) }
  *  필요: App.battle(유닛·그리드 크기) · App.stats(능력치) · App.attacks(공격 정의) / 있으면 사용: App.enemies.placed() */
 (()=>{
-  const speed=App.setting({key:'combatSpd', label:'전투 속도 (배)', min:0.5, max:4, step:0.25, def:1, numMax:10});
+  const speed=App.setting({key:'combatSpd', label:'전투 속도', unit:'배', hint:'자동 전투가 흘러가는 빠르기', group:'전투', min:0.5, max:4, step:0.25, def:1, numMax:10});
   // 조정 값 (한곳에 모음)
-  const cfg={ move:1.4, sep:0.45, retarget:0.5, timeLimit:90, meleeDelay:0.12, startStagger:0.4, splashMul:0.6, projSpeed:9, armorK:60 };
+  //  cellTime: 한 칸 이동 시간(초, 에픽은 bigMul배) · enterSpeed: 입장 걷기 속도(칸/초) · enterGap: 그리드 오른쪽 끝에서 몇 칸 바깥에서 출발
+  const cfg={ cellTime:0.5, bigMul:1.5, enterSpeed:2.2, enterGap:3, retarget:0.5, timeLimit:90, meleeDelay:0.12, startStagger:0.4, splashMul:0.6, projSpeed:9, armorK:60 };
   let S=null, raf=0, last=0, acc=0, fid=1;
   const DT=1/60;
 
   // ---- 참가자 만들기 ----
-  function fighter(side, s, pos, ref){
-    return { id:fid++, side, ref, name:ref.name, hp:s.hp, maxHp:s.hp, atk:s.atk, def:s.def||0, aspd:s.aspd||1, range:s.range||1, heal:s.heal||0,
-      x:pos.x, y:pos.y, w:pos.w||1, alive:true, cd:Math.random()*cfg.startStagger, target:null, retarget:0,
+  function fighter(side, s, cell, ref){
+    const f={ id:fid++, side, ref, name:ref.name, hp:s.hp, maxHp:s.hp, atk:s.atk, def:s.def||0, aspd:s.aspd||1, range:Math.max(1,Math.round(s.range||1)), heal:s.heal||0,
+      c:cell.c, r:cell.r, w:cell.w||1, mv:null, alive:true, cd:Math.random()*cfg.startStagger, target:null, retarget:0,
       atkDef:ref.atkDef, st:{} };
+    syncXY(f); return f;
   }
   function build(){
     const d=App.battle.dims(), fs=[];
     for(const u of App.battle.units()){
       const s=App.stats.ally(u); if(!s) continue;
-      const c=u.slot%d.ally, r=Math.floor(u.slot/d.ally);
       const J=u.job && App.jobs ? App.jobs.info(u.job) : null, T=App.board.TYPES[u.type];
-      fs.push(fighter('ally', s, {x:c+0.5, y:r+0.5, w:1}, {u, uid:u.uid, type:u.type, job:u.job, star:u.star, name:J?J.name:T.name, atkDef:App.attacks.of(u.type,u.job)}));
+      fs.push(fighter('ally', s, {c:u.slot%d.ally, r:Math.floor(u.slot/d.ally), w:1}, {u, uid:u.uid, type:u.type, job:u.job, star:u.star, name:J?J.name:T.name, atkDef:App.attacks.of(u.type,u.job)}));
     }
     const placed=App.enemies && App.enemies.placed ? App.enemies.placed() : [];
+    // 적: 배치 자리(목표 칸)는 처음부터 차지해 두고, 화면 오른쪽 밖에서 대형 그대로 부드럽게 걸어 들어옴 (칸 단위 아님)
+    const shift=(d.cols-d.ally)+cfg.enterGap;
     for(const p of placed){
-      const s=App.stats.enemy(p.k); if(!s) continue;
-      fs.push(fighter('enemy', s, {x:p.col+p.w/2, y:p.row+p.h/2, w:p.w}, {k:p.k, name:s.name, epic:!!s.epic, atkDef:App.attacks.enemy(p.k)}));
+      const s0=App.stats.enemy(p.k); if(!s0) continue;
+      const sc=p.scale||1, s={...s0, hp:s0.hp*sc, atk:s0.atk*sc}; // 스테이지 배율 (enemies.js LEVELS의 scale)
+      const f=fighter('enemy', s, {c:p.col, r:p.row, w:p.w}, {k:p.k, name:s.name, epic:!!s.epic, atkDef:App.attacks.enemy(p.k)});
+      f.entering=true; f.enterX=f.x; f.x+=shift; fs.push(f);
     }
     return fs;
   }
 
-  // ---- 거리 ----
+  // ---- 칸 점유 ----
+  const key=(c,r)=>c+','+r;
+  const inGrid=(c,r)=>c>=0 && r>=0 && c<S.cols && r<S.rows;
+  function cellsOf(c,r,w){ const out=[]; for(let y=r;y<r+w;y++) for(let x=c;x<c+w;x++) out.push([x,y]); return out; }
+  function occupy(f, c, r){ for(const [x,y] of cellsOf(c,r,f.w)) if(inGrid(x,y)) S.occ.set(key(x,y), f.id); }
+  function release(f, c, r){ for(const [x,y] of cellsOf(c,r,f.w)) if(S.occ.get(key(x,y))===f.id) S.occ.delete(key(x,y)); }
+  // (c,r)에 f가 설 수 있나: 그리드 안(입장 중이면 오른쪽 밖 허용)이고 다른 유닛이 차지하지 않음
+  function free(f, c, r, allowOutside){
+    for(const [x,y] of cellsOf(c,r,f.w)){
+      if(y<0 || y>=S.rows || x<0) return false;
+      if(x>=S.cols){ if(allowOutside) continue; return false; }
+      const o=S.occ.get(key(x,y)); if(o!=null && o!==f.id) return false;
+    }
+    return true;
+  }
+  function syncXY(f){ f.x=f.c+f.w/2; f.y=f.r+f.w/2; }
+
+  // ---- 거리 (칸) ----
+  const span=(a0,aw,b0,bw)=>Math.max(0, b0-(a0+aw-1), a0-(b0+bw-1)); // 두 구간 사이 칸 수 (맞닿으면 1)
+  const cellDistAt=(c,r,w,b)=>Math.max(span(c,w,b.c,b.w), span(r,w,b.r,b.w));
+  const cellDist=(a,b)=>cellDistAt(a.c,a.r,a.w,b);
+  const inRange=(a,b,range)=>cellDist(a,b) <= (range ?? a.range);
+  const dist=(a,b)=>Math.hypot(a.x-b.x, a.y-b.y); // 화면 좌표 거리 (투사체 시간·광역 범위)
   const half=f=>f.w/2;
-  const dist=(a,b)=>Math.hypot(a.x-b.x, a.y-b.y);
-  const gap=(a,b)=>dist(a,b)-half(a)-half(b);           // 가장자리 사이 거리 (맞닿으면 0)
-  const inRange=(a,b,range)=>gap(a,b) <= (range ?? a.range)-1+0.12; // 사거리 1 = 바로 옆 칸
-  const foes=f=>S.fs.filter(o=>o.alive && o.side!==f.side);
+  const visible=o=>!(o.entering && o.x-half(o) >= S.cols); // 아직 화면 밖(그리드 오른쪽 바깥)에 있는 적은 노리지 않음
+  const foes=f=>S.fs.filter(o=>o.alive && o.side!==f.side && visible(o));
   const friends=f=>S.fs.filter(o=>o.alive && o.side===f.side);
   const slowMul=f=>f.st.slow ? f.st.slow.mul : 1;
 
   function pickTarget(f){
     const list=foes(f); if(!list.length) return null;
     const how=(f.atkDef && f.atkDef.pick) || 'nearest';
+    const near=(a,b)=>cellDist(f,b)<cellDist(f,a) || (cellDist(f,b)===cellDist(f,a) && dist(f,b)<dist(f,a)) ? b : a;
     if(how==='farthest'){ const inR=list.filter(o=>inRange(f,o)); const pool=inR.length?inR:list; return pool.reduce((a,b)=>dist(f,b)>dist(f,a)?b:a); }
     if(how==='lowest'){ const inR=list.filter(o=>inRange(f,o)); if(inR.length) return inR.reduce((a,b)=>b.hp/b.maxHp<a.hp/a.maxHp?b:a); }
-    return list.reduce((a,b)=>gap(f,b)<gap(f,a)?b:a);
+    return list.reduce(near);
+  }
+
+  // ---- 길 찾기: 빈칸만 지나 '표적이 사거리 안에 드는 칸'까지 가는 첫 한 칸 (상하좌우) ----
+  const DIRS=[[-1,0],[1,0],[0,-1],[0,1]];
+  function nextStep(f, goals){
+    const start=key(f.c,f.r), prev=new Map([[start,null]]), q=[[f.c,f.r]];
+    const ok=(c,r)=>goals.some(g=>cellDistAt(c,r,f.w,g)<=f.range);
+    while(q.length){
+      const [c,r]=q.shift();
+      if((c!==f.c || r!==f.r) && ok(c,r)){ // 도착 → 첫 걸음까지 거슬러 올라감
+        let k=key(c,r), p=prev.get(k); while(p && p!==start){ k=p; p=prev.get(k); } const [x,y]=k.split(',').map(Number); return {c:x, r:y};
+      }
+      for(const [dc,dr] of DIRS){ const nc=c+dc, nr=r+dr, k=key(nc,nr); if(prev.has(k) || !free(f,nc,nr,false)) continue; prev.set(k, key(c,r)); q.push([nc,nr]); }
+    }
+    return null;
+  }
+  function startMove(f, c, r, dur){
+    release(f, f.c, f.r); occupy(f, c, r); // 도착할 칸은 출발 때 미리 차지 (다른 유닛이 못 들어오게)
+    f.mv={c0:f.c, r0:f.r, c1:c, r1:r, t:0, dur}; f.c=c; f.r=r;
+  }
+  function tickMove(f, dt){
+    const m=f.mv; m.t+=dt*slowMul(f);
+    const k=Math.min(1, m.t/m.dur), h=f.w/2;
+    f.x=m.c0+(m.c1-m.c0)*k+h; f.y=m.r0+(m.r1-m.r0)*k+h;
+    if(k>=1){ f.mv=null; syncXY(f); return true; }
+    return false;
   }
 
   // ---- 피해·회복·상태 ----
@@ -87,7 +144,7 @@
       if(s.t<=0){ delete f.st[key]; App.emit('combat:status', {dst:f, key, on:false}); }
     }
   }
-  function kill(f){ if(!f.alive) return; f.alive=false; f.hp=0; App.emit('combat:death', {f}); }
+  function kill(f){ if(!f.alive) return; f.alive=false; f.hp=0; release(f, f.c, f.r); if(f.mv) release(f, f.mv.c0, f.mv.r0); App.emit('combat:death', {f}); }
 
   // ---- 공격 ----
   function later(t, fn){ S.later.push({t:S.t+t, fn}); }
@@ -122,8 +179,8 @@
       }
       return;
     }
-    const targets=[tgt]; // 다중 사격: 가까운 다른 적도
-    if((atk.multi||1)>1){ const rest=foes(f).filter(o=>o!==tgt && inRange(f,o)).sort((a,b)=>gap(f,a)-gap(f,b)); targets.push(...rest.slice(0,atk.multi-1)); }
+    const targets=[tgt]; // 다중 사격: 사거리 안의 가까운 다른 적도
+    if((atk.multi||1)>1){ const rest=foes(f).filter(o=>o!==tgt && inRange(f,o)).sort((a,b)=>cellDist(f,a)-cellDist(f,b)); targets.push(...rest.slice(0,atk.multi-1)); }
     App.emit('combat:attack', {src:f, dst:tgt, atk});
     for(const t of targets){
       const dur=Math.max(0.08, dist(f,t)/sp);
@@ -132,22 +189,10 @@
     }
   }
 
-  // ---- 이동 ----
-  function moveToward(f, tgt, dt){
-    const dx=tgt.x-f.x, dy=tgt.y-f.y, L=Math.hypot(dx,dy); if(L<1e-4) return;
-    const v=cfg.move*slowMul(f)*dt/(f.w>1?1.3:1);
-    f.x+=dx/L*v; f.y+=dy/L*v;
-  }
-  function separate(){
-    const al=S.fs.filter(f=>f.alive);
-    for(let i=0;i<al.length;i++) for(let j=i+1;j<al.length;j++){
-      const a=al[i], b=al[j], need=(a.w+b.w)*cfg.sep, dx=b.x-a.x, dy=b.y-a.y, d=Math.hypot(dx,dy);
-      if(d>=need) continue;
-      const ux=d>1e-4?dx/d:(Math.random()-.5), uy=d>1e-4?dy/d:(Math.random()-.5), push=(need-d);
-      const wa=b.w/(a.w+b.w), wb=a.w/(a.w+b.w); // 큰 유닛은 덜 밀림
-      a.x-=ux*push*wa; a.y-=uy*push*wa; b.x+=ux*push*wb; b.y+=uy*push*wb;
-    }
-    for(const f of al){ const h=half(f); f.x=App.clamp(f.x, h, S.cols-h); f.y=App.clamp(f.y, h, S.rows-h); }
+  // ---- 입장 (적): 목표 칸까지 일정한 속도로 부드럽게 걸어 들어옴 (목표 칸은 이미 차지해 둠) ----
+  function tickEnter(f, dt){
+    f.x-=cfg.enterSpeed*slowMul(f)*dt;
+    if(f.x<=f.enterX){ f.x=f.enterX; f.entering=false; App.emit('combat:arrive', {f}); }
   }
 
   // ---- 한 틱 ----
@@ -155,19 +200,25 @@
     if(!S || S.ended) return;
     S.t+=dt;
     for(let i=S.later.length-1;i>=0;i--) if(S.later[i].t<=S.t){ const l=S.later.splice(i,1)[0]; l.fn(); }
+    const enemiesEntering=S.fs.some(o=>o.alive && o.entering);
     for(const f of S.fs){
       if(!f.alive) continue;
       tickStatus(f, dt); if(!f.alive) continue;
+      if(f.mv && !tickMove(f, dt)) continue;      // 한 칸 이동 중 (도착 전엔 다른 행동 안 함)
+      if(f.entering){ tickEnter(f, dt); continue; }  // 걸어 들어오는 중: 공격 안 함
       f.retarget-=dt;
-      if(!f.target || !f.target.alive || f.retarget<=0){ f.target=pickTarget(f); f.retarget=cfg.retarget; }
-      const t=f.target; if(!t) continue;
+      if(!f.target || !f.target.alive || !visible(f.target) || f.retarget<=0){ f.target=pickTarget(f); f.retarget=cfg.retarget; }
+      const t=f.target;
       f.cd-=dt*slowMul(f);
-      // 회복형은 사거리 안에 다친 아군이 있으면 멈춰서 회복
+      // 회복형은 사거리 안에 다친 아군이 있으면 그 자리에서 회복
       const healing=f.atkDef && f.atkDef.kind==='heal' && friends(f).some(o=>o.hp<o.maxHp && inRange(f,o));
-      if(healing || inRange(f,t)){ if(f.cd<=0){ f.cd=1/f.aspd; attack(f,t); } }
-      else moveToward(f, t, dt);
+      if(healing || (t && inRange(f,t))){ if(f.cd<=0){ f.cd=1/f.aspd; attack(f,t); } continue; }
+      if(!t) continue;
+      if(f.side==='ally' && enemiesEntering) continue; // 적이 다 들어올 때까지 아군은 진형 유지
+      // 사거리 밖: 표적 쪽으로 한 칸 (표적까지 길이 막혔으면 다른 적 아무나 → 그래도 없으면 대기)
+      const nx=nextStep(f, [t]) || nextStep(f, foes(f));
+      if(nx) startMove(f, nx.c, nx.r, cfg.cellTime*(f.w>1?cfg.bigMul:1));
     }
-    separate();
     App.emit('combat:tick', {t:S.t});
     const a=S.fs.some(f=>f.alive && f.side==='ally'), e=S.fs.some(f=>f.alive && f.side==='enemy');
     if(!a || !e || S.t>=cfg.timeLimit) end(a && !e);
@@ -184,13 +235,16 @@
   }
   function start(){
     if(S && !S.ended) return false;
-    const d=App.battle.dims(), fs=build();
-    if(!fs.some(f=>f.side==='ally') || !fs.some(f=>f.side==='enemy')) return false;
-    S={t:0, fs, later:[], cols:d.cols, rows:d.rows, ended:false};
+    const d=App.battle.dims();
+    S={t:0, fs:[], later:[], cols:d.cols, rows:d.rows, ended:false, occ:new Map()};
+    const fs=build();
+    if(!fs.some(f=>f.side==='ally') || !fs.some(f=>f.side==='enemy')){ S=null; return false; }
+    S.fs=fs; fs.forEach(f=>occupy(f, f.c, f.r));
     App.emit('combat:start', {fighters:fs});
     last=performance.now(); acc=0; raf=requestAnimationFrame(loop);
     return true;
   }
   function stop(){ if(S && !S.ended) end(false); }
-  App.combat={ start, stop, running:()=>!!(S && !S.ended), fighters:()=>S?S.fs:[], speed, cfg, _step:step };
+  App.combat={ start, stop, running:()=>!!(S && !S.ended), fighters:()=>S?S.fs:[], speed, cfg, _step:step,
+    occupied:(c,r)=>S ? (S.occ.get(key(c,r)) ?? null) : null };
 })();

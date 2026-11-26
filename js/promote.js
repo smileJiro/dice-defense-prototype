@@ -123,6 +123,10 @@
     setTimeout(next, 150);
   }
   App.on('unit:merged', ({u})=>request(u));
+  // 판매 등으로 유닛이 빠지면: 그 유닛의 승급 창은 닫고 대기열에서도 뺌
+  function drop(u){ const i=queue.indexOf(u); if(i>=0) queue.splice(i,1); if(open===u){ open=null; $('promo').classList.remove('show'); setTimeout(next, 150); } }
+  App.on('unit:removed', ({u})=>drop(u));
+  App.on('unit:cleared', ()=>{ queue.length=0; if(open){ open=null; $('promo').classList.remove('show'); } });
   App.on('unit:added', ({u})=>{ if(u.star>=2 && !u.job) request(u); });
   App.onBoot(()=>{
     const b=$('battle'); if(!b) return;

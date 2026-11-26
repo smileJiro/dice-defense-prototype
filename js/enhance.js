@@ -22,7 +22,7 @@
     {key:'promote', ico:'⬆',       name:'승급',   desc:'별 +1',           color:'#ffd84a'},
   ];
   const byKey=k=>FACES.find(f=>f.key===k);
-  App.enh={ FACES, byKey };
+  App.enh={ FACES, byKey, reset:()=>{ charges=[]; renderCharges(); } }; // reset: 새 게임 때 충전 비우기
   let charges=[], rolling=false, plan=null; // plan = 이번 결과의 연결 연출 일정 (chain.js의 chain:plan)
 
   App.injectCSS(`
@@ -101,8 +101,8 @@
     board.style.setProperty('--outT', (ms/1000)+'s');
     board.classList.remove('enhCharged','enhHold'); board.classList.add('enhOut'); setTimeout(()=>{ board.classList.remove('enhOut'); board.style.removeProperty('--outT'); }, ms+50);
   }
-  function updateBtn(){ const b=$('bEnh'); if(b){ b.disabled=!App.dice || !App.dice.ready || App.dice.rolling || charges.length>=MAX_CHARGE; b.innerHTML = charges.length>=MAX_CHARGE ? `강화 가득 (${MAX_CHARGE}/${MAX_CHARGE}) — 유닛을 생성하면 적용` : `✨ 강화 주사위 굴리기 <small>(E)</small>`; } }
-  function roll(){ if(!App.dice || App.dice.rolling || charges.length>=MAX_CHARGE) return; App.dice.roll(DIE); }
+  function updateBtn(){ const b=$('bEnh'); if(b){ b.disabled=!App.dice || !App.dice.ready || App.dice.rolling || charges.length>=MAX_CHARGE || !App.can('enhance'); b.innerHTML = charges.length>=MAX_CHARGE ? `강화 가득 (${MAX_CHARGE}/${MAX_CHARGE}) — 유닛을 생성하면 적용` : `✨ 강화 주사위 굴리기 <small>(E)</small>`; } }
+  function roll(){ if(!App.dice || App.dice.rolling || charges.length>=MAX_CHARGE) return; if(!App.request('enhance')) return; App.dice.roll(DIE); } // 허가·비용은 게임 진행 모듈
 
   // 보드가 강화되는 연출: 대각선으로 물결 + 배너
   function chargeFx(f){
@@ -204,6 +204,7 @@
     App.emit('enh:charge', {key:f.key});
   });
   App.on('round:update', updateBtn);
+  App.on('gate:changed', updateBtn);
   // 결과: 연결은 첫 번째 강화 색으로 뻗어 나가고 → 연결 피니시 직후부터 강화 순서대로 '팡! 팡! 팡!'
   //   터질 때마다 연결된 칸 전체가 그 강화 색으로 바뀌며 같이 튐 (연결이 없으면 결과 칸에서 바로)
   App.on('result', ({r,c})=>{

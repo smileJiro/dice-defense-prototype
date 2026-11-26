@@ -1,6 +1,6 @@
 'use strict';
 /* combat-view.js — 전투 장면 표시 + 전투 진행 (시작 버튼 · 결과 · 진형 복귀)
- *  · '전투 시작' → 진형 타일과 적 배치를 숨기고, 같은 자리에서 전투 타일(#combatLayer)로 바꿔 움직임
+ *  · '전투 시작' → 진형 타일을 숨기고, 같은 자리에서 전투 타일(#combatLayer)로 바꿔 움직임. 적은 오른쪽 밖에서 걸어 들어옴(걸음 연출)
  *  · 타일: 위치(바깥 div)와 몸짓(.body — 돌진·피격 번쩍임)을 나눠서 서로 덮어쓰지 않게 함
  *  · 끝나면 결과 문구 → 잠시 뒤 진형으로 복귀 (아군은 그대로 남고, 적은 다시 배치)
  *  받음: combat:start · combat:tick · combat:attack · combat:hit · combat:heal · combat:status · combat:death · combat:end
@@ -11,7 +11,7 @@
   const $=App.$, RESTORE_MS=1800;
   App.injectCSS(`
 #allyGrid.fighting .slot>.bu,#allyGrid.fighting #enemyLayer{visibility:hidden}
-#allyGrid.fighting .slot{background:rgba(90,150,230,.07)} #allyGrid.fighting .ecell{background:rgba(230,90,90,.06)}
+#allyGrid.fighting .slot,#allyGrid.fighting .ecell{background:rgba(255,255,255,.035)} /* 전투 중: 그리드 색 하나 */
 #combatLayer{position:absolute;inset:0;pointer-events:none;z-index:3}
 .cf{position:absolute;left:0;top:0;will-change:transform;transition:opacity .45s}
 .cf .body{position:absolute;inset:0;border-radius:9px;overflow:hidden;border:2px solid #8fb4ff;background:#1f2733;box-shadow:0 4px 0 rgba(0,0,0,.35)}
@@ -27,6 +27,9 @@
 .cf.burn .body{box-shadow:inset 0 0 18px 4px rgba(255,120,30,.75)}
 .cf.slow .body{filter:saturate(.6) hue-rotate(160deg) brightness(.9)}
 .cf.dead{opacity:0}
+/* 걸어 들어오는 적: 통통 튀는 걸음 */
+.cf.walk .body{animation:cfWalk .34s ease-in-out infinite alternate}
+@keyframes cfWalk{0%{transform:translateY(0) rotate(-2deg)}100%{transform:translateY(-5px) rotate(2deg)}}
 #bFight.on{animation:fightPulse 1.6s ease-in-out infinite}
 @keyframes fightPulse{50%{box-shadow:0 0 18px 4px rgba(255,100,90,.55)}}`);
 
@@ -71,7 +74,7 @@
     }
     App.say('⚔ 전투 중…'); syncBtn();
   });
-  App.on('combat:tick', ()=>{ for(const f of App.combat.fighters()) if(f.alive) place(f); });
+  App.on('combat:tick', ()=>{ for(const f of App.combat.fighters()) if(f.alive){ place(f); const el=els.get(f.id); if(el) el.classList.toggle('walk', !!(f.entering||f.mv)); } });
   App.on('combat:hit', ({dst})=>{
     hpBar(dst); const b=els.get(dst.id); if(!b || !b.animate) return;
     b.querySelector('.body').animate([{filter:'brightness(2.2)'},{filter:'none'}], {duration:160});
@@ -102,17 +105,17 @@
   // ---- 시작 버튼 ----
   function syncBtn(){
     const b=$('bFight'); if(!b) return;
-    const can=!App.combat.running() && !(grid() && grid().classList.contains('fighting')) && App.battle.units().length>0;
+    const can=!App.combat.running() && !(grid() && grid().classList.contains('fighting')) && App.battle.units().length>0 && App.can('battle');
     b.disabled=!can; b.classList.toggle('on', can);
   }
   App.onBoot(()=>{
     const b=$('bFight'); if(!b) return;
-    b.onclick=()=>{ if(!App.combat.start()) App.say('아군과 적군이 모두 있어야 전투를 시작할 수 있어요'); };
+    b.onclick=()=>{ if(!App.request('battle')) return; if(!App.combat.start()) App.say('아군과 적군이 모두 있어야 전투를 시작할 수 있어요'); }; // 허가는 게임 진행 모듈 (준비 단계에서만)
     addEventListener('keydown', e=>{ if((e.key==='f'||e.key==='F') && !e.repeat && !/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName) && !b.disabled) b.click(); });
     addEventListener('resize', ()=>{ if(layer && els.size){ geo=measure(); for(const f of App.combat.fighters()) if(f.alive) place(f); } });
     syncBtn();
   });
-  ['unit:added','unit:merged','level:changed'].forEach(ev=>App.on(ev, syncBtn));
+  ['unit:added','unit:merged','unit:removed','unit:cleared','level:changed','gate:changed'].forEach(ev=>App.on(ev, syncBtn));
 
   App.combatView={ px, cellPx, el:f=>els.get(f.id), layer:()=>layer };
 })();

@@ -1,19 +1,21 @@
 'use strict';
 /* battle.js — 전투 화면의 진형 (배치·합성. 실제 전투는 combat.js, 전투 장면은 combat-view.js)
  *  · 결과의 보드 연출(선택·체이닝·강화)이 모두 끝나면(fx:done) 유닛이 보드 칸에서 날아와 내 진영(왼쪽)에 섬
- *  · 판은 하나의 그리드 (가로 COLS × 세로 ROWS, 왼쪽 ALLY열 = 아군 배치 칸 / 나머지 = 적군 칸, 색으로 구분)
+ *  · 판은 하나의 그리드 (가로 COLS × 세로 ROWS, 왼쪽 ALLY열 = 아군 배치 칸 / 나머지 = 적군 칸. 색은 하나 — 유닛을 끄는 동안에만 배치 칸을 밝게)
  *  · 진형은 드래그로 재배치: 빈칸으로 옮기거나, 다른 유닛 위에 놓으면 자리 교체 (아군 칸에만)
  *  · 같은 기물(직군·직업·성급이 같음) 3개가 모이면 자동 합성 → 성급 +1 (최대 3성). 합성되면 unit:merged를 보냄
  *    (promote.js가 있으면 승급 창에서 다음 직업을 고름 → App.battle.setJob)
  *  · 강화 '승급'은 성급 +1, '복제'는 같은 유닛 하나 더, 나머지 강화는 표시
  *  · 진형이 가득 차면(빈 아군 칸 없음) 새 유닛은 배치하지 않고 안내만 함
- *  받음: result · chain · enh:apply · fx:done     보냄: unit:added {u} · unit:merged {u} · unit:rejected {u} (진형 가득)
- *  제공: App.battle = { units(), setJob(uid, job), MAX_STAR }
+ *  · 끌어서 다른 모듈의 놓기 칸(data-drop 속성, 예: 판매 칸) 위에 놓으면 unit:drop {u, zone}을 보냄 (그 모듈이 처리)
+ *  받음: result · chain · enh:apply · fx:done
+ *  보냄: unit:added {u} · unit:merged {u} · unit:rejected {u} (진형 가득) · unit:removed {u} · unit:cleared · unit:dragstart/dragend {u} · unit:drop {u, zone}
+ *  제공: App.battle = { units(), setJob(uid, job), remove(uid), clear(), MAX_STAR, dims(), grid() }
  *  필요: App.board(board.js), #battle (없으면 아무것도 안 함) — 직업 이름·아이콘은 App.jobs(promote.js)가 있으면 사용
  *        캐릭터 그림은 App.portrait(portraits.js)가 있으면 초상화, 없으면 아이콘 */
 (()=>{
   const $=App.$, MAX_STAR=3, FLY_MS=560;
-  // 그리드: 하나의 판 = 가로 COLS × 세로 ROWS. 왼쪽 ALLY열 = 아군 배치 칸, 나머지 = 적군 칸 (색으로만 구분)
+  // 그리드: 하나의 판 = 가로 COLS × 세로 ROWS. 왼쪽 ALLY열 = 아군 배치 칸, 나머지 = 적군 칸 (색은 하나, 끄는 동안에만 배치 칸 표시)
   //  페이지가 <div id="battle" data-cols="8" data-rows="5" data-ally="5">처럼 정할 수 있음 (기본 10×6, 아군 6열)
   let COLS=10, ROWS=6, ALLY=6, MAX=ALLY*ROWS;
   let units=[], uid=1, busy=false; // busy: 합성 연출 중 (그동안 드래그 잠금)
@@ -31,9 +33,11 @@
 #bFight{position:absolute;left:50%;top:-46px;transform:translateX(-50%);z-index:3;white-space:nowrap;padding:10px 22px;font-size:15px;font-weight:800;background:linear-gradient(#c2453d,#9c2f29);border-color:#e0675f;color:#fff;border-radius:10px}
 #allyGrid{--cell:min(100cqh / var(--rows), 100cqw / var(--cols));width:calc(var(--cell) * var(--cols));height:calc(var(--cell) * var(--rows));display:grid;grid-template-columns:repeat(var(--cols),1fr);grid-template-rows:repeat(var(--rows),1fr);gap:4px;touch-action:none}
 #allyGrid .slot,#allyGrid .ecell{border-radius:8px;transition:background .12s,box-shadow .12s}
-#allyGrid .slot{background:rgba(90,150,230,.14);border:1px solid rgba(140,185,255,.32)}
-#allyGrid .ecell{background:rgba(230,90,90,.12);border:1px solid rgba(255,140,140,.28)}
-#allyGrid .slot.over{background:rgba(234,242,255,.22);box-shadow:inset 0 0 0 2px #eaf2ff}
+/* 그리드는 한 가지 색. 유닛을 끄는 동안에만 놓을 수 있는 칸(왼쪽 아군 배치 열)을 밝게 표시 */
+#allyGrid .slot,#allyGrid .ecell{background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.14)}
+#allyGrid.dragging .slot{background:rgba(140,190,255,.16);border-color:rgba(170,205,255,.5)}
+#allyGrid.dragging .ecell{opacity:.45}
+#allyGrid .slot.over{background:rgba(234,242,255,.28);box-shadow:inset 0 0 0 2px #eaf2ff}
 .bu{position:relative;width:100%;height:100%;border-radius:9px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:clamp(14px,calc(2.2vh / var(--uiz,1)),26px);line-height:1;background:linear-gradient(#2a3442,#1f2733);color:#d5dde8;border:1px solid #3f4b5c;box-shadow:0 4px 0 rgba(0,0,0,.35);animation:buLand .45s cubic-bezier(.2,1.6,.4,1);cursor:grab}
 .bu small{font-size:clamp(8px,calc(1.1vh / var(--uiz,1)),11px);margin-top:3px;color:#9aa6b6;white-space:nowrap}
 .bu.s2{background:linear-gradient(#34405a,#252e44);border-color:#8fb4ff}
@@ -141,7 +145,11 @@
     }, 400);
   }
   function setJob(id, job){ const u=units.find(x=>x.uid===id); if(!u) return; u.job=job; draw(u,true); const el=slotEl(u.slot).firstChild; if(el) el.classList.add('mergeHit'); checkMerge(); }
-  App.battle={ units:()=>units, setJob, MAX_STAR, checkMerge, dims:()=>({cols:COLS, rows:ROWS, ally:ALLY}), grid:()=>grid() };
+  // 유닛 빼기 (판매 등): 진형과 화면에서 지우고 unit:removed를 보냄
+  function remove(id){ const u=units.find(x=>x.uid===id); if(!u) return null; units=units.filter(x=>x!==u); const s=slotEl(u.slot); if(s) s.innerHTML=''; App.emit('unit:removed', {u}); return u; }
+  // 전부 비우기 (새 게임)
+  function clear(){ units=[]; redrawAll(); App.emit('unit:cleared'); }
+  App.battle={ units:()=>units, setJob, MAX_STAR, checkMerge, remove, clear, dims:()=>({cols:COLS, rows:ROWS, ally:ALLY}), grid:()=>grid() };
 
   // ---- 드래그로 재배치 ----
   let drag=null;
@@ -152,18 +160,24 @@
     addEventListener('pointermove', onMove); addEventListener('pointerup', onUp); addEventListener('pointercancel', onUp);
   }
   function slotAt(x,y){ const el=document.elementFromPoint(x,y); const s=el && el.closest && el.closest('#allyGrid .slot'); return s ? slots().indexOf(s) : -1; }
+  function dropZoneAt(x,y){ const el=document.elementFromPoint(x,y); return (el && el.closest && el.closest('[data-drop]')) || null; }
   function onMove(e){
     const d=drag; if(!d) return;
     if(!d.active){ if(Math.hypot(e.clientX-d.sx, e.clientY-d.sy)<5) return; d.active=true;
-      const r=d.el.getBoundingClientRect(); d.ghost=d.el.cloneNode(true); d.ghost.classList.add('buGhost'); Object.assign(d.ghost.style,{width:App.local(r.width)+'px', height:App.local(r.height)+'px'}); document.body.appendChild(d.ghost); d.el.classList.add('dragging'); }
+      const r=d.el.getBoundingClientRect(); d.ghost=d.el.cloneNode(true); d.ghost.classList.add('buGhost'); Object.assign(d.ghost.style,{width:App.local(r.width)+'px', height:App.local(r.height)+'px'}); document.body.appendChild(d.ghost); d.el.classList.add('dragging'); grid().classList.add('dragging'); document.body.classList.add('unitDragging'); App.emit('unit:dragstart', {u:d.u}); }
     d.ghost.style.left=App.local(e.clientX)+'px'; d.ghost.style.top=App.local(e.clientY)+'px';
+    const z=dropZoneAt(e.clientX,e.clientY); if(z!==d.zone){ if(d.zone) d.zone.classList.remove('over'); d.zone=z; if(z) z.classList.add('over'); }
     const j=slotAt(e.clientX,e.clientY); if(j!==d.over){ if(d.over>=0 && slotEl(d.over)) slotEl(d.over).classList.remove('over'); d.over=j; if(j>=0) slotEl(j).classList.add('over'); }
   }
   function onUp(e){
     removeEventListener('pointermove', onMove); removeEventListener('pointerup', onUp); removeEventListener('pointercancel', onUp);
     const d=drag; drag=null; if(!d) return;
     if(d.ghost) d.ghost.remove(); if(d.over>=0 && slotEl(d.over)) slotEl(d.over).classList.remove('over');
-    d.el.classList.remove('dragging'); if(!d.active) return;
+    // 놓기 칸(data-drop, 예: 판매 칸)은 끄는 동안에만 보이므로, 숨기기 전에 먼저 확인
+    const z=d.active ? dropZoneAt(e.clientX,e.clientY) : null;
+    d.el.classList.remove('dragging'); grid().classList.remove('dragging'); document.body.classList.remove('unitDragging'); if(d.zone) d.zone.classList.remove('over'); if(!d.active) return;
+    App.emit('unit:dragend', {u:d.u});
+    if(z){ App.emit('unit:drop', {u:d.u, zone:z.dataset.drop}); return; } // 다른 모듈이 처리 (판매 등)
     const j=slotAt(e.clientX,e.clientY); if(j<0 || j===d.u.slot) return;
     const other=units.find(x=>x.slot===j), from=d.u.slot;
     d.u.slot=j; if(other) other.slot=from; // 빈칸이면 이동, 유닛이 있으면 자리 교체
