@@ -1,0 +1,15 @@
+# 로컬 백업 (Git 기록으로 대체)
+index.backup-*.html
+
+# 폐기한 5주사위 테스트 빌드
+index_5dice.html
+
+# 보내기용 압축 파일 (필요할 때 다시 생성)
+*.zip
+
+# OS / 에디터
+Thumbs.db
+Desktop.ini
+.DS_Store
+.vscode/
+.idea/
