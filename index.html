@@ -38,7 +38,7 @@ button:disabled{opacity:.4;cursor:not-allowed}
 #battleWrap #battle .stage .field{top:30%;bottom:16%;left:17%;right:13%}
 #battleWrap #battle #bFight{top:-50px}
 /* 결과 문구: 전투 화면 아래쪽에 겹쳐 띄움 */
-#res{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);z-index:5;max-width:80%;padding:8px 16px;border-radius:12px;background:rgba(10,14,20,.82);border:1px solid var(--line);font-size:14px;text-align:center;backdrop-filter:blur(4px);pointer-events:none}
+#res{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);z-index:5;max-width:80%;padding:10px 22px;border-radius:14px;background:rgba(10,14,20,.86);border:1px solid var(--line);font-size:20px;text-align:center;backdrop-filter:blur(4px);pointer-events:none}
 #res:empty{display:none}
 #right{display:flex;flex-direction:column;gap:14px;min-height:0}
 #boardCard{flex:0 0 auto;display:flex;flex-direction:column;align-items:center}
@@ -57,12 +57,53 @@ button:disabled{opacity:.4;cursor:not-allowed}
 #diceCard #bEnh{flex:1;font-size:16px;line-height:1.4;padding:10px;white-space:normal;border-radius:10px}
 #diceCard #bEnh small{display:block;margin-top:4px}
 #diceCard #enhFaces{display:none} /* 강화 6면 목록은 빼고, 충전되면 소환 보드 색이 바뀌는 것으로 표시 */
-/* 설정 서랍 (개발용) */
-#drawer{position:fixed;top:48px;right:0;bottom:0;width:380px;max-width:calc(100vw / var(--uiz,1));background:#121820;border-left:1px solid var(--line);padding:14px;overflow:auto;transform:translateX(102%);transition:transform .2s;z-index:50}
+/* 게임 정보 HUD (전투 화면 위쪽): 가운데 스테이지, 오른쪽 기지·골드. 화면 배율(약 0.67배)을 고려해 크게 */
+#battleWrap #battleHud{display:none} /* (예전 안내 문구 줄 — HUD로 대체) */
+#hud{position:absolute;left:0;right:0;top:10px;z-index:6;display:flex;justify-content:center;pointer-events:none}
+#hud .hStage{display:flex;align-items:baseline;gap:8px;padding:8px 26px 10px;border-radius:0 0 18px 18px;background:linear-gradient(rgba(10,14,20,.9),rgba(10,14,20,.72));border:1px solid #3a4658;border-top:0;box-shadow:0 8px 24px rgba(0,0,0,.45)}
+#hud .hStage .k{font-size:17px;font-weight:800;letter-spacing:3px;color:#8fa0b8}
+#hud .hStage b{font-size:46px;line-height:1;color:#fff;font-weight:900}
+#hud .hStage .of{font-size:22px;color:#8fa0b8;font-weight:700}
+#hud .hStage .nm{font-size:20px;color:#ffd27a;font-weight:700;margin-left:6px}
+#hud .hRight{position:absolute;right:16px;top:0;display:flex;flex-direction:column;align-items:flex-end;gap:8px}
+#hud .hPill{display:flex;align-items:center;gap:10px;min-width:170px;justify-content:flex-end;padding:8px 18px;border-radius:14px;background:rgba(10,14,20,.86);border:1px solid #3a4658;box-shadow:0 6px 18px rgba(0,0,0,.4)}
+#hud .hPill .ico{font-size:28px}
+#hud .hPill b{font-size:38px;line-height:1;font-weight:900;transition:transform .15s}
+#hud .hPill .k{font-size:17px;color:#8fa0b8;font-weight:700}
+#hud .hPill.base b{color:#ff8a8a} #hud .hPill.gold b{color:var(--gold)}
+#hud .hPill.bump b{transform:scale(1.3)}
+#hud .hPill.short{animation:goldShort .45s}
+#hud .hCost{font-size:15px;color:#c3ccd9;background:rgba(10,14,20,.7);padding:4px 10px;border-radius:8px}
+/* 설정 서랍 */
+/* 설정 패널: 화면 배율(약 0.67배)을 고려해 글씨를 크게. 탭으로 나누고 묶음(카드)별로 정리 */
+#drawerBack{position:fixed;inset:0;z-index:49;background:rgba(0,0,0,.45);opacity:0;pointer-events:none;transition:opacity .2s}
+#drawerBack.open{opacity:1;pointer-events:auto}
+#drawer{position:fixed;top:0;right:0;bottom:0;width:720px;max-width:calc(100vw / var(--uiz,1));display:flex;flex-direction:column;background:#121820;border-left:1px solid #3a4658;box-shadow:-20px 0 50px rgba(0,0,0,.5);transform:translateX(102%);transition:transform .22s;z-index:50;font-size:19px}
 #drawer.open{transform:none}
-#drawer h4{margin:14px 0 6px;font-size:12px;color:var(--accent)}
-.keys{font-size:11px;color:var(--muted);line-height:1.9}
-.keys kbd{background:#252d3a;border:1px solid #333d4c;border-radius:4px;padding:0 5px;color:#cfd6e0;font-family:inherit}
+#drawer .dHead{display:flex;align-items:center;justify-content:space-between;padding:18px 24px 10px}
+#drawer .dHead h3{margin:0;font-size:30px}
+#drawer .dHead button{font-size:26px;width:56px;height:52px;padding:0}
+#drawer .dTabs{display:flex;gap:6px;padding:0 18px;border-bottom:1px solid var(--line)}
+#drawer .dTabs button{flex:1;font-size:19px;font-weight:700;padding:14px 6px;border:0;border-bottom:4px solid transparent;border-radius:10px 10px 0 0;background:none;color:var(--muted)}
+#drawer .dTabs button:hover{color:var(--text);background:rgba(255,255,255,.04)}
+#drawer .dTabs button.on{color:#fff;border-bottom-color:var(--accent);background:rgba(54,194,173,.1)}
+#drawer .dBody{flex:1;overflow:auto;padding:18px 24px 30px}
+#drawer section{display:none} #drawer section.on{display:block}
+#drawer .dCard{background:#18202b;border:1px solid var(--line);border-radius:16px;padding:16px 20px;margin-bottom:16px}
+#drawer .dCard h4{margin:0 0 12px;font-size:21px;color:var(--accent)}
+#drawer .dCard h4 small{font-size:15px;color:var(--muted);font-weight:500;margin-left:8px}
+#drawer .dNote{margin:10px 0 0;font-size:16px;color:var(--muted)}
+#drawer .dWide{width:100%;font-size:19px;padding:14px}
+#drawer select{font-size:19px!important;padding:10px 12px!important}
+#drawer .levelRow .d,#drawer .modeRow{font-size:17px!important}
+#drawer #editTools .row,#drawer #editTools .brush,#drawer #editTools .preset{font-size:17px}
+#drawer #editTools .brush{padding:10px 14px} #drawer #editTools .preset{padding:9px 12px}
+#drawer #bEdit{font-size:19px;padding:12px}
+.keys{width:100%;border-collapse:collapse;font-size:18px;color:#c3ccd9}
+.keys td{padding:9px 6px;border-bottom:1px solid #222b38;vertical-align:top}
+.keys td:first-child{white-space:nowrap;width:150px}
+.keys kbd{background:#252d3a;border:1px solid #3a4658;border-radius:6px;padding:2px 9px;color:#e8ecf2;font-family:inherit;font-size:17px}
+#drawer .dList{margin:0;padding-left:22px;line-height:1.8;color:#c3ccd9;font-size:18px}
 </style>
 <script src="lib/three-0.149.0.min.js"></script>
 <script src="lib/rapier3d-compat-0.12.0.js"></script>
@@ -70,17 +111,22 @@ button:disabled{opacity:.4;cursor:not-allowed}
 <body>
 <div id="top">
   <div class="brand">🎲 DIFENCE</div>
-  <div class="pill"><span class="k">라운드</span><b>1</b><span class="k">/ 10</span></div>
-  <div class="pill hp"><span class="k">기지</span><b>20</b></div>
-  <div class="pill gp"><span class="k">골드</span><b>10</b></div>
-  <span style="font-size:11px;color:var(--muted)">(라운드·기지·골드는 자리 표시)</span>
   <div class="spacer"></div>
-  <button id="bDrawer" title="설정·보드 편집·조작 안내 (개발용)">⚙ 설정</button>
+  <button id="bDrawer" title="설정 · 보드 편집 · 조작법 (Esc로 닫기)">⚙ 설정</button>
 </div>
 
 <div id="main">
-  <!-- 왼쪽: 전투 화면 (battle.js) + 결과 문구 -->
-  <div id="battleWrap"><div id="battle" data-cols="8" data-rows="5" data-ally="5"></div><div id="res"></div></div>
+  <!-- 왼쪽: 전투 화면 (battle.js) + 게임 정보(HUD: 스테이지·기지·골드 — game.js가 채움) + 결과 문구 -->
+  <div id="battleWrap"><div id="battle" data-cols="8" data-rows="5" data-ally="5"></div>
+    <div id="hud">
+      <div class="hStage"><span class="k">STAGE</span><b id="hStage">1</b><span class="of" id="hStageOf">/ 10</span><span class="nm" id="hStageName"></span></div>
+      <div class="hRight">
+        <div class="hPill base" id="pBase" title="기지 체력 — 전투에서 지면 남은 적 수만큼 깎임"><span class="ico">🏰</span><b>20</b><span class="k">기지</span></div>
+        <div class="hPill gold" id="pGold" title="골드"><span class="ico">💰</span><b>10</b><span class="k">골드</span></div>
+        <div class="hCost" id="pCost"></div>
+      </div>
+    </div>
+    <div id="res"></div></div>
 
   <!-- 오른쪽: 보드(위) / 주사위(아래) -->
   <div id="right">
@@ -98,15 +144,54 @@ button:disabled{opacity:.4;cursor:not-allowed}
   </div>
 </div>
 
-<!-- 설정 서랍 (개발·튜닝용) -->
-<div id="drawer">
-  <h3 style="margin:0">⚙ 설정 (개발용)</h3>
-  <h4>조작</h4>
-  <div class="keys"><kbd>Space</kbd> 행 → 열 주사위 (같이 던지기 모드면 동시에)<br><kbd>E</kbd> 강화 주사위 — 다음 소환 유닛에 적용<br>보드 연출(선택·체이닝·강화)이 모두 끝나면 유닛이 전투 화면 진형으로 나갑니다.<br>전투 화면 유닛은 끌어서 자리 이동·교체. 같은 기물 3개 = 자동 합성(성급 +1) → 승급 창에서 다음 직업 선택 (<kbd>1</kbd> <kbd>2</kbd>)<br><kbd>M</kbd> 소리 켜기/끄기 (전투 화면 왼쪽 위 🔊 버튼)<br><kbd>F</kbd> 전투 시작 — 자동 전투. 끝나면 진형으로 돌아옴 (전투 중에는 진형 이동 잠금)</div>
-  <h4>적군 단계 (배치 미리보기)</h4><div id="levelSlot"></div>
-  <h4>던지기 모드</h4><div id="modeSlot"></div>
-  <h4>연출·주사위</h4><div id="settings"></div>
-  <h4>보드</h4><button id="bShuffle" style="width:100%">보드 균등 섞기</button><div id="editSlot"></div>
+<!-- 설정 패널 (drawer.js: 탭·열기/닫기, settings.js: 슬라이더 — data-group 칸에 묶음별로 들어감) -->
+<div id="drawerBack"></div>
+<div id="drawer" role="dialog" aria-label="설정">
+  <div class="dHead"><h3>⚙ 설정</h3><button id="bDrawerClose" title="닫기 (Esc)">✕</button></div>
+  <nav class="dTabs">
+    <button data-tab="play">🎮 플레이</button><button data-tab="sound">🔊 소리</button><button data-tab="fx">✨ 연출</button><button data-tab="board">🧩 보드</button><button data-tab="help">❓ 조작법</button>
+  </nav>
+  <div class="dBody">
+    <section data-pane="play">
+      <div class="dCard"><h4>화면</h4><div data-group="화면"></div></div>
+      <div class="dCard"><h4>전투</h4><div data-group="전투"></div></div>
+      <div class="dCard"><h4>던지기 모드</h4><div id="modeSlot"></div></div>
+      <div class="dCard"><h4>적군 단계 <small>테스트용 — 게임 진행과 별개로 바로 바꿈</small></h4><div id="levelSlot"></div></div>
+    </section>
+    <section data-pane="sound">
+      <div class="dCard"><h4>볼륨</h4><div data-group="소리"></div><p class="dNote">전투 화면 왼쪽 위 🔊 버튼(또는 M 키)으로 모든 소리를 한 번에 끄고 켤 수 있어요</p></div>
+    </section>
+    <section data-pane="fx">
+      <div class="dCard"><h4>보드 연출</h4><div data-group="연출"></div></div>
+      <div class="dCard"><h4>주사위 · 커서</h4><div data-group="주사위"></div></div>
+      <div class="dCard"><h4>기타</h4><div id="settings"></div></div>
+    </section>
+    <section data-pane="board">
+      <div class="dCard"><h4>소환 보드</h4><button id="bShuffle" class="dWide">🔀 보드 균등 섞기 (직군별 9칸)</button><div id="editSlot"></div></div>
+    </section>
+    <section data-pane="help">
+      <div class="dCard"><h4>조작</h4>
+        <table class="keys">
+          <tr><td><kbd>Space</kbd></td><td>행 → 열 주사위 굴리기 (같이 던지기 모드면 동시에) · 소환 3G</td></tr>
+          <tr><td><kbd>E</kbd></td><td>강화 주사위 — 다음 소환 유닛에 적용 · 3G</td></tr>
+          <tr><td><kbd>F</kbd></td><td>전투 시작 (자동 전투, 끝나면 진형으로 돌아옴)</td></tr>
+          <tr><td><kbd>1</kbd> <kbd>2</kbd></td><td>승급 창에서 직업 선택</td></tr>
+          <tr><td><kbd>M</kbd></td><td>소리 켜기 / 끄기</td></tr>
+          <tr><td><kbd>D</kbd></td><td>딜량 지표 펼치기 / 접기</td></tr>
+          <tr><td>끌어서 놓기</td><td>진형 자리 이동·교체 · 왼쪽 아래 💰 판매 칸에 놓으면 판매</td></tr>
+          <tr><td><kbd>Esc</kbd></td><td>설정 닫기</td></tr>
+        </table>
+      </div>
+      <div class="dCard"><h4>규칙 요약</h4>
+        <ul class="dList">
+          <li>보드 연출(선택·체인·강화)이 모두 끝나면 유닛이 전투 화면으로 나가요</li>
+          <li>같은 기물 3개 → 자동 합성(성급 +1, 최대 3성) → 승급 창에서 다음 직업 선택</li>
+          <li>판매: 1성 1G · 2성 4G · 3성 12G</li>
+          <li>스테이지가 끝날 때마다 +10G (이기든 지든) · 패배하면 기지 체력 −(남은 적 수)</li>
+        </ul>
+      </div>
+    </section>
+  </div>
 </div>
 
 <!-- 기능 모듈 (js/). 모듈끼리는 core.js의 이벤트로만 연결 — 한 줄을 빼면 그 기능만 빠짐 -->
@@ -131,6 +216,10 @@ button:disabled{opacity:.4;cursor:not-allowed}
 <script src="js/combat.js"></script>
 <script src="js/combat-view.js"></script>
 <script src="js/vfx-temp.js"></script>
+<script src="js/dps-meter.js"></script>
+<!-- 게임 진행: 판매 · 스테이지·골드·기지 (game.js를 빼면 예전처럼 무료·무한 모드) -->
+<script src="js/sell.js"></script>
+<script src="js/game.js"></script>
 <!-- 소리: 사운드 매니저(레이어·겹침 처리) → 주사위·보드 효과음 / 전투 효과음 / 배경음 -->
 <script src="js/audio.js"></script>
 <script src="js/sfx.js"></script>
@@ -138,9 +227,10 @@ button:disabled{opacity:.4;cursor:not-allowed}
 <script src="js/bgm.js"></script>
 <script src="js/sound-toggle.js"></script>
 <script src="js/settings.js"></script>
+<script src="js/drawer.js"></script>
 <script>
 App.start();
-document.getElementById('bDrawer').onclick=()=>document.getElementById('drawer').classList.toggle('open');
+
 </script>
 </body>
 </html>

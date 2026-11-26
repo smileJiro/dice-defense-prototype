@@ -9,9 +9,9 @@
  *  필요: App.board(board.js) */
 (()=>{
   const $=App.$;
-  const curT   = App.setting({key:'curT',    label:'커서 반응 (ms, 0=즉시)',   min:0,  max:400, step:10, def:70, numMax:2000});
-  const randPct= App.setting({key:'randPct', label:'랜덤 커서 (회전 %↑ 동안)', min:0,  max:100, step:5,  def:30, numMax:100});
-  const randMs = App.setting({key:'randMs',  label:'랜덤 이동 간격 (ms)',      min:20, max:300, step:10, def:70, numMax:2000});
+  const curT   = App.setting({key:'curT',    label:'커서 반응 시간', unit:'ms', hint:'커서가 다음 칸으로 미끄러지는 시간 (0 = 즉시)', group:'주사위', min:0,  max:400, step:10, def:70, numMax:2000});
+  const randPct= App.setting({key:'randPct', label:'랜덤 커서 구간', unit:'%', hint:'회전이 처음 속도의 이 % 이상인 동안은 커서가 무작위로 움직임', group:'주사위', min:0,  max:100, step:5,  def:30, numMax:100});
+  const randMs = App.setting({key:'randMs',  label:'랜덤 이동 간격', unit:'ms', hint:'무작위 구간에서 커서가 칸을 옮기는 간격', group:'주사위', min:20, max:300, step:10, def:70, numMax:2000});
   const S={live:[null,null], done:[null,null], rolling:[false,false], real:[false,false], next:[0,0]};
 
   App.injectCSS(`

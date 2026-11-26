@@ -9,8 +9,8 @@
 (()=>{
   const $=App.$, clamp=App.clamp;
   const TRAY_W=7.5, TRAY_D=5.5, SIZE=1.15, GRAV=50, TRAY_PX=300;
-  const tossH = App.setting({key:'toss', label:'던지는 높이', min:1, max:12, step:0.5, def:6.5, numMax:30}); // 목표 최고 높이 (실제 ±20%)
-  const spin  = App.setting({key:'spin', label:'회전 속도',   min:0, max:300, step:5,  def:105, numMax:1000}); // rad/s (실제 ±15%, 방향 랜덤)
+  const tossH = App.setting({key:'toss', label:'던지는 높이', unit:'', hint:'주사위가 위로 솟는 높이 (실제 ±20%)', group:'주사위', min:1, max:12, step:0.5, def:6.5, numMax:30}); // 목표 최고 높이 (실제 ±20%)
+  const spin  = App.setting({key:'spin', label:'회전 속도', unit:'', hint:'던질 때 주사위가 도는 빠르기 (방향은 무작위)', group:'주사위', min:0, max:300, step:5,  def:105, numMax:1000}); // rad/s (실제 ±15%, 방향 랜덤)
   const FACE_N=[[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]], FACE_VAL=[1,6,2,5,3,4]; // BoxGeometry 면 순서 → 눈
   const PIPS={1:[4],2:[0,8],3:[0,4,8],4:[0,2,6,8],5:[0,2,4,6,8],6:[0,2,3,5,6,8]};
   const G={dice:[], acc:0}; // dice[i] = {mesh, body, rolling, still, t, last, w0, pv}

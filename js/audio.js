@@ -25,14 +25,14 @@
   const MAX_VOICES=28;
   // 레이어 표: 부모 · 기본 볼륨(%) · 설정 이름
   const LAYERS={
-    master:{parent:null,     def:80, label:'볼륨: 전체'},
-    bgm:   {parent:'master', def:60, label:'볼륨: 배경음'},
-    sfx:   {parent:'master', def:80, label:'볼륨: 효과음'},
-    board: {parent:'sfx',    def:90, label:'볼륨: 주사위·보드'},
-    combat:{parent:'sfx',    def:80, label:'볼륨: 전투'},
-    ui:    {parent:'master', def:80, label:'볼륨: UI'},
+    master:{parent:null,     def:80, label:'볼륨: 전체', hint:'모든 소리'},
+    bgm:   {parent:'master', def:60, label:'볼륨: 배경음', hint:'잔잔한 배경 음악'},
+    sfx:   {parent:'master', def:80, label:'볼륨: 효과음', hint:'주사위·보드 + 전투 효과음 전체'},
+    board: {parent:'sfx',    def:90, label:'볼륨: 주사위·보드', hint:'굴림·커서·체인·강화 소리'},
+    combat:{parent:'sfx',    def:80, label:'볼륨: 전투', hint:'공격·명중·회복·승패 소리'},
+    ui:    {parent:'master', def:80, label:'볼륨: UI', hint:'버튼 등 (아직 소리 없음)'},
   };
-  const vol={}; for(const k in LAYERS) vol[k]=App.setting({key:'vol_'+k, label:LAYERS[k].label+' (%)', min:0, max:100, step:5, def:LAYERS[k].def, numMax:100});
+  const vol={}; for(const k in LAYERS) vol[k]=App.setting({key:'vol_'+k, label:LAYERS[k].label.replace('볼륨: ',''), unit:'%', hint:LAYERS[k].hint, group:'소리', min:0, max:100, step:5, def:LAYERS[k].def, numMax:100});
 
   let ctx=null, buses={}, comp=null, noiseBuf=null;
   const defs={}, voices=[], last={};

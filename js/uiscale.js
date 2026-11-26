@@ -9,7 +9,7 @@
  *  ※ core.js 바로 다음에 불러와야 처음 그릴 때부터 배율이 맞음 */
 (()=>{
   const DESIGN_W=2860, DESIGN_H=1290, MIN=0.45, MAX=1.5;
-  const pct=App.setting({key:'uiScale', label:'화면 배율 (%, 0=자동)', min:0, max:150, step:5, def:0, numMax:300});
+  const pct=App.setting({key:'uiScale', label:'화면 배율', unit:'%', hint:'0 = 창 크기에 맞춰 자동. 글씨가 작으면 숫자를 올려 보세요', group:'화면', min:0, max:150, step:5, def:0, numMax:300});
   let z=1;
   function calc(){
     const p=pct();

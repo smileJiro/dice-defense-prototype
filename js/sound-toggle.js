@@ -6,7 +6,7 @@
   const AU=App.audio; if(!AU) return;
   const $=App.$;
   App.injectCSS(`
-#bSound{position:absolute;left:10px;top:8px;z-index:6;width:40px;height:34px;padding:0;font-size:18px;line-height:1;border-radius:9px;background:rgba(14,19,26,.82);border:1px solid #3a4658;backdrop-filter:blur(3px)}
+#bSound{position:absolute;left:12px;top:12px;z-index:7;width:58px;height:50px;padding:0;font-size:26px;line-height:1;border-radius:9px;background:rgba(14,19,26,.82);border:1px solid #3a4658;backdrop-filter:blur(3px)}
 #bSound:hover{border-color:#8fb4ff}
 #bSound.off{color:#8792a3;border-color:#5a3a3e}
 body>#bSound{position:fixed;top:56px}
