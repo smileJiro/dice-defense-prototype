@@ -20,10 +20,11 @@
 .vfx.p-bolt{width:34px;height:4px;background:linear-gradient(90deg,transparent,#9aa6b6 40%,#e8ecf2);box-shadow:0 0 6px #fff}
 .vfx.p-orb{width:16px;height:16px;border-radius:50%;background:radial-gradient(circle,#fff 0 25%,var(--c) 55%,transparent 72%);box-shadow:0 0 14px 4px var(--c)}
 .vfx.p-frost{width:18px;height:10px;background:linear-gradient(90deg,transparent,var(--c) 40%,#fff);clip-path:polygon(0 50%,60% 0,100% 50%,60% 100%);filter:drop-shadow(0 0 6px var(--c))}
-.vfx.num{text-align:center;font:900 15px/22px "Segoe UI",sans-serif;color:#fff;text-shadow:0 0 3px #000,0 2px 0 #000;white-space:nowrap}
-.vfx.num.crit{font-size:22px;color:#ffd84a}
+/* 피해 숫자: 기본 18px(처음 15px의 1.2배) · 치명타 26px · 화상 14px */
+.vfx.num{text-align:center;font:900 18px/27px "Segoe UI",sans-serif;color:#fff;text-shadow:0 0 3px #000,0 2px 0 #000;white-space:nowrap}
+.vfx.num.crit{font-size:26px;color:#ffd84a}
 .vfx.num.heal{color:#7dffb0}
-.vfx.num.dot{font-size:12px;color:#ffae6a}
+.vfx.num.dot{font-size:14px;color:#ffae6a}
 .vfx.plus{font:900 16px/1 sans-serif;color:#7dffb0;text-shadow:0 0 6px #2fb85a}
 .vfx.puff{border-radius:50%;background:radial-gradient(circle,rgba(200,200,200,.75),rgba(90,90,90,.35) 50%,transparent 70%)}`);
 
@@ -80,7 +81,7 @@
   function ring(x, y, radius, c, dur){ const s=V().cellPx()*radius*2; spawn('ring', x, y, s, s, [{transform:'scale(.2)',opacity:1},{transform:'scale(1)',opacity:0}], dur||360, {'--c':c}); }
   function num(x, y, text, cls){
     const jx=(Math.random()-.5)*0.4;
-    const el=spawn('num '+(cls||''), x+jx, y-0.25, 70, 22, [{transform:'scale(.6)',opacity:0},{transform:'translateY(-14px) scale(1.15)',opacity:1,offset:.2},{transform:'translateY(-38px) scale(1)',opacity:0}], cls==='crit'?900:700);
+    const el=spawn('num '+(cls||''), x+jx, y-0.25, 84, 27, [{transform:'scale(.6)',opacity:0},{transform:'translateY(-14px) scale(1.15)',opacity:1,offset:.2},{transform:'translateY(-38px) scale(1)',opacity:0}], cls==='crit'?900:700);
     if(el) el.textContent=text;
   }
 
