@@ -28,24 +28,24 @@
     w.classList.remove('cvA');
     w.querySelectorAll('.cvEdge,.cvBridge').forEach(e=>e.remove());
   }
-  const key=(r,c)=>r*6+c;
+  const key=(r,c)=>r*App.board.N+c;
   const el=(cls, box)=>{ const e=document.createElement('div'); e.className=cls; for(const k in box) e.style[k]=box[k]+'px'; $('boardWrap').appendChild(e); return e; };
   function edges(cells){ // 묶음 바깥쪽 변마다 흰 선
     const g=App.board.geo, P=g.PITCH, T=4, set=new Set(cells.map(x=>key(x.r,x.c)));
     for(const {r,c} of cells){
       const x0=g.OX+c*P-g.GAP/2, y0=g.OY+r*P-g.GAP/2;
       if(!(r>0 && set.has(key(r-1,c)))) el('cvEdge', {left:x0-T/2, top:y0-T/2, width:P+T, height:T});
-      if(!(r<5 && set.has(key(r+1,c)))) el('cvEdge', {left:x0-T/2, top:y0+P-T/2, width:P+T, height:T});
+      if(!(r<App.board.N-1 && set.has(key(r+1,c)))) el('cvEdge', {left:x0-T/2, top:y0+P-T/2, width:P+T, height:T});
       if(!(c>0 && set.has(key(r,c-1)))) el('cvEdge', {left:x0-T/2, top:y0-T/2, width:T, height:P+T});
-      if(!(c<5 && set.has(key(r,c+1)))) el('cvEdge', {left:x0+P-T/2, top:y0-T/2, width:T, height:P+T});
+      if(!(c<App.board.N-1 && set.has(key(r,c+1)))) el('cvEdge', {left:x0+P-T/2, top:y0-T/2, width:T, height:P+T});
     }
   }
   function bridges(cells){ // 오른쪽·아래 이웃이 묶음이면 그 사이 틈을 굵은 다리로
     const g=App.board.geo, P=g.PITCH, set=new Set(cells.map(x=>key(x.r,x.c))), thick=g.CELL*0.5, over=14;
     for(const {r,c} of cells){
       const cx=g.OX+c*P+g.CELL/2, cy=g.OY+r*P+g.CELL/2;
-      if(c<5 && set.has(key(r,c+1))) el('cvBridge', {left:g.OX+c*P+g.CELL-over, top:cy-thick/2, width:g.GAP+over*2, height:thick}).style.setProperty('--dir','180deg');
-      if(r<5 && set.has(key(r+1,c))) el('cvBridge', {left:cx-thick/2, top:g.OY+r*P+g.CELL-over, width:thick, height:g.GAP+over*2});
+      if(c<App.board.N-1 && set.has(key(r,c+1))) el('cvBridge', {left:g.OX+c*P+g.CELL-over, top:cy-thick/2, width:g.GAP+over*2, height:thick}).style.setProperty('--dir','180deg');
+      if(r<App.board.N-1 && set.has(key(r+1,c))) el('cvBridge', {left:cx-thick/2, top:g.OY+r*P+g.CELL-over, width:thick, height:g.GAP+over*2});
     }
   }
   App.on('chain:plan', ({n, cells, finishAt})=>{

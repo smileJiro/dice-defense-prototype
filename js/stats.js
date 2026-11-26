@@ -42,8 +42,9 @@
       if(m.role) s.role=m.role;
     }
     s.range=Math.max(1,s.range); s.def=Math.max(0,s.def);
-    s.dps=s.atk*s.aspd;
-    return s;
+    const h=App.hooks ? App.hooks.run('unit:stats', s, {u}) : s; // 유물 등이 능력치를 바꾸는 자리 (훅)
+    h.dps=h.atk*h.aspd;
+    return h;
   }
   function enemy(key){ const e=App.enemies && App.enemies.ENEMIES[key]; if(!e) return null; return {...e, dps:(e.atk||0)*(e.aspd||0)}; }
   App.stats={ ally, enemy, STAR_MUL, BASE, JOB_MOD };

@@ -192,10 +192,13 @@
   App.on('fx:done', ()=>{
     const p=pending; pending=null; if(!p) return;
     const from=App.board.el(p.r-1,p.c-1), star=1+p.enh.filter(k=>k==='promote').length;
-    const base={type:p.type, n:p.n, enh:p.enh.filter(k=>k!=='clone' && k!=='promote'), star};
+    // 'summon:spawn' 훅: 칸 속성·유물이 소환될 유닛과 복제 수를 바꿀 수 있음 (예: 쌍둥이 칸 = 복제 +1)
+    const sp=App.hooks.run('summon:spawn', {unit:{type:p.type, n:p.n, enh:p.enh.filter(k=>k!=='clone' && k!=='promote'), star}, copies:p.enh.filter(k=>k==='clone').length},
+      {r:p.r, c:p.c, cell:App.board.cell(p.r-1,p.c-1), enh:p.enh});
+    const base=sp.unit;
     add({...base}, from);
     // 복제: 같은 유닛(강화 포함)이 원본 옆에 하나 더 → 합성 재료가 됨
-    p.enh.filter(k=>k==='clone').forEach((_,i)=>setTimeout(()=>add({...base, enh:[...base.enh], copy:true}, from), 160*(i+1)));
+    for(let i=0;i<sp.copies;i++) setTimeout(()=>add({...base, enh:[...base.enh], copy:true}, from), 160*(i+1));
   });
   App.onBoot(()=>{
     const b=$('battle'); if(!b) return;

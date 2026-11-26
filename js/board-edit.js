@@ -1,5 +1,6 @@
 'use strict';
-/* board-edit.js — 보드 직접 편집 (같은 직군 중복 허용). 편집 결과는 board.js가 브라우저에 저장
+/* board-edit.js — 보드 직접 편집 (개발·테스트용, 같은 직군 중복 허용). 칸 하나씩 App.board.setCell로 바꿈 (회차 유지)
+ *  칸 속성 붓: board.defineMod로 등록된 속성(골드·쌍둥이·와일드 …)을 칸에 붙이거나 모두 뗌
  *  ✏️ 보드 편집을 켜고 → 직군(붓)을 고른 뒤 칸을 클릭하거나 끌어서 칠함
  *  빠른 배치: 균등 섞기(각 9칸) · 완전 무작위 · 전부 한 직군 · 덩어리(같은 직군이 크게 뭉친 배치)
  *  주사위가 굴러가는 동안에는 칠할 수 없음
@@ -30,7 +31,10 @@
   const canEdit=()=>on && !(App.dice && App.dice.rolling);
   function renderTools(){
     const T=App.board.TYPES, n=App.board.counts();
-    $('editBrushes').innerHTML='<span>붓</span>'+Object.entries(T).map(([k,t])=>`<button class="brush ${k===brush?'sel':''}" data-k="${k}"><b>${t.ico}</b>${t.name}<span class="n">${n[k]}</span></button>`).join('');
+    const M=App.board.MODS; // 칸 속성 붓: 칠하면 그 속성을 붙임 / '속성 지우기'는 모두 뗌
+    $('editBrushes').innerHTML='<span>붓</span>'+Object.entries(T).map(([k,t])=>`<button class="brush ${k===brush?'sel':''}" data-k="${k}"><b>${t.ico}</b>${t.name}<span class="n">${n[k]}</span></button>`).join('')
+      +(Object.keys(M).length ? '<span style="margin-left:6px">속성</span>'+Object.values(M).map(m=>`<button class="brush ${'mod:'+m.key===brush?'sel':''}" data-k="mod:${m.key}" title="${m.desc||''}"><b style="color:${m.color||'#ffd84a'}">${m.ico}</b>${m.name}</button>`).join('')
+        +`<button class="brush ${brush==='mod:clear'?'sel':''}" data-k="mod:clear">✕ 속성 지우기</button>` : '');
     $('editBrushes').querySelectorAll('.brush').forEach(b=>b.onclick=()=>{ brush=b.dataset.k; renderTools(); });
   }
   function setOn(v){
@@ -41,35 +45,38 @@
   function cellAt(e){
     const rc=$('board').getBoundingClientRect(), g=App.board.geo;
     const c=Math.floor(App.local(e.clientX-rc.left)/g.PITCH), r=Math.floor(App.local(e.clientY-rc.top)/g.PITCH); // 화면 px → 보드 px (화면 배율)
-    return (r>=0 && r<6 && c>=0 && c<6) ? {r,c} : null;
+    const N=App.board.N; return (r>=0 && r<N && c>=0 && c<N) ? {r,c} : null;
   }
   function paint(e){
     if(!canEdit() || !brush) return;
     const p=cellAt(e); if(!p) return;
-    if(App.board.set(p.r, p.c, brush)){ const el=App.board.el(p.r,p.c); el.classList.add('painted'); renderTools(); }
+    const ok = brush.startsWith('mod:') ? (brush==='mod:clear' ? App.board.setCell(p.r,p.c,{mods:[]},'edit') : App.board.setCell(p.r,p.c,{addMod:brush.slice(4)},'edit')) : App.board.setCell(p.r,p.c,{type:brush},'edit');
+    if(ok){ const el=App.board.el(p.r,p.c); el.classList.add('painted'); renderTools(); }
   }
   // ---- 빠른 배치 ----
   const shuffled=a=>{ for(let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } return a; };
-  const gridFrom=flat=>{ const g=[]; for(let r=0;r<6;r++) g.push(flat.slice(r*6,r*6+6)); return g; };
-  function presetRandom(){ const K=keys(); App.board.setGrid(gridFrom(Array.from({length:36},()=>K[Math.floor(Math.random()*K.length)]))); }
-  function presetFill(){ if(!brush) return; App.board.setGrid(gridFrom(Array(36).fill(brush))); }
+  const N=()=>App.board.N;
+  const gridFrom=flat=>{ const n=N(), g=[]; for(let r=0;r<n;r++) g.push(flat.slice(r*n,r*n+n)); return g; };
+  function presetRandom(){ const K=keys(); App.board.setGrid(gridFrom(Array.from({length:N()*N()},()=>K[Math.floor(Math.random()*K.length)]))); }
+  function presetFill(){ if(!brush) return; if(brush.startsWith('mod:')) return; App.board.setGrid(gridFrom(Array(N()*N()).fill(brush))); }
   // 덩어리: 빈칸에서 시작해 무작위로 번져 나가는 큰 같은 직군 영역들로 채움 (연결 연출 테스트용)
   function presetClusters(){
-    const K=keys(), g=Array.from({length:6},()=>Array(6).fill(null));
-    let empties=shuffled([...Array(36).keys()]);
-    while(empties.some(i=>g[Math.floor(i/6)][i%6]==null)){
-      const start=empties.find(i=>g[Math.floor(i/6)][i%6]==null), k=K[Math.floor(Math.random()*K.length)], size=4+Math.floor(Math.random()*7);
+    const K=keys(), n=N(), g=Array.from({length:n},()=>Array(n).fill(null));
+    let empties=shuffled([...Array(n*n).keys()]);
+    while(empties.some(i=>g[Math.floor(i/n)][i%n]==null)){
+      const start=empties.find(i=>g[Math.floor(i/n)][i%n]==null), k=K[Math.floor(Math.random()*K.length)], size=4+Math.floor(Math.random()*7);
       const front=[start]; let n=0;
       while(front.length && n<size){
-        const i=front.splice(Math.floor(Math.random()*front.length),1)[0], r=Math.floor(i/6), c=i%6;
+        const i=front.splice(Math.floor(Math.random()*front.length),1)[0], r=Math.floor(i/n), c=i%n;
         if(g[r][c]!=null) continue; g[r][c]=k; n++;
-        for(const [dr,dc] of [[1,0],[-1,0],[0,1],[0,-1]]){ const y=r+dr, x=c+dc; if(y>=0&&y<6&&x>=0&&x<6&&g[y][x]==null) front.push(y*6+x); }
+        for(const [dr,dc] of [[1,0],[-1,0],[0,1],[0,-1]]){ const y=r+dr, x=c+dc; if(y>=0&&y<n&&x>=0&&x<n&&g[y][x]==null) front.push(y*n+x); }
       }
     }
     App.board.setGrid(g);
   }
 
   App.on('board:changed', ()=>{ if(on){ renderTools(); $('board').classList.add('editing'); } });
+  App.on('board:cell', ()=>{ if(on) renderTools(); });
   App.onBoot(()=>{
     // 넣을 곳: #editSlot이 있으면 거기(예: 설정 서랍), 없으면 보드 카드 아래
     ($('editSlot')||$('boardCard')).insertAdjacentHTML('beforeend', `<div id="editBox">

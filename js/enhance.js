@@ -109,7 +109,7 @@
     const w=$('boardWrap'); setColor(w, f.color);
     // 직전 결과에서 칸에 남은 강화 색(선택 칸 enhTinted 등)을 걷어 냄 → 선택 칸·체인 칸도 새 충전 색으로 같이 물듦
     document.querySelectorAll('#board .cell').forEach(el=>{ el.classList.remove('enhTinted','enhApplied','enhGroup'); ['--ec','--ecA','--ecB','--ecT'].forEach(p=>el.style.removeProperty(p)); });
-    for(let r=0;r<6;r++) for(let c=0;c<6;c++){ const el=App.board.el(r,c); el.style.setProperty('--d',((r+c)*45)+'ms'); el.classList.remove('enhWave'); void el.offsetWidth; el.classList.add('enhWave'); setTimeout(()=>el.classList.remove('enhWave'), 800+(r+c)*45); }
+    for(let r=0;r<App.board.N;r++) for(let c=0;c<App.board.N;c++){ const el=App.board.el(r,c); el.style.setProperty('--d',((r+c)*45)+'ms'); el.classList.remove('enhWave'); void el.offsetWidth; el.classList.add('enhWave'); setTimeout(()=>el.classList.remove('enhWave'), 800+(r+c)*45); }
     const bn=document.createElement('div'); bn.className='enhBanner'; setColor(bn, f.color); bn.style.top=(App.board.geo.OY+2.3*App.board.geo.PITCH)+'px';
     bn.textContent=`${f.ico} ${f.name} 강화!`; w.appendChild(bn); setTimeout(()=>bn.remove(),1450);
   }
@@ -120,7 +120,7 @@
   // 흡수: 빛나는 보드 테두리가 입자로 부서져 결과 칸(대부분)과 연결된 칸들로 빨려 들어감
   //   테두리는 지금 흡수되는 강화 색으로 바뀌고, 마지막 강화 때 입자와 함께 사라짐
   function suck(f, tgt, cells, final){
-    const g=App.board.geo, span=6*g.PITCH, SUCK_MS=sMs();
+    const g=App.board.geo, span=App.board.N*g.PITCH, SUCK_MS=sMs();
     setColor($('boardWrap'), f.color);
     if(final) drainBorder(SUCK_MS);
     const dests=(cells||[]).map(cl=>App.board.center(cl.r,cl.c));
@@ -140,7 +140,7 @@
     // 칸 바운스 + 선택 칸도 이 강화 색으로 물듦
     setColor(el, f.color); el.classList.add('enhTinted'); el.classList.remove('enhApplied'); void el.offsetWidth; el.classList.add('enhApplied');
     // 섬광
-    add('enhFlash', f.color, {'--fx':(tgt.x-g.OX+10)+'px', '--fy':(tgt.y-g.OY+10)+'px', left:(g.OX-10)+'px', top:(g.OY-10)+'px', width:(6*g.PITCH+20)+'px', height:(6*g.PITCH+20)+'px'}, 520);
+    add('enhFlash', f.color, {'--fx':(tgt.x-g.OX+10)+'px', '--fy':(tgt.y-g.OY+10)+'px', left:(g.OX-10)+'px', top:(g.OY-10)+'px', width:(App.board.N*g.PITCH+20)+'px', height:(App.board.N*g.PITCH+20)+'px'}, 520);
     // 충격파 링 (2~4겹)
     const rings=2+Math.min(2,power-1)+(final?1:0);
     for(let k=0;k<rings;k++) setTimeout(()=>add('enhRing', k%2? '#ffffff' : f.color, {left:tgt.x+'px', top:tgt.y+'px', '--sz':(180+power*60+k*70)+'px', '--t':(0.5+k*0.12)+'s', '--bw':(6-k)+'px'}, 900), k*70);
@@ -155,7 +155,7 @@
     // 보드 판 전체가 이 강화 색으로 번쩍 (테두리 빛 + 칸 전체 색 물결)
     const board=$('board');
     board.animate([{boxShadow:`0 0 0 ${3+power}px ${f.color},0 0 ${40+power*12}px ${10+power*4}px ${hexA(f.color,.8)}`},{boxShadow:'0 0 0 0 transparent,0 0 0 0 transparent'}], {duration:520, easing:'ease-out'});
-    add('enhTint', f.color, {left:(g.OX-4)+'px', top:(g.OY-4)+'px', width:(6*g.PITCH+5)+'px', height:(6*g.PITCH+5)+'px'}, 460);
+    add('enhTint', f.color, {left:(g.OX-4)+'px', top:(g.OY-4)+'px', width:(App.board.N*g.PITCH+5)+'px', height:(App.board.N*g.PITCH+5)+'px'}, 460);
     // 보드 흔들림: 강화 순서가 뒤일수록 단계별로 세짐 (공용 흔들림 — 다른 흔들림과 덮어쓰지 않음)
     App.shake($('boardCard'), 6+power*5+(final?4:0), 0.28+power*0.06, true);
     // 효과 문구

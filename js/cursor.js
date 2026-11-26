@@ -48,7 +48,7 @@
 
   function ensureDom(){
     const w=$('boardWrap'); if($('rowBand')) return;
-    const g=App.board.geo, span=6*g.PITCH-g.GAP+10;
+    const g=App.board.geo, span=App.board.N*g.PITCH-g.GAP+10;
     w.insertAdjacentHTML('beforeend', `<div id="rowBand"></div><div id="colBand"></div><div id="rowCur"></div><div id="colCur"></div>`);
     Object.assign($('rowBand').style, {left:(g.OX-5)+'px', width:span+'px', height:(g.CELL+10)+'px'});
     Object.assign($('colBand').style, {top:(g.OY-5)+'px', height:span+'px', width:(g.CELL+10)+'px'});
@@ -65,7 +65,7 @@
     document.querySelectorAll('.cell').forEach(e=>e.classList.remove('rowLive','colLive','cross'));
     document.querySelectorAll('.hdr').forEach(e=>e.classList.remove('on'));
     if(rv) $('rh'+rv).classList.add('on'); if(cv) $('ch'+cv).classList.add('on');
-    for(let i=0;i<6;i++){ if(rv) App.board.el(rv-1,i).classList.add('rowLive'); if(cv) App.board.el(i,cv-1).classList.add('colLive'); }
+    for(let i=0;i<App.board.N;i++){ if(rv) App.board.el(rv-1,i).classList.add('rowLive'); if(cv) App.board.el(i,cv-1).classList.add('colLive'); }
     if(rv && cv) App.board.el(rv-1,cv-1).classList.add('cross');
   }
   const applyCurT=()=>document.documentElement.style.setProperty('--curT', curT()+'ms');

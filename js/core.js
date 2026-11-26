@@ -7,7 +7,8 @@
  *  - 부팅 순서: 각 모듈은 App.onBoot(fn)으로 초기화를 등록, index.html 끝에서 App.start()
  *
  * 주요 이벤트 (보내는 모듈 → 데이터)
- *  board:changed  board.js      {}                      보드 배치가 바뀜
+ *  board:changed  board.js      {source}                보드 전체가 바뀜 (섞기·통째 교체·되돌리기) — 받는 쪽은 회차·연출을 초기화
+ *  board:cell     board.js      {r, c, before, after, source}  칸 하나가 바뀜 (직군·속성) — 그 칸만 다시 그림, 회차·연출은 유지
  *  dice:ready     dice3d.js     {}                      3D 주사위 준비 완료
  *  roll:start     dice3d.js     {i}                     주사위 i(0=행/흰, 1=열/검정, 2=강화/금색) 던짐
  *                 ※ 보드 연출 정리는 행·열 주사위 때만 (App.isBoardRoll(i)) — 강화 주사위는 이전 결과 화면을 그대로 둠
@@ -126,11 +127,21 @@ const App = (()=>{
   //  규칙이 바뀌면(골드·단계 변화) 규칙 모듈이 gate:changed를 보냄 → 버튼을 가진 모듈이 다시 그림
   //  아무 규칙도 없으면 항상 허가 (게임 진행 모듈을 빼면 예전처럼 무료로 동작)
   //  action: 'summon'(행·열 주사위 한 쌍) · 'enhance'(강화 주사위) · 'battle'(전투 시작)
+  // 효과 훅: 계산 중간에 다른 모듈(유물·칸 속성 등)이 값을 바꿀 수 있는 자리
+  //  App.hooks.on(name, fn, order) — fn(value, ctx)가 새 값을 돌려주면 바꿈 (undefined면 그대로). order 작을수록 먼저. 반환값 = 등록 해제 함수
+  //  App.hooks.run(name, value, ctx) — 등록된 순서대로 통과시킨 최종 값
+  //  지금 쓰는 자리: 'chain:link'(두 칸이 체인으로 이어지나, bool) · 'unit:stats'(아군 능력치) · 'gold:gain'(얻는 골드) · 'summon:spawn'(소환될 유닛·복제 수)
+  const hookFns={};
+  const hooks={
+    on(name, fn, order=0){ const list=(hookFns[name]=hookFns[name]||[]), h={fn, order}; list.push(h); list.sort((a,b)=>a.order-b.order); return ()=>{ const i=list.indexOf(h); if(i>=0) list.splice(i,1); }; },
+    run(name, value, ctx){ for(const h of (hookFns[name]||[])){ try{ const v=h.fn(value, ctx||{}); if(v!==undefined) value=v; }catch(e){ console.error(`[hook ${name}]`, e); } } return value; },
+    list:name=>(hookFns[name]||[]).length,
+  };
   const gates=[];
   function gate(fn){ gates.push(fn); }
   function request(action){ return gates.every(fn=>fn(action, false)!==false); }
   function can(action){ return gates.every(fn=>fn(action, true)!==false); }
 
   return { $, clamp, on, emit, setting, setSetting, settings, injectCSS, onBoot, start, say, sayMore, fxColor, FX_DEFAULT, shake, TIMING, fxT, fxHold, img,
-    uiZ, isBoardRoll, local(v){ return v/this.uiZ(); }, gate, request, can };
+    uiZ, isBoardRoll, local(v){ return v/this.uiZ(); }, gate, request, can, hooks };
 })();

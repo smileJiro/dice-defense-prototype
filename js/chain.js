@@ -35,11 +35,14 @@
 @keyframes comboPop{0%{transform:scale(2.6);opacity:0}14%{transform:scale(.85);opacity:1}28%{transform:scale(1.1)}40%{transform:scale(1)}80%{opacity:1}100%{transform:translateY(-30px);opacity:0}}`);
 
   // 결과 칸에서 상하좌우로 이어진 같은 직군 칸 (BFS 깊이 d = 연출 순서, from = 연결선 시작 칸)
+  // 연결 규칙은 칸 모델이 정함: App.board.linked(a, b) — 기본은 같은 직군, 'chain:link' 훅으로 속성(와일드 등)이 바꿀 수 있음
+  //  묶음 = 결과 칸에서 상하좌우로 퍼지며 '결과 칸의 직군'과 이어지는 칸들 (비교 기준은 속성 없는 결과 칸 직군 → 와일드 결과 칸이 보드 전체를 묶지 않음)
   function group(r0,c0){
-    const B=App.board, k=B.type(r0,c0), seen=new Set([r0*6+c0]), out=[{r:r0,c:c0,d:0,from:null}], q=[out[0]];
+    const B=App.board, M=B.model(), N=B.N, base=new B.Cell(B.type(r0,c0)), seen=new Set([r0*N+c0]), out=[{r:r0,c:c0,d:0,from:null}], q=[out[0]];
     while(q.length){ const p=q.shift();
-      for(const [dr,dc] of [[1,0],[-1,0],[0,1],[0,-1]]){ const r=p.r+dr, c=p.c+dc; if(r<0||c<0||r>5||c>5||seen.has(r*6+c)||B.type(r,c)!==k) continue;
-        seen.add(r*6+c); const n={r,c,d:p.d+1,from:p}; out.push(n); q.push(n); } }
+      for(const [r,c] of M.neighbors(p.r,p.c)){ if(seen.has(r*N+c)) continue; const nc=B.cell(r,c);
+        if(!B.linked(base, nc)) continue; // 결과 칸 직군과 이어지는 칸만 (같은 직군 · 와일드 등)
+        seen.add(r*N+c); const n={r,c,d:p.d+1,from:p}; out.push(n); q.push(n); } }
     return out;
   }
   const add=(cls, style, life)=>{ const e=document.createElement('div'); e.className=cls; Object.entries(style).forEach(([k,v])=>k.startsWith('--')?e.style.setProperty(k,v):e.style[k]=v); $('boardWrap').appendChild(e); setTimeout(()=>e.remove(),life); return e; };
@@ -88,7 +91,7 @@
       if(id!==fxId) return;
       const geo=B.geo, pts=grp.map(g=>B.center(g.r,g.c)), cx=pts.reduce((a,p)=>a+p.x,0)/n, cy=pts.reduce((a,p)=>a+p.y,0)/n, power=Math.min(6,n);
       grp.forEach(g=>restart(B.el(g.r,g.c),'chainFin'));
-      add('chFlash', {left:(geo.OX-10)+'px', top:(geo.OY-10)+'px', width:(6*geo.PITCH+20)+'px', height:(6*geo.PITCH+20)+'px', '--fx':(cx-geo.OX+10)+'px', '--fy':(cy-geo.OY+10)+'px'}, 520);
+      add('chFlash', {left:(geo.OX-10)+'px', top:(geo.OY-10)+'px', width:(App.board.N*geo.PITCH+20)+'px', height:(App.board.N*geo.PITCH+20)+'px', '--fx':(cx-geo.OX+10)+'px', '--fy':(cy-geo.OY+10)+'px'}, 520);
       for(let k=0;k<2+Math.min(2,Math.floor(n/3));k++) setTimeout(()=>ring({x:cx,y:cy}, 160+power*45+k*60, 0.5+k*0.1, 6-k, k%2?'#ffffff':GOLD), k*70);
       pts.forEach(p=>bits(p, 5+power, 50+power*10, 0.4));
       bits({x:cx,y:cy}, 10+power*4, 90+power*18, 0.45);
