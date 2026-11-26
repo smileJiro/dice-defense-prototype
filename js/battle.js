@@ -6,7 +6,8 @@
  *  · 같은 기물(직군·직업·성급이 같음) 3개가 모이면 자동 합성 → 성급 +1 (최대 3성). 합성되면 unit:merged를 보냄
  *    (promote.js가 있으면 승급 창에서 다음 직업을 고름 → App.battle.setJob)
  *  · 강화 '승급'은 성급 +1, '복제'는 같은 유닛 하나 더, 나머지 강화는 표시
- *  받음: result · chain · enh:apply · fx:done     보냄: unit:added {u} · unit:merged {u}
+ *  · 진형이 가득 차면(빈 아군 칸 없음) 새 유닛은 배치하지 않고 안내만 함
+ *  받음: result · chain · enh:apply · fx:done     보냄: unit:added {u} · unit:merged {u} · unit:rejected {u} (진형 가득)
  *  제공: App.battle = { units(), setJob(uid, job), MAX_STAR }
  *  필요: App.board(board.js), #battle (없으면 아무것도 안 함) — 직업 이름·아이콘은 App.jobs(promote.js)가 있으면 사용
  *        캐릭터 그림은 App.portrait(portraits.js)가 있으면 초상화, 없으면 아이콘 */
@@ -91,10 +92,12 @@
   }
   function freeSlot(){ const used=new Set(units.map(u=>u.slot)); return slotOrder.find(i=>!used.has(i)); }
   function add(u, from){
-    if(units.length>=MAX){ units=[]; redrawAll(); }
-    u.uid=uid++; u.star=Math.min(MAX_STAR, u.star||1); u.slot=freeSlot(); units.push(u);
+    // 진형이 가득 차면 소환하지 않음 (예전에는 진형을 통째로 비웠음 — 유닛이 모두 사라지는 버그)
+    if(freeSlot()==null){ App.say('⚠ 진형이 가득 차서 유닛을 배치하지 못했어요 — 합성하거나 전투를 진행하세요'); App.emit('unit:rejected', {u}); return; }
+    u.uid=uid++; u.star=Math.min(MAX_STAR, u.star||1); u.slot=freeSlot(); u.landed=false; units.push(u);
     document.querySelectorAll('#allyGrid .bu.new').forEach(e=>e.classList.remove('new'));
-    const s=slotEl(u.slot), land=()=>{ draw(u,true); App.emit('unit:added', {u}); checkMerge(); };
+    // 착지 전(날아오는 중)인 유닛은 합성에 끼지 않음: 먼저 합성되면 나중에 착지하면서 사라진 유닛의 타일을 다시 그리게 됨
+    const s=slotEl(u.slot), land=()=>{ u.landed=true; if(!units.includes(u)) return; draw(u,true); App.emit('unit:added', {u}); checkMerge(); };
     if(from && s){ // 보드 칸 → 전투 화면 슬롯으로 날아감
       const L=App.local.bind(App), a=from.getBoundingClientRect(), b=s.getBoundingClientRect(), f=document.createElement('div'); // 화면 px → style px (화면 배율)
       f.className='flyUnit'; const src=App.portrait && App.portrait(u.type,u.job); if(src) f.innerHTML=`<img src="${src}" alt="">`; else f.textContent=look(u).ico; f.style.left=(L(a.left+a.width/2)-22)+'px'; f.style.top=(L(a.top+a.height/2)-22)+'px';
@@ -109,7 +112,7 @@
     if(busy) return;
     // (승급 모듈이 있으면 직업을 고르는 중인 유닛 — 2성 이상인데 직업 없음 — 은 합성 대상에서 잠시 제외)
     const waiting=u=>App.jobs && u.star>=2 && !u.job;
-    const groups={}; for(const u of units){ if(u.star>=MAX_STAR || waiting(u)) continue; (groups[keyOf(u)]=groups[keyOf(u)]||[]).push(u); }
+    const groups={}; for(const u of units){ if(u.star>=MAX_STAR || waiting(u) || u.landed===false) continue; (groups[keyOf(u)]=groups[keyOf(u)]||[]).push(u); }
     const g=Object.values(groups).find(x=>x.length>=3); if(!g) return;
     // 남는 유닛 = 가장 앞(slotOrder 기준 먼저) 자리, 나머지 둘은 그 자리로 날아와 합쳐짐
     const trio=g.slice(0,3).sort((a,b)=>slotOrder.indexOf(a.slot)-slotOrder.indexOf(b.slot)), keep=trio[0], rest=trio.slice(1);
