@@ -1,6 +1,7 @@
 # 직업별 패시브 기획 (작업 중 초안)
 
 > 확정되면 `docs/design/` 문서로 옮기고 이 파일은 지웁니다.
+> **구현됨 (어빌리티로)**: 광전사(bloodlust·lifesteal) · 성기사(holy_light) · 검성(triple_slash) · 전쟁군주(war_cry) · 대마법사(summon_demon) · 폭염술사(meteor) · 시간술사(time_warp) · 심판관(judgement_chain) — 정의는 `js/data/abilities.js`, 규칙은 `docs/design/03-battle.md` 어빌리티 · 마나
 > **패시브 이름 · 패시브 효과** 칸을 채워 주세요. 비워 둔 칸은 같이 아이디어를 내서 채웁니다. 메모 칸은 자유롭게.
 
 - 단계: 1 = 기본 직군(1성) · 2 = 1차 직업(2성 승급) · 3 = 2차 직업(3성 승급)
