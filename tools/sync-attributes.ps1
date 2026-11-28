@@ -1,0 +1,135 @@
+﻿# sync-attributes.ps1 — 캐릭터 능력치 엑셀(data/CharacterAttributeSet.xlsx) → 게임 데이터(js/data/attributes.js)
+#  사용: tools\sync-attributes.cmd 더블클릭 (또는 powershell -File tools\sync-attributes.ps1)
+#  · Excel이 없어도 됨 (xlsx = zip 안의 XML을 직접 읽음). 엑셀을 열어 둔 채로 돌려도 됨 (저장된 내용 기준)
+#  · 시트: Ally(아군 직업) · Enemy(적군) · Rules(공통 규칙). 1행 = 읽는 키, 2행 = 한글 머리글, 3행부터 데이터
+#  · 읽는 키: id + 능력치(hp atk def aspd range heal). '_'로 시작하는 키와 그 밖의 열(이름·메모 등)은 무시
+#  · 문제가 있으면 attributes.js를 바꾸지 않고 오류를 알려 줌
+param(
+  [string]$Xlsx = (Join-Path $PSScriptRoot '..\data\CharacterAttributeSet.xlsx'),
+  [string]$Out  = (Join-Path $PSScriptRoot '..\js\data\attributes.js')
+)
+$ErrorActionPreference = 'Stop'
+Add-Type -AssemblyName System.IO.Compression
+$inv = [Globalization.CultureInfo]::InvariantCulture
+$errors = New-Object System.Collections.Generic.List[string]
+
+function Read-Entry($zip, $path) {
+  $e = $zip.GetEntry($path); if (-not $e) { return $null }
+  $sr = New-Object IO.StreamReader($e.Open(), [Text.Encoding]::UTF8); try { return $sr.ReadToEnd() } finally { $sr.Close() }
+}
+function Col-Index([string]$ref) { $n = 0; foreach ($ch in ($ref -replace '\d', '').ToCharArray()) { $n = $n * 26 + ([int][char]$ch - 64) }; return $n }
+
+# ---- xlsx 열기 (엑셀이 열어 둔 파일도 읽을 수 있게 공유 모드) ----
+$Xlsx = [IO.Path]::GetFullPath($Xlsx); $Out = [IO.Path]::GetFullPath($Out)
+if (-not (Test-Path $Xlsx)) { Write-Host "엑셀 파일이 없어요: $Xlsx" -ForegroundColor Red; exit 1 }
+$fs = New-Object IO.FileStream($Xlsx, [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]::ReadWrite)
+$zip = New-Object IO.Compression.ZipArchive($fs, [IO.Compression.ZipArchiveMode]::Read)
+try {
+  $ns = @{ m = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main'; r = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships'; p = 'http://schemas.openxmlformats.org/package/2006/relationships' }
+  # 공유 문자열
+  $shared = @()
+  $ssx = Read-Entry $zip 'xl/sharedStrings.xml'
+  if ($ssx) { $sx = [xml]$ssx; foreach ($si in (Select-Xml -Xml $sx -XPath '//m:si' -Namespace $ns)) { $shared += (($si.Node.SelectNodes('.//*[local-name()="t"]') | ForEach-Object { $_.InnerText }) -join '') } }
+  # 시트 이름 → 파일 경로
+  $wbx = [xml](Read-Entry $zip 'xl/workbook.xml'); $relx = [xml](Read-Entry $zip 'xl/_rels/workbook.xml.rels')
+  $rels = @{}; foreach ($r in (Select-Xml -Xml $relx -XPath '//p:Relationship' -Namespace $ns)) { $rels[$r.Node.Id] = $r.Node.Target }
+  $sheets = @{}
+  foreach ($s in (Select-Xml -Xml $wbx -XPath '//m:sheet' -Namespace $ns)) {
+    $rid = $s.Node.GetAttribute('id', $ns.r); $t = $rels[$rid] -replace '^/xl/', '' -replace '^/', ''
+    $sheets[$s.Node.name] = 'xl/' + ($t -replace '^xl/', '')
+  }
+  # 시트 하나 → 행 목록 (행 = @{열번호 = 값})
+  function Read-Sheet($name) {
+    if (-not $sheets.ContainsKey($name)) { $errors.Add("시트 '$name'가 없어요"); return @() }
+    $x = [xml](Read-Entry $zip $sheets[$name]); $rows = @()
+    foreach ($row in (Select-Xml -Xml $x -XPath '//m:sheetData/m:row' -Namespace $ns)) {
+      $cells = @{ _r = [int]$row.Node.r }
+      foreach ($c in $row.Node.ChildNodes) {
+        if ($c.LocalName -ne 'c') { continue }
+        $t = $c.GetAttribute('t'); $v = $c.SelectSingleNode('*[local-name()="v"]'); $val = $null
+        if ($t -eq 's') { $val = $shared[[int]$v.InnerText] }
+        elseif ($t -eq 'inlineStr') { $val = (($c.SelectNodes('.//*[local-name()="t"]') | ForEach-Object { $_.InnerText }) -join '') }
+        elseif ($v) { $val = $v.InnerText }
+        if ($val -ne $null) { $cells[(Col-Index $c.r)] = $val }
+      }
+      $rows += ,$cells
+    }
+    return ,$rows
+  }
+
+  $STATS = @('hp', 'atk', 'def', 'aspd', 'range', 'heal')
+  # 표 시트(Ally·Enemy) → @{ id = @{hp=..} } — 1행 키로 열을 찾음
+  function Read-Table($name, $want) {
+    $rows = Read-Sheet $name; $out = [ordered]@{}
+    $keyRow = $rows | Where-Object { $_[1] -eq 'id' } | Select-Object -First 1
+    if (-not $keyRow) { $errors.Add("[$name] 1행에 'id' 키가 없어요"); return $out }
+    $cols = @{}; foreach ($k in $keyRow.Keys) { if ($k -ne '_r' -and $want -contains $keyRow[$k]) { $cols[$keyRow[$k]] = $k } }
+    foreach ($w in $want) { if (-not $cols.ContainsKey($w)) { $errors.Add("[$name] '$w' 열이 없어요 (1행 키)") } }
+    $idCol = ($keyRow.Keys | Where-Object { $_ -ne '_r' -and $keyRow[$_] -eq 'id' } | Select-Object -First 1)
+    foreach ($row in $rows) {
+      if ($row._r -le $keyRow._r + 1) { continue }  # 키 행 + 한글 머리글 행
+      $id = "$($row[$idCol])".Trim(); if (-not $id -or $id -notmatch '^[a-z][a-z0-9_]*$') { continue }  # 빈 행·설명 줄은 건너뜀
+      if ($out.Contains($id)) { $errors.Add("[$name] ID 중복: $id ($($row._r)행)"); continue }
+      $st = [ordered]@{}
+      foreach ($w in $want) {
+        if (-not $cols.ContainsKey($w)) { continue }
+        $raw = $row[$cols[$w]]; $num = 0.0
+        if ($raw -eq $null -or "$raw".Trim() -eq '') { $errors.Add("[$name] $id ($($row._r)행): $w 값이 비었어요"); continue }
+        if (-not [double]::TryParse("$raw", [Globalization.NumberStyles]::Float, $inv, [ref]$num)) { $errors.Add("[$name] $id ($($row._r)행): $w '$raw'는 숫자가 아니에요"); continue }
+        $num = [math]::Round($num, 6)
+        if ($num -lt 0) { $errors.Add("[$name] $id ($($row._r)행): $w 는 0 이상이어야 해요 ($num)") }
+        if (($w -eq 'hp' -or $w -eq 'aspd') -and $num -le 0) { $errors.Add("[$name] $id ($($row._r)행): $w 는 0보다 커야 해요") }
+        if ($w -eq 'range' -and ($num -lt 1 -or $num -ne [math]::Floor($num))) { $errors.Add("[$name] $id ($($row._r)행): 사거리는 1 이상 정수여야 해요 ($num)") }
+        $st[$w] = $num
+      }
+      $out[$id] = $st
+    }
+    return $out
+  }
+  $jobs = Read-Table 'Ally' $STATS
+  $enemies = Read-Table 'Enemy' @('hp', 'atk', 'def', 'aspd', 'range')
+  # Rules: key | value
+  $rules = [ordered]@{ starMul = [ordered]@{} }
+  foreach ($row in (Read-Sheet 'Rules')) {
+    $k = "$($row[1])".Trim(); $raw = $row[2]; $num = 0.0
+    if ($k -notmatch '^(starMul\.\d+|armorK)$') { continue }
+    if (-not [double]::TryParse("$raw", [Globalization.NumberStyles]::Float, $inv, [ref]$num) -or $num -le 0) { $errors.Add("[Rules] $k 값 '$raw'가 0보다 큰 숫자가 아니에요"); continue }
+    if ($k -like 'starMul.*') { $rules.starMul[$k.Split('.')[1]] = [math]::Round($num, 6) } else { $rules[$k] = [math]::Round($num, 6) }
+  }
+  foreach ($s in '1', '2', '3') { if (-not $rules.starMul.Contains($s)) { $errors.Add("[Rules] starMul.$s 가 없어요") } }
+  if (-not $rules.Contains('armorK')) { $errors.Add('[Rules] armorK 가 없어요') }
+} finally { $zip.Dispose(); $fs.Dispose() }
+
+if ($errors.Count) {
+  Write-Host "변환하지 않았어요 — 엑셀을 고친 뒤 다시 실행하세요 (문제 $($errors.Count)개):" -ForegroundColor Red
+  $errors | ForEach-Object { Write-Host "  · $_" -ForegroundColor Yellow }
+  exit 1
+}
+
+# ---- JS 파일 쓰기 (숫자는 소수점 '.' 고정) ----
+function Num($v) { return ([double]$v).ToString('R', $inv) }
+function Obj($h) { return '{' + (($h.Keys | ForEach-Object { "${_}:$(Num $h[$_])" }) -join ', ') + '}' }
+$sb = New-Object Text.StringBuilder
+[void]$sb.AppendLine("'use strict';")
+[void]$sb.AppendLine('/* data/attributes.js — 캐릭터 초기 능력치 (Init Attribute Set)  ※ 자동 생성 파일: 직접 고치지 마세요')
+[void]$sb.AppendLine(' *  원본: data/CharacterAttributeSet.xlsx → tools/sync-attributes.cmd 로 다시 만듦')
+[void]$sb.AppendLine(' *  units.js가 읽어서 data/units.js의 직업·적 정의에 능력치(stats)와 공통 규칙(성급 배율·방어 상수)을 채움 */')
+[void]$sb.AppendLine('App.data=App.data||{};')
+[void]$sb.AppendLine('App.data.attributes={')
+[void]$sb.AppendLine("  source:'data/CharacterAttributeSet.xlsx', generated:'$((Get-Item $Xlsx).LastWriteTime.ToString('yyyy-MM-dd HH:mm'))',")
+[void]$sb.AppendLine("  rules:{ starMul:$(Obj $rules.starMul), armorK:$(Num $rules.armorK) },")
+[void]$sb.AppendLine('  jobs:{')
+foreach ($id in $jobs.Keys) { [void]$sb.AppendLine("    ${id}: $(Obj $jobs[$id]),") }
+[void]$sb.AppendLine('  },')
+[void]$sb.AppendLine('  enemies:{')
+foreach ($id in $enemies.Keys) { [void]$sb.AppendLine("    ${id}: $(Obj $enemies[$id]),") }
+[void]$sb.AppendLine('  },')
+[void]$sb.AppendLine('};')
+$text = $sb.ToString() -replace "`r`n", "`n"
+$old = if (Test-Path $Out) { [IO.File]::ReadAllText($Out) } else { '' }
+$strip = { param($t) ($t -split "`n" | Where-Object { $_ -notmatch "generated:" }) -join "`n" }
+if ((& $strip $old) -eq (& $strip $text)) { Write-Host "바뀐 능력치가 없어요 (아군 $($jobs.Count) · 적 $($enemies.Count))" -ForegroundColor Cyan; exit 0 }
+[IO.File]::WriteAllText($Out, $text, (New-Object Text.UTF8Encoding($false)))
+Write-Host "완료: 아군 직업 $($jobs.Count)개 · 적 $($enemies.Count)종 · 규칙 → $Out" -ForegroundColor Green
+Write-Host '게임(index.html)을 새로 고치면 반영돼요'
+exit 0

@@ -5,7 +5,7 @@
 
 - 사용자에게는 한국어로 설명합니다.
 - 게임은 서버 없이 `index.html`을 브라우저로 열어 확인합니다.
-- 구조: `index.html`(화면) + `js/`(기능 모듈, 이벤트 버스로 연결) + `art/`(게임용 그림) + `assets/`(그림 원본) + `lib/`(Three.js·Rapier)
+- 구조: `index.html`(화면) + `js/`(기능 모듈, 이벤트 버스로 연결) + `js/data/`(캐릭터 데이터) + `data/CharacterAttributeSet.xlsx`(캐릭터 능력치 엑셀 원본 → `tools/sync-attributes.cmd`로 `js/data/attributes.js` 생성 — 이 생성 파일은 직접 고치지 않음) + `art/`(게임용 그림) + `assets/`(그림 원본) + `lib/`(Three.js·Rapier)
 - 기능은 한 모듈 = 한 기능으로 나누고, 모듈끼리는 `core.js`의 이벤트로만 주고받게 만듭니다.
 - 기획은 [docs/design/](docs/design/README.md)에 **확정된 내용만** 적습니다. 규칙이 확정되거나 바뀌면 해당 문서도 같이 고칩니다.
 

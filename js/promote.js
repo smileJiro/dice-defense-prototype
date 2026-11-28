@@ -4,45 +4,13 @@
  *  2성: 직군의 2차 직업 두 갈래 중 선택 (아래에 그다음 3차 직업을 미리 보여 줌)
  *  3성: 지금 직업에서 이어지는 3차 직업 두 갈래 중 선택 (직업 없이 3성이 되면 2차 → 3차 순서로 두 번 고름)
  *  여러 개가 동시에 생기면 차례로 띄움. 고르면 App.battle.setJob → 연쇄 합성 확인
- *  제공: App.jobs = { info(key), children(type, job) }     받음: unit:merged · unit:added
- *  필요: App.battle(battle.js), #battle — 직업 트리는 아래 JOBS 표만 고치면 됨 (임시 기획안) */
+ *  제공: App.jobs = { info(key) → Job, children(type, job) }     받음: unit:merged · unit:added
+ *  필요: App.battle(battle.js) · App.units(units.js, 직업 트리 데이터), #battle */
 (()=>{
   const $=App.$, SCALE=1.4; // 승급 창 크기 배율 (전투 화면에 안 들어가면 자동으로 줄임)
-  // 직업 표: parent=null 이면 그 직군의 2차 직업, parent가 있으면 그 직업의 3차 직업
-  // 아이콘: 단색 기호, 서로 겹치지 않음. ︎ = 컬러 이모지가 아닌 글자 모양으로 고정
-  const V='︎';
-  const JOBS={
-    // 전사 (기본 ♟)
-    knight:     {type:'war',  parent:null,       name:'기사',     ico:'♞'+V, desc:'단단한 방어 · 앞줄에서 버팀'},
-    berserker:  {type:'war',  parent:null,       name:'광전사',   ico:'☠'+V, desc:'강한 공격 · 체력이 낮을수록 강해짐'},
-    paladin:    {type:'war',  parent:'knight',   name:'성기사',   ico:'⚜'+V, desc:'방어 + 주변 아군 회복'},
-    guardian:   {type:'war',  parent:'knight',   name:'수호기사', ico:'♖'+V, desc:'옆 아군의 피해를 대신 받음'},
-    swordsaint: {type:'war',  parent:'berserker',name:'검성',     ico:'✢'+V, desc:'연속 베기 · 공격 속도 증가'},
-    warlord:    {type:'war',  parent:'berserker',name:'전쟁군주', ico:'♚'+V, desc:'주변 아군 공격력 증가'},
-    // 마법사 (기본 ✶)
-    pyro:       {type:'mage', parent:null,       name:'화염술사', ico:'☼'+V, desc:'범위 화염 공격'},
-    frost:      {type:'mage', parent:null,       name:'빙결술사', ico:'❆'+V, desc:'적을 느리게 만듦'},
-    archmage:   {type:'mage', parent:'pyro',     name:'대마법사', ico:'✹'+V, desc:'강력한 광역 폭발'},
-    inferno:    {type:'mage', parent:'pyro',     name:'폭염술사', ico:'♨'+V, desc:'지속 화상 피해'},
-    frostlord:  {type:'mage', parent:'frost',    name:'서리군주', ico:'✻'+V, desc:'넓은 범위를 얼림'},
-    chrono:     {type:'mage', parent:'frost',    name:'시간술사', ico:'⧗'+V, desc:'적의 행동을 늦춤'},
-    // 궁수 (기본 ➳)
-    sniper:     {type:'arch', parent:null,       name:'저격수',   ico:'⌖'+V, desc:'긴 사거리 · 강한 한 발'},
-    ranger:     {type:'arch', parent:null,       name:'연사수',   ico:'⇉'+V, desc:'빠른 연사'},
-    hawkeye:    {type:'arch', parent:'sniper',   name:'매의 눈',  ico:'◉'+V, desc:'치명타 저격'},
-    shadow:     {type:'arch', parent:'sniper',   name:'그림자궁수',ico:'☽'+V, desc:'뒷줄 적을 먼저 노림'},
-    storm:      {type:'arch', parent:'ranger',   name:'폭풍궁수', ico:'⋙'+V, desc:'여러 발을 한꺼번에'},
-    arbalest:   {type:'arch', parent:'ranger',   name:'석궁장인', ico:'⇥'+V, desc:'적을 꿰뚫는 사격'},
-    // 성직자 (기본 ☥)
-    healer:     {type:'cler', parent:null,       name:'치유사',   ico:'✙'+V, desc:'아군 회복'},
-    judge:      {type:'cler', parent:null,       name:'심판관',   ico:'⚖'+V, desc:'적에게 신성 피해'},
-    archbishop: {type:'cler', parent:'healer',   name:'대주교',   ico:'✟'+V, desc:'넓은 범위 회복'},
-    lifebinder: {type:'cler', parent:'healer',   name:'생명술사', ico:'✿'+V, desc:'쓰러진 아군 1회 부활'},
-    crusader:   {type:'cler', parent:'judge',    name:'성전사',   ico:'⛨'+V, desc:'근접 + 신성 공격'},
-    exorcist:   {type:'cler', parent:'judge',    name:'퇴마사',   ico:'❂'+V, desc:'적의 강화를 지움'},
-  };
-  const children=(type, job)=>Object.keys(JOBS).filter(k=>JOBS[k].type===type && JOBS[k].parent===(job||null));
-  App.jobs={ info:k=>JOBS[k], children, JOBS };
+  // 직업 트리·이름·아이콘·설명은 데이터(data/units.js jobs)에서 읽음 — 기본 직군 → parent가 직군인 2차 직업 → parent가 그 직업인 3차 직업
+  const info=k=>App.units.job(k), children=App.units.children;
+  App.jobs={ info, children }; // (예전 이름 그대로 — battle.js·tooltip.js가 씀)
 
   App.injectCSS(`
 #promo{position:absolute;inset:0;z-index:30;display:none;align-items:center;justify-content:center;background:rgba(6,9,14,.72);backdrop-filter:blur(3px)}
@@ -81,10 +49,10 @@
 #promo .opt{min-width:420px}`);
 
   const queue=[]; let open=null;
-  function nameOf(u){ return u.job ? JOBS[u.job].name : App.board.TYPES[u.type].name; }
+  function nameOf(u){ return u.job ? info(u.job).name : App.board.TYPES[u.type].name; }
   // 지금 고를 단계: 2성이고 직업 없음 → 2차 / 3성이고 2차 직업 → 3차 / 3성이고 직업 없음 → 2차 먼저
   function stepFor(u){
-    const tier = u.job ? (JOBS[u.job].parent ? 3 : 2) : 1;
+    const tier = u.job ? (info(u.job).tier) : 1;
     if(u.star>=2 && tier===1) return {opts:children(u.type,null), tier:2};
     if(u.star>=3 && tier===2) return {opts:children(u.type,u.job), tier:3};
     return null;
@@ -100,12 +68,12 @@
   const pic=(type, job, ico, cls)=>{ const src=App.portrait && App.portrait(type, job); return src ? `<img class="${cls}" src="${src}" alt="" draggable="false">` : `<b>${ico}</b>`; };
   function render(u, st){
     const T=App.board.TYPES[u.type], path=[{job:null, ico:T.ico, name:T.name, past:true}];
-    if(u.job) path.push({job:u.job, ico:JOBS[u.job].ico, name:JOBS[u.job].name, past:true});
+    if(u.job) path.push({job:u.job, ico:info(u.job).ico, name:info(u.job).name, past:true});
     path[path.length-1].cur=true;
     const nodes=path.map(p=>`<div class="node ${p.cur?'cur':''} ${p.past&&!p.cur?'past':''}">${pic(u.type,p.job,p.ico,'np')}<span>${p.name}</span></div>`).join('<div class="arrow">▶</div>');
-    const opts=st.opts.map((k,i)=>{ const j=JOBS[k], nx=children(u.type,k);
+    const opts=st.opts.map((k,i)=>{ const j=info(k), nx=children(u.type,k);
       return `<div class="opt" data-k="${k}"><div class="ic">${pic(u.type,k,j.ico,'op')}</div><div><div class="nm">${j.ico} ${j.name}<kbd>${i+1}</kbd></div><div class="ds">${j.desc}</div>
-        ${nx.length?`<div class="nx">다음 승급 ▸ ${nx.map(c=>`<i>${pic(u.type,c,'','xp')}${JOBS[c].name}</i>`).join('')}</div>`:'<div class="nx">최종 직업</div>'}</div></div>`; }).join('');
+        ${nx.length?`<div class="nx">다음 승급 ▸ ${nx.map(c=>`<i>${pic(u.type,c,'','xp')}${info(c).name}</i>`).join('')}</div>`:'<div class="nx">최종 직업</div>'}</div></div>`; }).join('');
     $('promo').innerHTML=`<div class="panel"><h2>승급!</h2><div class="sub">${nameOf(u)} <span class="stars">${'★'.repeat(u.star)}</span> — ${st.tier}차 직업을 고르세요</div>
       <div class="tree">${nodes}<div class="arrow">▶</div><div class="opts">${opts}</div></div></div>`;
     $('promo').classList.add('show');

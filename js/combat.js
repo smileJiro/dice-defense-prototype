@@ -7,15 +7,16 @@
  *  · 적은 배치 자리(칸)를 처음부터 차지해 두고, 오른쪽 화면 밖에서 대형 그대로 부드럽게 걸어 들어옴 (칸 단위 아님)
  *    (그동안 적은 공격 안 함, 화면 밖이면 표적도 안 됨, 아군은 진형을 지킨 채 사거리 안의 적만 공격)
  *  · 매 행동: 상태 이상 → 표적 고르기 → 사거리 밖이면 한 칸 이동 → 사거리 안이면 쿨다운마다 기본 공격
- *  · 공격 방식은 attacks.js 표 (근접 / 투사체 / 회복 + 광역·치명타·둔화·화상·다중·관통 옵션)
- *  · 피해 = 공격력 × 배율 × 60 / (60 + 방어)
+ *  · 공격 방식·능력치·패시브는 데이터(data/units.js) — 공격: 근접 / 투사체 / 회복 + 광역·치명타·둔화·화상·다중·관통 옵션
+ *  · 패시브: 전투 시점(전투 시작·공격·맞힘·맞음·처치·아군 쓰러짐·쓰러짐·주기·체력 비율)마다 skills.js 실행, 능력치 변화는 전투원 버프로
+ *  · 피해 = 공격력 × 배율 × armorK / (armorK + 방어)   (armorK = data rules.armorK, 기본 60)
  *  · 한쪽이 전멸하면 끝. 제한 시간이 지나면 패배
  *  받음: (없음 — start()를 부르면 시작)
  *  보냄: combat:start {fighters} · combat:tick {t} · combat:attack {src, dst, atk} · combat:shot {src, dst, from, to, dur, atk}
  *        combat:hit {src, dst, dmg, crit, atk, splash} · combat:heal {src, dst, amt, atk} · combat:status {dst, key, on}
- *        combat:death {f} · combat:arrive {f} (적이 배치 자리에 도착) · combat:end {win, time, alive}
+ *        combat:death {f} · combat:arrive {f} (적이 배치 자리에 도착) · combat:end {win, time, alive} · combat:buff {dst, buff} · (skills.js) combat:skill {src, passive}
  *  제공: App.combat = { start(), stop(), running(), fighters(), speed(), cfg, _step(dt), occupied(c,r) }
- *  필요: App.battle(유닛·그리드 크기) · App.stats(능력치) · App.attacks(공격 정의) / 있으면 사용: App.enemies.placed() */
+ *  필요: App.battle(유닛·그리드 크기) · App.stats(능력치) · App.units(직업·적 정의) / 있으면 사용: App.enemies.placed() · App.skills(패시브) */
 (()=>{
   const speed=App.setting({key:'combatSpd', label:'전투 속도', unit:'배', hint:'자동 전투가 흘러가는 빠르기', group:'전투', min:0.5, max:4, step:0.25, def:1, numMax:10});
   // 조정 값 (한곳에 모음)
@@ -24,27 +25,42 @@
   let S=null, raf=0, last=0, acc=0, fid=1;
   const DT=1/60;
 
-  // ---- 참가자 만들기 ----
-  function fighter(side, s, cell, ref){
-    const f={ id:fid++, side, ref, name:ref.name, hp:s.hp, maxHp:s.hp, atk:s.atk, def:s.def||0, aspd:s.aspd||1, range:Math.max(1,Math.round(s.range||1)), heal:s.heal||0,
-      c:cell.c, r:cell.r, w:cell.w||1, mv:null, alive:true, cd:Math.random()*cfg.startStagger, target:null, retarget:0,
-      atkDef:ref.atkDef, st:{} };
-    syncXY(f); return f;
+  // ---- 전투원 ----
+  //  능력치 = 기본값(b) × 버프(buffs: 패시브가 거는 능력치 변화). 버프가 없으면 기본값 그대로
+  //  ref = 원본 정보 (아군: u·uid·type·job·star / 적: k·epic), atkDef = 기본 공격 정의, passives = 패시브 목록 (데이터)
+  class Fighter{
+    constructor(side, s, cell, ref, def){
+      this.id=fid++; this.side=side; this.ref=ref; this.name=ref.name;
+      this.b={ atk:s.atk, def:s.def||0, aspd:s.aspd||1, range:s.range||1, heal:s.heal||0 };
+      this.hp=s.hp; this.maxHp=s.hp; this.buffs=[];
+      this.c=cell.c; this.r=cell.r; this.w=cell.w||1; this.mv=null; this.alive=true;
+      this.cd=Math.random()*cfg.startStagger; this.target=null; this.retarget=0;
+      this.atkDef=def.attack; this.passives=def.passives||[]; this.st={}; this.sk=null;
+      syncXY(this);
+    }
+    stat(k){
+      let v=this.b[k];
+      if(this.buffs.length){ let m=1, a=0; for(const x of this.buffs) if(x.stat===k){ m*=x.mul; a+=x.add; } v=v*m+a; }
+      if(k==='range') return Math.max(1, Math.round(v));
+      if(k==='def') return Math.max(0, v);
+      return v;
+    }
+    get atk(){ return this.stat('atk'); }   get def(){ return this.stat('def'); }   get aspd(){ return this.stat('aspd'); }
+    get range(){ return this.stat('range'); } get heal(){ return this.stat('heal'); }
   }
   function build(){
     const d=App.battle.dims(), fs=[];
     for(const u of App.battle.units()){
-      const s=App.stats.ally(u); if(!s) continue;
-      const J=u.job && App.jobs ? App.jobs.info(u.job) : null, T=App.board.TYPES[u.type];
-      fs.push(fighter('ally', s, {c:u.slot%d.ally, r:Math.floor(u.slot/d.ally), w:1}, {u, uid:u.uid, type:u.type, job:u.job, star:u.star, name:J?J.name:T.name, atkDef:App.attacks.of(u.type,u.job)}));
+      const s=App.stats.ally(u), J=App.units.job(u.job || u.type); if(!s || !J) continue;
+      fs.push(new Fighter('ally', s, {c:u.slot%d.ally, r:Math.floor(u.slot/d.ally), w:1}, {u, uid:u.uid, type:u.type, job:u.job, star:u.star, name:J.name}, J));
     }
     const placed=App.enemies && App.enemies.placed ? App.enemies.placed() : [];
     // 적: 배치 자리(목표 칸)는 처음부터 차지해 두고, 화면 오른쪽 밖에서 대형 그대로 부드럽게 걸어 들어옴 (칸 단위 아님)
     const shift=(d.cols-d.ally)+cfg.enterGap;
     for(const p of placed){
-      const s0=App.stats.enemy(p.k); if(!s0) continue;
+      const s0=App.stats.enemy(p.k), E=App.units.enemy(p.k); if(!s0 || !E) continue;
       const sc=p.scale||1, s={...s0, hp:s0.hp*sc, atk:s0.atk*sc}; // 스테이지 배율 (enemies.js LEVELS의 scale)
-      const f=fighter('enemy', s, {c:p.col, r:p.row, w:p.w}, {k:p.k, name:s.name, epic:!!s.epic, atkDef:App.attacks.enemy(p.k)});
+      const f=new Fighter('enemy', s, {c:p.col, r:p.row, w:p.w}, {k:p.k, name:E.name, epic:E.epic}, E);
       f.entering=true; f.enterX=f.x; f.x+=shift; fs.push(f);
     }
     return fs;
@@ -115,17 +131,33 @@
   }
 
   // ---- 피해·회복·상태 ----
+  const armorK=()=>{ const R=App.units && App.units.rules(); return (R && R.armorK) || cfg.armorK; };
   function damage(src, dst, atk, mul, splash){
     if(!dst.alive) return;
     let m=(atk.mul||1)*mul, crit=false;
     if(!splash && atk.crit && Math.random()<atk.crit.chance){ m*=atk.crit.mul; crit=true; }
-    const dmg=Math.max(1, Math.round(src.atk*m*cfg.armorK/(cfg.armorK+dst.def)));
+    const K=armorK(), dmg=Math.max(1, Math.round(src.atk*m*K/(K+dst.def)));
     dst.hp-=dmg;
     App.emit('combat:hit', {src, dst, dmg, crit, atk, splash:!!splash});
     if(atk.slow) addStatus(dst,'slow',{mul:atk.slow.mul, t:atk.slow.dur});
     if(atk.burn) addStatus(dst,'burn',{dps:src.atk*atk.burn.ratio, t:atk.burn.dur, acc:0, src});
-    if(dst.hp<=0) kill(dst);
+    // 패시브: 내 공격이 맞음 / 피해를 받음 / 체력 비율 (패시브가 만든 피해는 '맞음'을 다시 부르지 않음 — 무한 반복 방지)
+    if(!atk.fromSkill) skill(src, 'hit', {target:dst, dmg});
+    if(dst.alive){ skill(dst, 'damaged', {target:src, dmg}); skill(dst, 'hpBelow'); }
+    if(dst.hp<=0) kill(dst, src);
   }
+  // 패시브 실행 (skills.js) — 전투 엔진 기능을 api로 넘김
+  const api={
+    friends:f=>friends(f), foes:f=>foes(f), cellDist:(a,b)=>cellDist(a,b),
+    damage:(src, dst, atk)=>damage(src, dst, atk, 1, true),
+    heal:(src, dst, amt)=>heal(src, dst, {impact:'heal', fromSkill:true}, amt),
+    addStatus:(f, k, v)=>addStatus(f, k, v),
+    buff:(f, b)=>{ if(!f.alive || !b.stat) return;
+      if(b.stat==='hp'){ const a=f.maxHp*(b.mul-1)+b.add; f.maxHp+=a; f.hp=Math.max(1, f.hp+a); App.emit('combat:heal', {src:b.src, dst:f, amt:Math.max(0,a), atk:{impact:'heal'}}); return; }
+      f.buffs.push({stat:b.stat, mul:b.mul, add:b.add, t:b.dur>0 ? b.dur : Infinity}); App.emit('combat:buff', {dst:f, buff:b}); },
+  };
+  function skill(f, on, ctx){ if(f && f.passives.length && App.skills) App.skills.fire(f, on, ctx, api); }
+  function tickBuffs(f, dt){ if(!f.buffs.length) return; for(const b of f.buffs) b.t-=dt; f.buffs=f.buffs.filter(b=>b.t>0); }
   function hitArea(src, center, atk, mainDst){
     if(mainDst) damage(src, mainDst, atk, 1, false);
     if(atk.splash){
@@ -140,15 +172,22 @@
   function tickStatus(f, dt){
     for(const key of Object.keys(f.st)){
       const s=f.st[key]; s.t-=dt;
-      if(key==='burn'){ s.acc+=s.dps*dt; if(s.acc>=1){ const n=Math.floor(s.acc); s.acc-=n; f.hp-=n; App.emit('combat:hit', {src:s.src, dst:f, dmg:n, dot:true, atk:{impact:'fire'}}); if(f.hp<=0){ kill(f); return; } } }
+      if(key==='burn'){ s.acc+=s.dps*dt; if(s.acc>=1){ const n=Math.floor(s.acc); s.acc-=n; f.hp-=n; App.emit('combat:hit', {src:s.src, dst:f, dmg:n, dot:true, atk:{impact:'fire'}}); skill(f, 'hpBelow'); if(f.hp<=0){ kill(f, s.src); if(!f.alive) return; } } }
       if(s.t<=0){ delete f.st[key]; App.emit('combat:status', {dst:f, key, on:false}); }
     }
   }
-  function kill(f){ if(!f.alive) return; f.alive=false; f.hp=0; release(f, f.c, f.r); if(f.mv) release(f, f.mv.c0, f.mv.r0); App.emit('combat:death', {f}); }
+  function kill(f, by){
+    if(!f.alive) return;
+    if(f.passives.length){ const ctx={dying:true, target:by}; skill(f, 'death', ctx); if(ctx.revived){ App.emit('combat:heal', {src:f, dst:f, amt:f.hp, atk:{impact:'heal'}}); return; } } // 부활 패시브
+    f.alive=false; f.hp=0; release(f, f.c, f.r); if(f.mv) release(f, f.mv.c0, f.mv.r0); App.emit('combat:death', {f});
+    if(by && by.alive) skill(by, 'kill', {target:f});
+    for(const o of S.fs) if(o.alive && o.side===f.side && o.passives.length) skill(o, 'allyDeath', {target:f});
+  }
 
   // ---- 공격 ----
   function later(t, fn){ S.later.push({t:S.t+t, fn}); }
   function attack(f, tgt){
+    skill(f, 'attack', {target:tgt});
     let atk=f.atkDef || {kind:'melee'};
     if(atk.kind==='heal'){
       const hurt=friends(f).filter(o=>o.hp<o.maxHp && inRange(f,o));
@@ -204,6 +243,7 @@
     for(const f of S.fs){
       if(!f.alive) continue;
       tickStatus(f, dt); if(!f.alive) continue;
+      tickBuffs(f, dt); if(f.passives.length && App.skills) App.skills.tick(f, dt, api);
       if(f.mv && !tickMove(f, dt)) continue;      // 한 칸 이동 중 (도착 전엔 다른 행동 안 함)
       if(f.entering){ tickEnter(f, dt); continue; }  // 걸어 들어오는 중: 공격 안 함
       f.retarget-=dt;
@@ -240,6 +280,7 @@
     const fs=build();
     if(!fs.some(f=>f.side==='ally') || !fs.some(f=>f.side==='enemy')){ S=null; return false; }
     S.fs=fs; fs.forEach(f=>occupy(f, f.c, f.r));
+    fs.forEach(f=>skill(f, 'battleStart'));
     App.emit('combat:start', {fighters:fs});
     last=performance.now(); acc=0; raf=requestAnimationFrame(loop);
     return true;

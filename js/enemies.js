@@ -5,16 +5,11 @@
  *  에픽 몬스터는 2×2 칸 차지. 단계(LEVELS)는 아래 표만 고치면 됨. 좌표는 적군 영역 기준: 열 0 = 아군과 맞닿은 앞열
  *  필요: App.battle(battle.js)의 grid()/dims(), 단계 선택은 #levelSlot이 있으면 그 자리에 (예: 설정 서랍)
  *  보냄: level:changed {index, level}
- *  제공: App.enemies = { ENEMIES, LEVELS, setLevel(i), placed(), refresh() } */
+ *  제공: App.enemies = { ENEMIES(데이터), LEVELS, setLevel(i), placed(), refresh() }
+ *  필요: App.units (units.js — 적 종류 정의) */
 (()=>{
   const $=App.$, WANT='left'; // 적군이 화면에서 바라볼 방향
-  const ENEMIES={
-    // 능력치는 임시 (툴팁 표시용): hp 체력 · atk 공격 · def 방어 · aspd 초당 공격 · range 사거리(칸)
-    goblin:  {name:'고블린',    src:'art/enemy_goblin.png',   w:1, h:1, facing:'right', role:'근접', hp:520, atk:40, def:10, aspd:1.2, range:1, desc:'빠르게 달려들어 단검으로 찌름'},
-    skeleton:{name:'해골 궁수', src:'art/enemy_skeleton.png', w:1, h:1, facing:'right', role:'원거리', hp:300, atk:50, def:4, aspd:0.9, range:4, desc:'뒤에서 화살로 약한 아군을 노림'},
-    cultist: {name:'광신도',    src:'art/enemy_cultist.png',  w:1, h:1, facing:'right', role:'마법', hp:340, atk:65, def:5, aspd:0.6, range:3, desc:'불꽃 마법으로 주변 칸까지 태움'},
-    orcboss: {name:'오크 대장', src:'art/enemy_orcboss.png',  w:2, h:2, facing:'right', role:'에픽', hp:4200, atk:120, def:30, aspd:0.6, range:1, epic:true, desc:'망치로 내려쳐 주변 아군을 함께 때림 · 체력이 절반 아래면 분노'},
-  };
+  // 적 종류(그림·크기·능력치·공격·패시브)는 데이터(data/units.js enemies) — 여기는 레벨(배치·배율)만
   // 전투 레벨 설계 (라운드 3개 × 전투 6개 = 18개, 순서대로 쓰임 — 상점 스테이지는 레벨 없음)
   //  [종류, 열, 줄]. 열 0 = 앞열(아군 쪽), 줄 0 = 맨 위. 적군 영역 = 3열 × 5줄 (에픽은 2×2)
   //  scale = 그 레벨 적의 체력·공격력 배율 (적 종류가 4가지뿐이라 난이도는 수·구성·배율로 올림)
@@ -45,7 +40,7 @@
     { round:3, name:'최후의 공세', scale:3.25, desc:'적군 영역 15칸을 모두 채운 대군', units:[['goblin',0,0],['goblin',0,1],['goblin',0,2],['goblin',0,3],['goblin',0,4],['skeleton',1,0],['cultist',1,1],['skeleton',1,2],['cultist',1,3],['skeleton',1,4],['skeleton',2,0],['cultist',2,1],['skeleton',2,2],['cultist',2,3],['skeleton',2,4]] },
     { round:3, name:'쌍둥이 오크 대장', scale:2.0, boss:true, desc:'최종 보스 — 오크 대장 둘이 위아래로, 사이를 고블린이 메우고 뒷줄은 궁수·광신도', units:[['orcboss',0,0],['orcboss',0,3],['goblin',0,2],['goblin',1,2],['cultist',2,0],['skeleton',2,1],['skeleton',2,2],['skeleton',2,3],['cultist',2,4]] },
   ];
-  App.enemies={ ENEMIES, LEVELS };
+  App.enemies={ get ENEMIES(){ return App.units.data().enemies; }, LEVELS }; // ENEMIES: 예전 이름 (데이터 그대로)
   let level=0; try{ const v=+localStorage.getItem('coordDice.level'); if(LEVELS[v]) level=v; }catch(e){}
 
   App.injectCSS(`
@@ -75,7 +70,7 @@
     const L=LEVELS[level], used=new Set();
     placed=[];
     layer.innerHTML=L.units.map(([k,c,r],i)=>{
-      const e=ENEMIES[k]; if(!e) return '';
+      const e=App.units.enemy(k); if(!e) return '';
       if(c<0 || r<0 || c+e.w>ew || r+e.h>rows) return ''; // 영역 밖
       const cells=[]; for(let y=r;y<r+e.h;y++) for(let x=c;x<c+e.w;x++) cells.push(y*ew+x);
       if(cells.some(x=>used.has(x))) return ''; cells.forEach(x=>used.add(x)); // 겹침

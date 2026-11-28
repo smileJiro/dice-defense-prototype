@@ -11,7 +11,7 @@
  *  받음: result · chain · enh:apply · fx:done
  *  보냄: unit:added {u} · unit:merged {u} · unit:rejected {u} (진형 가득) · unit:removed {u} · unit:cleared · unit:dragstart/dragend {u} · unit:drop {u, zone}
  *  제공: App.battle = { units(), setJob(uid, job), remove(uid), clear(), MAX_STAR, dims(), grid() }
- *  필요: App.board(board.js), #battle (없으면 아무것도 안 함) — 직업 이름·아이콘은 App.jobs(promote.js)가 있으면 사용
+ *  필요: App.board(board.js), #battle (없으면 아무것도 안 함) — 직업 이름·아이콘은 App.units(units.js)
  *        캐릭터 그림은 App.portrait(portraits.js)가 있으면 초상화, 없으면 아이콘 */
 (()=>{
   const $=App.$, MAX_STAR=3, FLY_MS=560;
@@ -71,8 +71,8 @@
   const slots=()=>[...grid().querySelectorAll('.slot')];
   const slotEl=i=>slots()[i];
   const keyOf=u=>`${u.type}|${u.job||''}|${u.star}`;
-  // 이름·아이콘: 직업이 있으면 직업(App.jobs), 없으면 직군
-  function look(u){ const j=u.job && App.jobs ? App.jobs.info(u.job) : null, t=App.board.TYPES[u.type]; return j ? {ico:j.ico, name:j.name} : {ico:t.ico, name:t.name}; }
+  // 이름·아이콘: 직업 데이터 (직업이 없으면 기본 직군 — App.units)
+  function look(u){ const j=App.units.job(u.job || u.type), t=App.board.TYPES[u.type]; return j ? {ico:j.ico, name:j.name} : {ico:t.ico, name:t.name}; }
   function unitHTML(u){
     const E=App.enh, L=look(u), enh=(u.enh||[]).filter(k=>k!=='clone' && k!=='promote');
     const src=App.portrait ? App.portrait(u.type, u.job) : null; // portraits.js가 있으면 초상화, 없으면 아이콘
@@ -94,6 +94,7 @@
   }
   function freeSlot(){ const used=new Set(units.map(u=>u.slot)); return slotOrder.find(i=>!used.has(i)); }
   function add(u, from){
+    u=App.units.make(u); // 아군 유닛 객체 (units.js Unit)
     // 진형이 가득 차면 소환하지 않음 (예전에는 진형을 통째로 비웠음 — 유닛이 모두 사라지는 버그)
     if(freeSlot()==null){ App.say('⚠ 진형이 가득 차서 유닛을 배치하지 못했어요 — 합성하거나 전투를 진행하세요'); App.emit('unit:rejected', {u}); return; }
     u.uid=uid++; u.star=Math.min(MAX_STAR, u.star||1); u.slot=freeSlot(); u.landed=false; units.push(u);
@@ -184,6 +185,7 @@
 
   // ---- 결과 → (보드 연출이 모두 끝나면) 출전 ----
   let pending=null;
+  App.on('units:changed', ()=>redrawAll()); // 밸런스 편집기에서 이름·아이콘이 바뀌면 진형 다시 그리기
   App.on('result', ({r,c,type})=>{ pending={type, n:1, enh:[], r, c}; });
   App.on('chain', ({n})=>{ if(pending) pending.n=n; });
   App.on('enh:apply', ({keys})=>{ if(pending) pending.enh.push(...keys); });

@@ -50,7 +50,7 @@
       const src=App.portrait && App.portrait(f.ref.type, f.ref.job), T=App.board.TYPES[f.ref.type];
       return `<div class="body">${src?`<img src="${src}" alt="">`:`<span style="display:flex;height:100%;align-items:center;justify-content:center;font-size:24px">${T.ico}</span>`}${f.ref.star>1?`<span class="st">${'★'.repeat(f.ref.star)}</span>`:''}</div>`;
     }
-    const e=App.enemies.ENEMIES[f.ref.k];
+    const e=App.units.enemy(f.ref.k);
     return `<div class="body">${App.img(e.src,{facing:e.facing, want:'left'})}</div>`;
   }
   function place(f){
