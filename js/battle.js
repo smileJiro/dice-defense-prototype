@@ -10,7 +10,7 @@
  *  · 끌어서 다른 모듈의 놓기 칸(data-drop 속성, 예: 판매 칸) 위에 놓으면 unit:drop {u, zone}을 보냄 (그 모듈이 처리)
  *  받음: result · chain · enh:apply · fx:done
  *  보냄: unit:added {u} · unit:merged {u} · unit:rejected {u} (진형 가득) · unit:removed {u} · unit:cleared · unit:dragstart/dragend {u} · unit:drop {u, zone}
- *  제공: App.battle = { units(), setJob(uid, job), remove(uid), clear(), MAX_STAR, dims(), grid() }
+ *  제공: App.battle = { units(), setJob(uid, job), remove(uid), clear(), MAX_STAR, dims(), grid(), spawn(u, slot) 원하는 칸에 놓기, slotOf(el), isEmpty(i) }
  *  필요: App.board(board.js), #battle (없으면 아무것도 안 함) — 직업 이름·아이콘은 App.units(units.js)
  *        캐릭터 그림은 App.portrait(portraits.js)가 있으면 초상화, 없으면 아이콘 */
 (()=>{
@@ -97,7 +97,8 @@
     u=App.units.make(u); // 아군 유닛 객체 (units.js Unit)
     // 진형이 가득 차면 소환하지 않음 (예전에는 진형을 통째로 비웠음 — 유닛이 모두 사라지는 버그)
     if(freeSlot()==null){ App.say('⚠ 진형이 가득 차서 유닛을 배치하지 못했어요 — 합성하거나 전투를 진행하세요'); App.emit('unit:rejected', {u}); return; }
-    u.uid=uid++; u.star=Math.min(MAX_STAR, u.star||1); u.slot=freeSlot(); u.landed=false; units.push(u);
+    const want=u.slot; // 원하는 칸이 있으면(디버그 소환 등) 그 칸이 비었을 때 거기로
+    u.uid=uid++; u.star=Math.min(MAX_STAR, u.star||1); u.slot = (want!=null && want>=0 && want<MAX && !units.some(x=>x.slot===want)) ? want : freeSlot(); u.landed=false; units.push(u);
     document.querySelectorAll('#allyGrid .bu.new').forEach(e=>e.classList.remove('new'));
     // 착지 전(날아오는 중)인 유닛은 합성에 끼지 않음: 먼저 합성되면 나중에 착지하면서 사라진 유닛의 타일을 다시 그리게 됨
     const s=slotEl(u.slot), land=()=>{ u.landed=true; if(!units.includes(u)) return; draw(u,true); App.emit('unit:added', {u}); checkMerge(); };
@@ -148,7 +149,9 @@
   function remove(id){ const u=units.find(x=>x.uid===id); if(!u) return null; units=units.filter(x=>x!==u); const s=slotEl(u.slot); if(s) s.innerHTML=''; App.emit('unit:removed', {u}); return u; }
   // 전부 비우기 (새 게임)
   function clear(){ units=[]; redrawAll(); App.emit('unit:cleared'); }
-  App.battle={ units:()=>units, setJob, MAX_STAR, checkMerge, remove, clear, dims:()=>({cols:COLS, rows:ROWS, ally:ALLY}), grid:()=>grid() };
+  App.battle={ units:()=>units, setJob, MAX_STAR, checkMerge, remove, clear, dims:()=>({cols:COLS, rows:ROWS, ally:ALLY}), grid:()=>grid(),
+    spawn:(u, slot)=>add({...u, slot}), // 바로 그 칸에 유닛 놓기 (디버그 소환 — 칸이 차 있으면 빈칸 아무 데나)
+    slotOf:el=>slots().indexOf(el), isEmpty:i=>!units.some(x=>x.slot===i) };
 
   // ---- 드래그로 재배치 ----
   let drag=null;
