@@ -25,13 +25,13 @@
   (function applyAttributes(){
     const A=App.data.attributes;
     if(A){ attr.source=A.source; attr.generated=A.generated;
-      if(A.rules) for(const k in A.rules) D.rules[k] = typeof A.rules[k]==='object' ? {...A.rules[k]} : A.rules[k]; // starMul · armorK · manaPerHit · manaPerSec
+      if(A.rules) for(const k in A.rules) D.rules[k] = typeof A.rules[k]==='object' ? {...A.rules[k]} : A.rules[k]; // armorK · manaPerHit · manaPerSec
       for(const g of GROUPS){ const src=A[g]||{}; D[g]=D[g]||{};
         for(const id in D[g]){ if(src[id]) D[g][id].stats={...src[id]}; else attr.missing.push(id); }
         for(const id in src) if(!D[g][id]) attr.unknown.push(id); } }
     else console.warn('data/attributes.js가 없어요 — 엑셀 능력치를 불러오지 못해 기본값(0)으로 시작해요');
-    for(const g of GROUPS) for(const id in (D[g]||{})) if(!D[g][id].stats) D[g][id].stats={...ZERO};
-    D.rules.starMul=D.rules.starMul||{1:1,2:1,3:1}; if(D.rules.armorK==null) D.rules.armorK=60;
+    for(const g of GROUPS) for(const id in (D[g]||{})) if(!D[g][id].stats) D[g][id].stats = g==='enemies' ? {...ZERO} : {1:{...ZERO}, 2:{...ZERO}, 3:{...ZERO}};
+    if(D.rules.armorK==null) D.rules.armorK=60;
     if(attr.missing.length) console.warn('엑셀에 능력치가 없는 ID:', attr.missing.join(', '));
     if(attr.unknown.length) console.warn('엑셀에만 있고 게임 데이터(data/units.js)에는 없는 ID:', attr.unknown.join(', '));
   })();
@@ -49,7 +49,9 @@
     get img(){ return this.d.img || null; }
     get role(){ return this.d.role || ''; }
     get desc(){ return this.d.desc || ''; }
-    get stats(){ return this.d.stats; }
+    // 능력치는 성급마다 따로 (엑셀 Ally 시트 ★1·★2·★3 줄) — stats = ★1, statsAt(star) = 그 성급
+    get stats(){ return this.statsAt(1); }
+    statsAt(star){ const s=this.d.stats||{}; return s[star] || s[1] || s; }
     get attack(){ return this.d.attack || DEF_ATK; }
     get abilities(){ return this.d.abilities || []; }
     children(){ return jobs().filter(j=>j.parent===this.id); }
@@ -58,7 +60,9 @@
     constructor(id, d){ this.id=id; this.d=d; }
     get name(){ return this.d.name; } get src(){ return this.d.src; } get w(){ return this.d.w||1; } get h(){ return this.d.h||1; }
     get facing(){ return this.d.facing; } get role(){ return this.d.role||''; } get epic(){ return !!this.d.epic; } get desc(){ return this.d.desc||''; }
-    get stats(){ return this.d.stats; } get attack(){ return this.d.attack || DEF_ATK; } get abilities(){ return this.d.abilities || []; }
+    // 적: 성급 없음 (stats 그대로) · 소환수: 성급별 (statsAt — 시전자 성급)
+    get stats(){ const s=this.d.stats||{}; return s[1] && typeof s[1]==='object' ? s[1] : s; } statsAt(star){ const s=this.d.stats||{}; return s[star] || this.stats; }
+    get attack(){ return this.d.attack || DEF_ATK; } get abilities(){ return this.d.abilities || []; }
     get ico(){ return this.d.ico || ''; } get color(){ return this.d.color || ''; }
   }
   const DEF_ATK={kind:'melee', fx:'slash', impact:'hit'};

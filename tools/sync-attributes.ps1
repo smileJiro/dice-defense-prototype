@@ -2,6 +2,7 @@
 #  사용: tools\sync-attributes.cmd 더블클릭 (또는 powershell -File tools\sync-attributes.ps1)
 #  · Excel이 없어도 됨 (xlsx = zip 안의 XML을 직접 읽음). 엑셀을 열어 둔 채로 돌려도 됨 (저장된 내용 기준)
 #  · 시트: Ally(아군 직업) · Enemy(적군) · Summon(소환수) · Rules(공통 규칙). 1행 = 읽는 키, 2행 = 한글 머리글, 3행부터 데이터
+#  · Ally·Summon은 star 열(1·2·3)이 있는 성급별 행 — 직업마다 ★1·★2·★3 세 줄이 모두 있어야 함 (성급마다 독립된 스탯)
 #  · 읽는 키: id + 능력치(hp atk def aspd range heal mana). '_'로 시작하는 키와 그 밖의 열(이름·메모 등)은 무시
 #  · 문제가 있으면 attributes.js를 바꾸지 않고 오류를 알려 줌
 param(
@@ -66,10 +67,16 @@ try {
     $cols = @{}; foreach ($k in $keyRow.Keys) { if ($k -ne '_r' -and $want -contains $keyRow[$k]) { $cols[$keyRow[$k]] = $k } }
     foreach ($w in $want) { if (-not $cols.ContainsKey($w)) { $errors.Add("[$name] '$w' 열이 없어요 (1행 키)") } }
     $idCol = ($keyRow.Keys | Where-Object { $_ -ne '_r' -and $keyRow[$_] -eq 'id' } | Select-Object -First 1)
+    # star 열이 있으면 성급별 행 (직업 × ★1·★2·★3) → @{ id = @{ '1'=@{..}; '2'=..; '3'=.. } }
+    $starCol = ($keyRow.Keys | Where-Object { $_ -ne '_r' -and $keyRow[$_] -eq 'star' } | Select-Object -First 1)
     foreach ($row in $rows) {
       if ($row._r -le $keyRow._r + 1) { continue }  # 키 행 + 한글 머리글 행
       $id = "$($row[$idCol])".Trim(); if (-not $id -or $id -notmatch '^[a-z][a-z0-9_]*$') { continue }  # 빈 행·설명 줄은 건너뜀
-      if ($out.Contains($id)) { $errors.Add("[$name] ID 중복: $id ($($row._r)행)"); continue }
+      $star = $null
+      if ($starCol) { $star = "$($row[$starCol])".Trim(); if ($star -notin '1','2','3') { $errors.Add("[$name] $id ($($row._r)행): 성급(star)은 1·2·3 중 하나 ('$star')"); continue }
+        if (-not $out.Contains($id)) { $out[$id] = [ordered]@{} }
+        if ($out[$id].Contains($star)) { $errors.Add("[$name] $id ★$star 중복 ($($row._r)행)"); continue } }
+      elseif ($out.Contains($id)) { $errors.Add("[$name] ID 중복: $id ($($row._r)행)"); continue }
       $st = [ordered]@{}
       foreach ($w in $want) {
         if (-not $cols.ContainsKey($w)) { continue }
@@ -83,22 +90,22 @@ try {
         if ($w -eq 'range' -and ($num -lt 1 -or $num -ne [math]::Floor($num))) { $errors.Add("[$name] $id ($($row._r)행): 사거리는 1 이상 정수여야 해요 ($num)") }
         $st[$w] = $num
       }
-      $out[$id] = $st
+      if ($starCol) { $out[$id][$star] = $st } else { $out[$id] = $st }
     }
+    if ($starCol) { foreach ($id in $out.Keys) { foreach ($s in '1','2','3') { if (-not $out[$id].Contains($s)) { $errors.Add("[$name] $id ★$s 줄이 없어요 (★1·★2·★3 모두 필요)") } } } }
     return $out
   }
   $jobs = Read-Table 'Ally' $STATS
   $enemies = Read-Table 'Enemy' @('hp', 'atk', 'def', 'aspd', 'range', 'mana')
   $summons = Read-Table 'Summon' $STATS
   # Rules: key | value
-  $rules = [ordered]@{ starMul = [ordered]@{} }
+  $rules = [ordered]@{}
   foreach ($row in (Read-Sheet 'Rules')) {
     $k = "$($row[1])".Trim(); $raw = $row[2]; $num = 0.0
-    if ($k -notmatch '^(starMul\.\d+|armorK|manaPerHit|manaPerSec)$') { continue }
-    if (-not [double]::TryParse("$raw", [Globalization.NumberStyles]::Float, $inv, [ref]$num) -or $num -lt 0 -or ($k -notlike 'mana*' -and $num -le 0)) { $errors.Add("[Rules] $k 값 '$raw'가 올바른 숫자가 아니에요 (배율·armorK는 0보다 커야 함)"); continue }
-    if ($k -like 'starMul.*') { $rules.starMul[$k.Split('.')[1]] = [math]::Round($num, 6) } else { $rules[$k] = [math]::Round($num, 6) }
+    if ($k -notmatch '^(armorK|manaPerHit|manaPerSec)$') { continue }   # (성급 배율은 없앰 — 성급마다 스탯을 직접 적음)
+    if (-not [double]::TryParse("$raw", [Globalization.NumberStyles]::Float, $inv, [ref]$num) -or $num -lt 0 -or ($k -notlike 'mana*' -and $num -le 0)) { $errors.Add("[Rules] $k 값 '$raw'가 올바른 숫자가 아니에요 (armorK는 0보다 커야 함)"); continue }
+    $rules[$k] = [math]::Round($num, 6)
   }
-  foreach ($s in '1', '2', '3') { if (-not $rules.starMul.Contains($s)) { $errors.Add("[Rules] starMul.$s 가 없어요") } }
   foreach ($rk in 'armorK', 'manaPerHit', 'manaPerSec') { if (-not $rules.Contains($rk)) { $errors.Add("[Rules] $rk 가 없어요") } }
 } finally { $zip.Dispose(); $fs.Dispose() }
 
@@ -111,20 +118,21 @@ if ($errors.Count) {
 # ---- JS 파일 쓰기 (숫자는 소수점 '.' 고정) ----
 function Num($v) { return ([double]$v).ToString('R', $inv) }
 function Obj($h) { return '{' + (($h.Keys | ForEach-Object { "${_}:$(Num $h[$_])" }) -join ', ') + '}' }
+function Stars($h) { return '{ ' + (($h.Keys | ForEach-Object { "${_}:$(Obj $h[$_])" }) -join ', ') + ' }' }  # 성급별 { 1:{..}, 2:{..}, 3:{..} }
 $sb = New-Object Text.StringBuilder
 [void]$sb.AppendLine("'use strict';")
 [void]$sb.AppendLine('/* data/attributes.js — 캐릭터 초기 능력치 (Init Attribute Set)  ※ 자동 생성 파일: 직접 고치지 마세요')
 [void]$sb.AppendLine(' *  원본: data/CharacterAttributeSet.xlsx → tools/sync-attributes.cmd 로 다시 만듦')
-[void]$sb.AppendLine(' *  units.js가 읽어서 data/units.js의 직업·적 정의에 능력치(stats)와 공통 규칙(성급 배율·방어 상수)을 채움 */')
+[void]$sb.AppendLine(' *  units.js가 읽어서 data/units.js의 직업·소환수(성급별 ★1·★2·★3)·적 정의에 능력치(stats)와 공통 규칙(방어 상수·마나)을 채움 */')
 [void]$sb.AppendLine('App.data=App.data||{};')
 [void]$sb.AppendLine('App.data.attributes={')
 [void]$sb.AppendLine("  source:'data/CharacterAttributeSet.xlsx', generated:'$((Get-Item $Xlsx).LastWriteTime.ToString('yyyy-MM-dd HH:mm'))',")
-[void]$sb.AppendLine("  rules:{ starMul:$(Obj $rules.starMul), armorK:$(Num $rules.armorK), manaPerHit:$(Num $rules.manaPerHit), manaPerSec:$(Num $rules.manaPerSec) },")
+[void]$sb.AppendLine("  rules:{ armorK:$(Num $rules.armorK), manaPerHit:$(Num $rules.manaPerHit), manaPerSec:$(Num $rules.manaPerSec) },")
 [void]$sb.AppendLine('  jobs:{')
-foreach ($id in $jobs.Keys) { [void]$sb.AppendLine("    ${id}: $(Obj $jobs[$id]),") }
+foreach ($id in $jobs.Keys) { [void]$sb.AppendLine("    ${id}: $(Stars $jobs[$id]),") }
 [void]$sb.AppendLine('  },')
 [void]$sb.AppendLine('  summons:{')
-foreach ($id in $summons.Keys) { [void]$sb.AppendLine("    ${id}: $(Obj $summons[$id]),") }
+foreach ($id in $summons.Keys) { [void]$sb.AppendLine("    ${id}: $(Stars $summons[$id]),") }
 [void]$sb.AppendLine('  },')
 [void]$sb.AppendLine('  enemies:{')
 foreach ($id in $enemies.Keys) { [void]$sb.AppendLine("    ${id}: $(Obj $enemies[$id]),") }

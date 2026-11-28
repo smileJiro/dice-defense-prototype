@@ -115,13 +115,13 @@
   }
   function jobsTable(){
     const keys=STATS.jobs;
-    let h=`<table><tr><th class="l">직업</th>${keys.map(k=>`<th>${LBL[k]}</th>`).join('')}<th class="pv">★${star} 체력</th><th class="pv">★${star} 초당</th><th class="l">공격 · 어빌리티</th></tr>`;
+    let h=`<table><tr><th class="l">직업 <small style="color:#ffd84a">★${star} 능력치 (성급마다 따로 — 위에서 성급 선택)</small></th>${keys.map(k=>`<th>${LBL[k]}</th>`).join("")}<th class="pv">★${star} 체력</th><th class="pv">★${star} 초당</th><th class="l">공격 · 어빌리티</th></tr>`;
     let grp='';
     for(const J of U().jobs()){
       if(J.type!==grp){ grp=J.type; h+=`<tr class="grp"><td colspan="20">${TYPE_NM[grp]||grp}</td></tr>`; }
       const P=U().job(J.parent), pre=J.tier===1?'':(J.tier===2?'└ ':'&nbsp;&nbsp;&nbsp;└ ');
       h+=`<tr class="row"><td class="l"><div class="nm">${pre}<span class="ic">${J.ico}</span><b>${esc(J.name)}</b><span class="tier">${J.tier}차</span>${P&&J.tier===3?`<small>← ${esc(P.name)}</small>`:''}</div></td>
-        ${keys.map(k=>numCell(`jobs.${J.id}.stats.${k}`, STEP[k])).join('')}${preview(J.id)}${abilityCell('jobs', J)}</tr>`;
+        ${keys.map(k=>numCell(`jobs.${J.id}.stats.${star}.${k}`, STEP[k])).join('')}${preview(J.id)}${abilityCell('jobs', J)}</tr>`;
       if(openRow===`jobs.${J.id}`) h+=rowDetail('jobs', J.id);
     }
     return h+'</table>';
@@ -134,10 +134,10 @@
         ${keys.map(k=>numCell(`enemies.${E.id}.stats.${k}`, STEP[k])).join('')}<td class="pv">${fmt(E.stats.atk*E.stats.aspd)}</td>${abilityCell('enemies', E)}</tr>`;
       if(openRow===`enemies.${E.id}`) h+=rowDetail('enemies', E.id);
     }
-    const sk=STATS.jobs; h+=`<tr class="grp"><td colspan="20">😈 소환수 (어빌리티 summon으로 나옴 · 1성 기준, 시전자 성급 배율을 곱함) — 체력 · 공격 · 방어 · 공속 · 사거리 · 회복 · 마나</td></tr>`;
+    const sk=STATS.jobs; h+=`<tr class="grp"><td colspan="20">😈 소환수 ★${star} (어빌리티 summon으로 나옴 · 시전자 성급의 줄을 씀) — 체력 · 공격 · 방어 · 공속 · 사거리 · 회복 · 마나 <button class="more" data-x="tsvSummon">📋 Summon 시트용</button></td></tr>`;
     for(const M of U().summons()){
       h+=`<tr class="row"><td class="l"><div class="nm"><span class="ic">${M.ico}</span><b>${esc(M.name)}</b><span class="tier">${M.id}</span></div></td>
-        ${sk.map(k=>numCell(`summons.${M.id}.stats.${k}`, STEP[k])).join('')}<td class="pv">${fmt(M.stats.atk*M.stats.aspd)}</td>${abilityCell('summons', M)}</tr>`;
+        ${sk.map(k=>numCell(`summons.${M.id}.stats.${star}.${k}`, STEP[k])).join('')}<td class="pv">${fmt(M.statsAt(star).atk*M.statsAt(star).aspd)}</td>${abilityCell('summons', M)}</tr>`;
       if(openRow===`summons.${M.id}`) h+=rowDetail('summons', M.id);
     }
     return h+`</table><p class="help">스테이지마다 적 체력·공격에 곱하는 배율은 enemies.js의 레벨 표(LEVELS.scale)에 있어요.</p>`;
@@ -167,8 +167,6 @@
     const R=U().rules(), enh=JSON.stringify(R.enh, null, 1), dEnh=def('rules.enh');
     const n=(p,step)=>`<div class="kv"><span>${p.label}</span>${numCell(p.path, step).replace(/^<td>|<\/td>$/g,'')}</div>`;
     return `<div class="rules">
-      <div class="card"><h4>성급 배율</h4>${[1,2,3].map(s=>n({label:`★${s}`, path:`rules.starMul.${s}`},0.1)).join('')}
-        <p class="help">곱하는 능력치: ${R.starStats.map(k=>LBL[k]).join(' · ')}</p></div>
       <div class="card"><h4>피해 공식</h4>${n({label:'방어 상수 armorK', path:'rules.armorK'},1)}
         <p class="help">피해 = 공격력 × 배율 × armorK ÷ (armorK + 방어)<br>armorK가 클수록 방어 효과가 약해져요</p></div>
       <div class="card"><h4>마나</h4>${n({label:'기본 공격 성공 시 manaPerHit', path:'rules.manaPerHit'},1)}${n({label:'초당 manaPerSec', path:'rules.manaPerSec'},0.5)}
@@ -183,7 +181,7 @@
     const ed=$('balEd'); if(!ed || !ed.classList.contains('open')) return;
     const sc=ed.querySelector('.bb').scrollTop;
     ed.querySelectorAll('.tabs [data-t]').forEach(b=>b.classList.toggle('on', b.dataset.t===tab));
-    ed.querySelector('#balStar').style.display = tab==='jobs' ? '' : 'none';
+    ed.querySelector('#balStar').style.display = (tab==='jobs' || tab==='enemies') ? '' : 'none';
     const n=changedCount();
     const A=U().attributes(), warn=[...A.missing.map(i=>i+' 없음'), ...A.unknown.map(i=>i+' 모름')];
     ed.querySelector('.info').innerHTML = `능력치 원본: 엑셀 <b>data/CharacterAttributeSet.xlsx</b> (변환 ${A.generated||'안 됨'})`
@@ -199,14 +197,17 @@
   // ---- 내보내기 · 가져오기 ----
   function download(name, text){ try{ const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([text], {type:'application/json'})); a.download=name; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href), 2000); }catch(e){} }
   // 엑셀용 복사: 엑셀 시트와 같은 열 순서(탭 구분) — Ally·Enemy 시트의 A3 칸을 고르고 붙여넣으면 능력치가 바뀜
-  async function copyTSV(){
+  //  Ally·Summon 시트는 직업마다 ★1·★2·★3 세 줄 (id · star · 참고 열 · 능력치)
+  async function copyTSV(which){
     const KO={war:'전사', mage:'마법사', arch:'궁수', cler:'성직자'}, num=v=>+(+v).toFixed(6);
-    const ally=U().jobs().map(J=>[J.id, KO[J.type]||J.type, J.tier, J.parent||'-', J.name, ...STATS.jobs.map(k=>num(J.stats[k]||0))].join('\t')).join('\n');
+    const ally=U().jobs().flatMap(J=>[1,2,3].map(st=>[J.id, st, KO[J.type]||J.type, J.tier, J.parent||'-', J.name, ...STATS.jobs.map(k=>num(J.statsAt(st)[k]||0))].join('\t'))).join('\n');
+    const summon=U().summons().flatMap(M=>[1,2,3].map(st=>[M.id, st, M.name, ...STATS.jobs.map(k=>num(M.statsAt(st)[k]||0))].join('\t'))).join('\n');
     const en=U().enemies().map(E=>[E.id, E.name, ...STATS.enemies.map(k=>num(E.stats[k]||0))].join('\t')).join('\n');
-    const R=U().rules(), rules=[1,2,3].map(s=>`starMul.${s}\t${R.starMul[s]}`).concat(`armorK\t${R.armorK}`, `manaPerHit\t${R.manaPerHit}`, `manaPerSec\t${R.manaPerSec}`).join('\n');
-    const text = tab==='enemies' ? en : tab==='rules' ? rules : ally;
-    try{ await navigator.clipboard.writeText(text); App.say(`📋 ${tab==='enemies'?'Enemy':tab==='rules'?'Rules':'Ally'} 시트용 표를 복사했어요 — 엑셀에서 ${tab==='rules'?'A3':'A3'} 칸을 고르고 붙여넣기(Ctrl+V)`); }
-    catch(e){ download(`attributes-${tab}.tsv`, text); App.say('📋 클립보드를 쓸 수 없어 파일로 저장했어요'); }
+    const R=U().rules(), rules=[`armorK\t${R.armorK}`, `manaPerHit\t${R.manaPerHit}`, `manaPerSec\t${R.manaPerSec}`].join('\n');
+    const sheet = which || (tab==='enemies' ? 'Enemy' : tab==='rules' ? 'Rules' : 'Ally');
+    const text = {Ally:ally, Summon:summon, Enemy:en, Rules:rules}[sheet];
+    try{ await navigator.clipboard.writeText(text); App.say(`📋 ${sheet} 시트용 표를 복사했어요 — 엑셀 ${sheet} 시트의 A3 칸을 고르고 붙여넣기(Ctrl+V)`); }
+    catch(e){ download(`attributes-${sheet}.tsv`, text); App.say('📋 클립보드를 쓸 수 없어 파일로 저장했어요'); }
   }
   async function exportJSON(full){
     const data = full ? U().data() : U().patch(), text=JSON.stringify(data, null, 1);
@@ -244,7 +245,7 @@
     document.body.insertAdjacentHTML('beforeend', `<div id="balBack"></div><div id="balEd" role="dialog" aria-label="밸런스 편집기">
       <div class="bh"><h3>⚖ 밸런스 편집기</h3>
         <div class="tabs"><button data-t="jobs">아군 직업</button><button data-t="enemies">적군 · 소환수</button><button data-t="abilities">어빌리티</button><button data-t="rules">공통 규칙</button></div>
-        <select id="balStar" title="미리보기 성급"><option value="1">★1 미리보기</option><option value="2">★2 미리보기</option><option value="3">★3 미리보기</option></select>
+        <select id="balStar" title="편집할 성급 (성급마다 스탯이 따로)"><option value="1">★1 편집·미리보기</option><option value="2">★2 편집·미리보기</option><option value="3">★3 편집·미리보기</option></select>
         <span class="sp"></span>
         <button class="act" data-x="tsv" title="지금 능력치 표를 복사 → 엑셀 Ally·Enemy 시트 A3 칸에 붙여넣기">📋 엑셀용 복사</button><button class="act" data-x="patch">⤓ 변경분 내보내기</button><button class="act" data-x="full">⤓ 전체 내보내기</button><button class="act" data-x="import">⤒ 가져오기</button><button class="act" data-x="reset">↺ 모두 되돌리기</button>
         <button class="x" data-x="close" title="닫기 (Esc)">✕</button></div>
@@ -267,6 +268,7 @@
       else if(x==='patch') exportJSON(false);
       else if(x==='full') exportJSON(true);
       else if(x==='tsv') copyTSV();
+      else if(x==='tsvSummon') copyTSV('Summon');
       else if(x==='import') openImport(true);
       else if(x==='impCancel') openImport(false);
       else if(x==='impOk') doImport();

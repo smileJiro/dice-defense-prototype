@@ -38,6 +38,7 @@
 .cf.summon.spawn .body{animation:cfSpawn .45s cubic-bezier(.2,1.6,.4,1)}
 @keyframes cfSpawn{0%{transform:scale(.2);opacity:0}100%{transform:scale(1);opacity:1}}
 /* 기절 */
+.cf.guard .body{box-shadow:0 0 0 2px #7cc4ff,0 0 10px rgba(124,196,255,.55)} /* 수호기사가 지켜 주는 중 */
 .cf.stun .body{filter:grayscale(.7) brightness(.8)}
 .cf.stun::after{content:'💫';position:absolute;left:50%;top:-24px;transform:translateX(-50%);font-size:16px;animation:cfStun .8s linear infinite}
 @keyframes cfStun{0%{transform:translateX(-50%) rotate(0)}100%{transform:translateX(-50%) rotate(360deg)}}

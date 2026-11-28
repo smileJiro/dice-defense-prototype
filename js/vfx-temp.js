@@ -3,7 +3,7 @@
  *  이펙트 이름은 data/units.js 기본 공격의 fx / proj / impact 값과 같음 → 나중에 manifest.json의 id로 연결
  *   휘두르기(fx): slash · slash_heavy · smite      투사체(proj): arrow · bolt · fire · frost · holy · time · dark
  *   명중(impact): hit · fire · frost · holy · time · dark · heal      그 밖: 피해 숫자 · 치명타 · 회복 · 쓰러짐 · 광역 고리
- *  받음: combat:attack · combat:shot · combat:hit · combat:heal · combat:death · combat:skillfx (어빌리티 연출: meteor · slash3 · rally · holyheal · chain · summon · timewarp)
+ *  받음: combat:attack · combat:shot · combat:hit · combat:heal · combat:death · combat:skillfx (어빌리티 연출: meteor · slash3 · rally · holyheal · chain · summon · timewarp · guardup · blast · frost · volley) · combat:revive
  *  필요: App.combatView(px, cellPx) / 이 파일을 빼면 이펙트만 사라지고 전투는 그대로 */
 (()=>{
   const $=App.$;
@@ -123,7 +123,13 @@
     chain:({targets})=>{ for(const t of targets){ ring(t.x, t.y, 0.7, COL.holy, 420); setTimeout(()=>ring(t.x, t.y, 0.5, '#fff', 320), ms(120)); burst(t.x, t.y, 0.9, COL.holy, 300); } },
     summon:({src})=>{ ring(src.x, src.y, 1.4, COL.dark, 600); burst(src.x, src.y, 1.4, COL.dark, 420); },
     timewarp:({src, targets})=>{ ring(src.x, src.y, 2.2, COL.time, 700); for(const t of targets){ ring(t.x, t.y, 0.8, COL.time, 520); burst(t.x, t.y, 0.7, '#7cc4ff', 340); } },
+    guardup:({src, targets})=>{ ring(src.x, src.y, 0.9, '#7cc4ff', 520); for(const t of targets) if(t!==src) ring(t.x, t.y, 0.6, '#7cc4ff', 420); },
+    blast:({center, radius})=>{ if(!center) return; const R=radius??1; burst(center.x, center.y, 2*R+1, COL.fire, 420); ring(center.x, center.y, R+0.8, COL.fire, 480); },
+    frost:({center, radius})=>{ if(!center) return; const R=radius??1, w=V().cellPx()*(2*R+1);
+      spawn('sq', center.x, center.y, w, w, [{transform:'scale(.7)',opacity:1},{transform:'scale(1)',opacity:.8,offset:.3},{transform:'scale(1.03)',opacity:0}], 620, {'--c':COL.frost}); burst(center.x, center.y, 2*R+1, COL.frost, 420); },
+    volley:({src, targets})=>{ for(const [i,t] of targets.entries()) setTimeout(()=>{ shot({from:{x:src.x,y:src.y}, to:{x:t.x,y:t.y}, dur:0.18, atk:{proj:'arrow', impact:'hit'}}); setTimeout(()=>burst(t.x, t.y, 0.7, '#fff', 220), ms(180)); }, ms(i*60)); },
   };
   App.on('combat:skillfx', e=>{ const fn=SFX[e.fx]; if(fn) fn(e); });
+  App.on('combat:revive', ({f})=>{ const s=V().cellPx(); spawn('pillar', f.x, f.y-0.35, s*0.6, s*1.5, [{transform:'scaleY(.2) translateY(-40%)',opacity:0},{transform:'scaleY(1)',opacity:1},{transform:'scaleY(1)',opacity:0}], 700, {'--c':COL.heal}); ring(f.x, f.y, 1.1, COL.heal, 600); });
   App.on('combat:start', ()=>{ const L=ensure(); if(L) L.innerHTML=''; });
 })();

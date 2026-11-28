@@ -11,6 +11,7 @@
  *   on        발동 시점:  'cast' 마나가 가득 차면 (액티브 — 최대 마나 = 캐릭터 능력치 mana, 마나는 엑셀 Rules의 manaPerHit·manaPerSec)
  *                        'battleStart' 전투 시작 · 'attack' 기본 공격할 때 · 'hit' 기본 공격이 맞았을 때 · 'damaged' 피해를 받았을 때
  *                        'kill' 적을 쓰러뜨렸을 때 · 'allyDeath' 아군이 쓰러졌을 때 · 'death' 내가 쓰러질 때(부활 가능)
+ *                        'allyDying' 아군이 쓰러지려 할 때(target:'target' = 그 아군, revive로 살릴 수 있음)
  *                        'every' value초마다 · 'hpBelow' 체력 비율이 value 아래로 처음 내려갔을 때 · 'always' 항상(scale 효과용)
  *             ※ 마나 능력('cast')이 여러 개면 목록의 첫 번째만 씀 (마나는 하나)
  *   value · every · chance · cooldown · once   (every: N번째마다 — 예 attack + every:3 = 3타마다)
@@ -21,10 +22,10 @@
  *     effect  'buff'   {stat:'atk'|'def'|'aspd'|'range'|'heal'|'hp', mul, add, dur(초, 0 = 전투 끝까지)}
  *             'heal'   {amount | ratio 대상 최대 체력 비율 | dmgRatio 방금 준·받은 피해 비율 | healMul 내 회복량 배율 | atkMul 내 공격력 배율}
  *             'damage' {mul 내 공격력 배율 (방어 적용)}
- *             'status' {status:'slow', mul, dur} | {status:'burn', ratio, dur} | {status:'stun', dur}
+ *             'status' {status:'slow', mul, dur} | {status:'burn', ratio, dur} | {status:'stun', dur} | {status:'guard', ratio, dur} (대상이 받는 피해의 ratio를 시전자가 대신 받음, dur 없으면 전투 끝까지)
  *             'mana'   {amount | full:true}     'summon' {unit: summons id, max}     'scale' {stat, max} (on:'always')
- *             'revive' {hpRatio} (on:'death')
- *     fx      연출: 'slash3' · 'meteor' · 'rally' · 'holyheal' · 'chain' · 'summon' · 'timewarp'
+ *             'revive' {hpRatio} (on:'death' 자신 / on:'allyDying' 그 아군)     'purge' 대상의 버프를 모두 지움
+ *     fx      연출: 'slash3' · 'meteor' · 'rally' · 'holyheal' · 'chain' · 'summon' · 'timewarp' · 'guardup' · 'blast' · 'frost' · 'volley'
  */
 App.data=App.data||{};
 App.data.abilities={
@@ -52,4 +53,57 @@ App.data.abilities={
   judgement_chain:{ name:'심판의 사슬', icon:'⛓', tags:['active','cc'], mana:60, desc:'표적을 사슬로 묶어 1.5초 기절 + 공격력 ×1.2 신성 피해',
     on:'cast', effects:[{effect:'status', target:'target', status:'stun', dur:1.5, fx:'chain'},
                         {effect:'damage', target:'target', mul:1.2, impact:'holy'}] },
+
+  // ==== 나머지 직업 (임시 설계 — 기획 확정 전) ====
+  // ---- 전사 계열 ----
+  steadfast:{ name:'불굴', icon:'🛡', tags:['passive','tank'], desc:'체력이 처음으로 50% 아래로 떨어지면 방어 +15 (전투 끝까지)',
+    on:'hpBelow', value:0.5, effects:[{effect:'buff', target:'self', stat:'def', add:15, fx:'rally'}] },
+  shield_wall:{ name:'방패 벽', icon:'🧱', tags:['active','tank'], mana:60, desc:'방패를 세워 5초 동안 방어 ×1.6, 최대 체력의 12% 회복',
+    on:'cast', effects:[{effect:'buff', target:'self', stat:'def', mul:1.6, dur:5, fx:'guardup'}, {effect:'heal', target:'self', ratio:0.12}] },
+  protector:{ name:'수호', icon:'⛨', tags:['passive','tank'], desc:'전투 시작부터 주변 8칸 아군이 받는 피해의 30%를 대신 받음',
+    on:'battleStart', effects:[{effect:'status', target:'alliesNear', radius:1, status:'guard', ratio:0.3, fx:'guardup'}] },
+  // ---- 마법사 계열 ----
+  arcane_bolt:{ name:'비전 화살', icon:'✴', tags:['active'], mana:80, desc:'표적에게 강한 마력탄 — 공격력 ×2.2',
+    on:'cast', effects:[{effect:'damage', target:'target', mul:2.2, impact:'fire', fx:'chain'}] },
+  flame_burst:{ name:'화염 폭발', icon:'🔥', tags:['active','aoe'], mana:70, desc:'적이 몰린 9칸에 화염 폭발 — 공격력 ×1.5 + 화상 2초',
+    on:'cast', effects:[{effect:'damage', target:'foesArea', radius:1, mul:1.5, impact:'fire', fx:'blast'},
+                        {effect:'status', target:'foesArea', radius:1, status:'burn', ratio:0.25, dur:2}] },
+  frost_nova:{ name:'서리 고리', icon:'❄', tags:['active','cc'], mana:60, desc:'적이 몰린 9칸을 얼려 3초 동안 50% 둔화 + 공격력 ×0.8',
+    on:'cast', effects:[{effect:'damage', target:'foesArea', radius:1, mul:0.8, impact:'frost', fx:'frost'},
+                        {effect:'status', target:'foesArea', radius:1, status:'slow', mul:0.5, dur:3}] },
+  absolute_zero:{ name:'절대 영도', icon:'🧊', tags:['active','cc','aoe'], mana:80, desc:'적이 몰린 25칸(5×5)을 1.2초 얼림(기절) + 공격력 ×1.2',
+    on:'cast', effects:[{effect:'damage', target:'foesArea', radius:2, mul:1.2, impact:'frost', fx:'frost'},
+                        {effect:'status', target:'foesArea', radius:2, status:'stun', dur:1.2}] },
+  // ---- 궁수 계열 ----
+  quick_draw:{ name:'속사', icon:'➶', tags:['passive'], desc:'기본 공격 4번마다 표적에게 화살 한 발 더 (공격력 ×1)',
+    on:'attack', every:4, effects:[{effect:'damage', target:'target', mul:1.0}] },
+  headshot:{ name:'헤드샷', icon:'🎯', tags:['active'], mana:60, desc:'표적의 급소를 저격 — 공격력 ×3',
+    on:'cast', effects:[{effect:'damage', target:'target', mul:3.0, fx:'chain'}] },
+  momentum:{ name:'사냥 열기', icon:'💨', tags:['passive'], desc:'적을 쓰러뜨릴 때마다 공격 속도 +15% (전투 끝까지 쌓임)',
+    on:'kill', effects:[{effect:'buff', target:'self', stat:'aspd', mul:1.15}] },
+  weak_point:{ name:'약점 포착', icon:'👁', tags:['active'], mana:70, desc:'표적의 약점을 꿰뚫음 — 공격력 ×3.5',
+    on:'cast', effects:[{effect:'damage', target:'target', mul:3.5, fx:'chain'}] },
+  shadow_volley:{ name:'그림자 화살비', icon:'🌑', tags:['active','aoe'], mana:60, desc:'체력 비율이 낮은 적 3명에게 그림자 화살 — 공격력 ×1.5',
+    on:'cast', effects:[{effect:'damage', target:'foes', count:3, sort:'lowestHp', mul:1.5, impact:'dark', fx:'volley'}] },
+  storm_barrage:{ name:'폭풍 사격', icon:'🌪', tags:['active','aoe'], mana:80, desc:'모든 적에게 화살 비 — 공격력 ×0.8',
+    on:'cast', effects:[{effect:'damage', target:'foes', mul:0.8, fx:'volley'}] },
+  armor_piercer:{ name:'철갑 볼트', icon:'🔩', tags:['active','cc'], mana:70, desc:'표적에게 무거운 볼트 — 공격력 ×2.5 + 2초 동안 50% 둔화',
+    on:'cast', effects:[{effect:'damage', target:'target', mul:2.5, fx:'chain'}, {effect:'status', target:'target', status:'slow', mul:0.5, dur:2}] },
+  // ---- 성직자 계열 ----
+  small_prayer:{ name:'작은 기도', icon:'🙏', tags:['active','heal'], mana:60, desc:'체력 비율이 가장 낮은 아군을 회복 (회복량 ×2)',
+    on:'cast', effects:[{effect:'heal', target:'allyLowest', healMul:2, fx:'holyheal'}] },
+  healing_wave:{ name:'치유의 물결', icon:'💧', tags:['active','heal'], mana:70, desc:'체력 비율이 낮은 아군 3명을 회복 (회복량 ×2)',
+    on:'cast', effects:[{effect:'heal', target:'allies', includeSelf:true, sort:'lowestHp', count:3, healMul:2, fx:'holyheal'}] },
+  sanctuary:{ name:'성역', icon:'⛪', tags:['active','heal'], mana:90, desc:'모든 아군을 최대 체력의 25%만큼 회복',
+    on:'cast', effects:[{effect:'heal', target:'allies', includeSelf:true, ratio:0.25, fx:'holyheal'}] },
+  resurrection:{ name:'부활', icon:'✿', tags:['passive','support'], desc:'아군이 처음 쓰러지려 할 때 체력 40%로 되살림 (전투당 한 번)',
+    on:'allyDying', once:true, effects:[{effect:'revive', target:'target', hpRatio:0.4, fx:'holyheal'}] },
+  holy_brand:{ name:'신성 낙인', icon:'✝', tags:['passive','cc'], desc:'기본 공격 4번마다 표적을 0.8초 기절시키고 공격력 ×1 신성 피해',
+    on:'attack', every:4, effects:[{effect:'status', target:'target', status:'stun', dur:0.8, fx:'chain'}, {effect:'damage', target:'target', mul:1.0, impact:'holy'}] },
+  exorcism:{ name:'퇴마', icon:'☯', tags:['active','cc'], mana:70, desc:'적이 몰린 9칸의 강화를 지우고 0.8초 기절 + 공격력 ×1',
+    on:'cast', effects:[{effect:'purge', target:'foesArea', radius:1, fx:'blast'}, {effect:'status', target:'foesArea', radius:1, status:'stun', dur:0.8},
+                        {effect:'damage', target:'foesArea', radius:1, mul:1.0, impact:'dark'}] },
+  // ---- 적 ----
+  enrage:{ name:'분노', icon:'💢', tags:['passive'], desc:'체력이 처음으로 50% 아래로 떨어지면 공격력 ×1.5 · 공격 속도 ×1.3 (전투 끝까지)',
+    on:'hpBelow', value:0.5, effects:[{effect:'buff', target:'self', stat:'atk', mul:1.5, fx:'rally'}, {effect:'buff', target:'self', stat:'aspd', mul:1.3}] },
 };

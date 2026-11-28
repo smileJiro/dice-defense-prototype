@@ -1,13 +1,13 @@
 'use strict';
 /* abilities.js — 어빌리티 시스템 (GAS 구조를 본뜸)
  *  Ability        능력 하나의 정의 (GA). 데이터(data/abilities.js)에서 만들고, 코드가 필요한 특수 능력은 상속해서 등록
- *                 canActivate(spec, on, ctx) → 발동 조건 검사 · activate(spec, ctx, api) → 효과 실행
+ *                 canActivate(spec, on, ctx, api) → 발동 조건 검사 · activate(spec, ctx, api) → 효과 실행
  *  AbilitySpec    전투원에게 '부여된' 능력 하나의 상태 (재발동 대기 · 횟수 · 한 번 썼는지) — GAS의 FGameplayAbilitySpec
  *  AbilitySystem  전투원 한 명의 능력 관리자 (GAS의 ASC): 부여(give) · 회수(remove) · 시점 전달(handle) · 틱(tick) · 마나 능력 사용(cast)
  *  효과(EFFECTS)·대상(TARGETS)은 표 — 새 효과·대상은 함수 하나 추가 (GAS의 Gameplay Effect·Target Data 역할)
  *  능력을 바꾸는 법: 캐릭터 데이터의 abilities 목록 / 유닛에 부여(App.units.grant — 아이템) / 정의 자체는 data/abilities.js
  *  combat.js가 전투원마다 new AbilitySystem(f, ids)를 만들고 시점마다 handle(on, ctx, api), 매 틱 tick(dt, api)를 부름
- *   api = 전투 엔진 기능 { friends, foes, cellDist, damage, heal, addStatus, buff, mana, summon, scale, later }
+ *   api = 전투 엔진 기능 { emit, rng, now, friends, foes, cellDist, damage, heal, addStatus, buff, mana, summon, scale, purge, later } — 무작위는 api.rng만 (재현성), 이벤트는 api.emit으로 (헤드리스 시뮬레이션은 게임 이벤트 버스로 안 나감)
  *  보냄: combat:ability {src, ability} (능력 발동) · combat:skillfx {src, fx, targets, center, radius, delay, area} (연출용)
  *  제공: App.abilities = { Ability, AbilitySpec, AbilitySystem, TRIGGERS, EFFECTS, TARGETS, get(id), all(), register(id, Class), check(def), checkList(ids) }
  *  필요: App.data.abilities (data/abilities.js) */
@@ -15,7 +15,7 @@
   // ---- 발동 시점 (on) ----
   const TRIGGERS={
     cast:'마나가 가득 차면 (액티브)', battleStart:'전투 시작', attack:'기본 공격할 때', hit:'기본 공격이 맞았을 때', damaged:'피해를 받았을 때',
-    kill:'적을 쓰러뜨렸을 때', allyDeath:'아군이 쓰러졌을 때', death:'내가 쓰러질 때', every:'value초마다', hpBelow:'체력 비율이 value 아래로', always:'항상 (scale 효과)',
+    kill:'적을 쓰러뜨렸을 때', allyDeath:'아군이 쓰러졌을 때', death:'내가 쓰러질 때', allyDying:'아군이 쓰러지려 할 때 (부활 가능)', every:'value초마다', hpBelow:'체력 비율이 value 아래로', always:'항상 (scale 효과)',
   };
   // ---- 대상 (effect.target) → 전투원 목록 ----
   const byLowHp=(a,b)=>a.hp/a.maxHp-b.hp/b.maxHp;
@@ -38,14 +38,18 @@
   // ---- 효과 (effect.effect) ----
   const later=(e, api, fn)=>e.delay ? api.later(e.delay, fn) : fn();
   const EFFECTS={
-    buff:  (f, t, e, ctx, api)=>api.buff(t, {stat:e.stat, mul:e.mul??1, add:e.add??0, dur:e.dur||0, src:f}),
-    heal:  (f, t, e, ctx, api)=>{ const amt = e.amount ?? (e.ratio!=null ? t.maxHp*e.ratio : e.dmgRatio!=null ? (ctx.dmg||0)*e.dmgRatio : e.healMul!=null ? (f.heal||f.atk)*e.healMul : e.atkMul!=null ? f.atk*e.atkMul : 0); if(amt>0) api.heal(f, t, amt); },
-    damage:(f, t, e, ctx, api)=>later(e, api, ()=>{ if(t.alive) api.damage(f, t, {mul:e.mul??1, impact:e.impact||'hit', fromSkill:true}); }),
+    buff:  (f, t, e, ctx, api)=>api.buff(t, {stat:e.stat, mul:e.mul??1, add:e.add??0, dur:e.dur||0, src:f, ability:ctx.ability}),
+    heal:  (f, t, e, ctx, api)=>{ const amt = e.amount ?? (e.ratio!=null ? t.maxHp*e.ratio : e.dmgRatio!=null ? (ctx.dmg||0)*e.dmgRatio : e.healMul!=null ? (f.heal||f.atk)*e.healMul : e.atkMul!=null ? f.atk*e.atkMul : 0); if(amt>0) api.heal(f, t, amt, ctx.ability); },
+    damage:(f, t, e, ctx, api)=>later(e, api, ()=>{ if(t.alive) api.damage(f, t, {mul:e.mul??1, impact:e.impact||'hit', fromSkill:true, ability:ctx.ability}); }),
     status:(f, t, e, ctx, api)=>later(e, api, ()=>{ if(!t.alive) return;
-      if(e.status==='slow') api.addStatus(t, 'slow', {mul:e.mul??0.7, t:e.dur??1});
-      else if(e.status==='burn') api.addStatus(t, 'burn', {dps:f.atk*(e.ratio??0.2), t:e.dur??2, acc:0, src:f});
-      else if(e.status==='stun') api.addStatus(t, 'stun', {t:e.dur??1}); }),
-    revive:(f, t, e, ctx)=>{ if(!ctx.dying || t!==f) return; t.hp=Math.max(1, Math.round(t.maxHp*(e.hpRatio??0.3))); ctx.revived=true; },
+      if(e.status==='slow') api.addStatus(t, 'slow', {mul:e.mul??0.7, t:e.dur??1, src:f});
+      else if(e.status==='burn') api.addStatus(t, 'burn', {dps:f.atk*(e.ratio??0.2), t:e.dur??2, acc:0, src:f, ability:ctx.ability});
+      else if(e.status==='stun') api.addStatus(t, 'stun', {t:e.dur??1, src:f});
+      else if(e.status==='guard' && t!==f) api.addStatus(t, 'guard', {t:e.dur||Infinity, by:f, ratio:e.ratio??0.3, src:f}); }), // guard: 대상이 받는 피해의 ratio를 시전자가 대신 받음
+    // 부활: 'death'(내가 쓰러질 때 → 자신) · 'allyDying'(아군이 쓰러지려 할 때 → 그 아군, target:'target')
+    revive:(f, t, e, ctx)=>{ if(!ctx.dying || ctx.revived || (t!==f && t!==ctx.dyingUnit)) return; t.hp=Math.max(1, Math.round(t.maxHp*(e.hpRatio??0.3))); ctx.revived=true; ctx.reviver=f; ctx.reviveAbility=ctx.ability; },
+    // 강화 지우기: 대상의 버프(능력치 증가)를 모두 없앰
+    purge: (f, t, e, ctx, api)=>api.purge(t),
     mana:  (f, t, e, ctx, api)=>api.mana(t, e.full ? Infinity : (e.amount||0)),
     summon:(f, t, e, ctx, api)=>api.summon(f, e.unit, e.max??1),
     scale: (f, t, e, ctx, api)=>api.scale(t, {stat:e.stat, max:e.max??1}),
@@ -57,25 +61,26 @@
     get name(){ return this.def.name || this.id; }  get desc(){ return this.def.desc || ''; }  get icon(){ return this.def.icon || '◆'; }
     get on(){ return this.def.on; }                  get tags(){ return this.def.tags || []; }
     get usesMana(){ return this.on==='cast'; }       get isPassive(){ return !this.usesMana; }
-    canActivate(spec, on, ctx){
+    canActivate(spec, on, ctx, api){ // api.rng = 전투의 시드 난수 (재현성)
       const d=this.def, f=spec.owner;
       if(d.on!==on) return false;
       if(on==='hpBelow'){ if(spec.done || !(f.hp/f.maxHp < (d.value??0.5))) return false; spec.done=true; }
       if(d.every>1){ spec.n++; if(spec.n % d.every) return false; } // N번째마다
       if(d.once && spec.used) return false;
       if(spec.cd>0) return false;
-      if((d.chance??1)<1 && Math.random()>=d.chance) return false;
+      if((d.chance??1)<1 && (api ? api.rng() : Math.random())>=d.chance) return false;
       return true;
     }
     activate(spec, ctx, api){
+      ctx.ability=this.id; // 이 어빌리티가 만든 피해·회복·상태 이상에 id를 붙임 (어빌리티별 지표)
       const f=spec.owner;
       for(const e of (this.def.effects||[])){
         const pick=TARGETS[e.target||'self'], fx=EFFECTS[e.effect]; if(!pick || !fx) continue;
         const ts=pick(f, ctx, e, api);
         for(const t of ts) fx(f, t, e, ctx, api);
-        if(e.fx) App.emit('combat:skillfx', {src:f, fx:e.fx, targets:ts, center:ctx.center||null, radius:e.radius??1, delay:e.delay||0, area:ctx.area||null});
+        if(e.fx) api.emit('combat:skillfx', {src:f, fx:e.fx, targets:ts, center:ctx.center||null, radius:e.radius??1, delay:e.delay||0, area:ctx.area||null});
       }
-      if(this.on!=='always') App.emit('combat:ability', {src:f, ability:this});
+      if(this.on!=='always') api.emit('combat:ability', {src:f, ability:this});
     }
   }
   // ---- AbilitySpec: 전투원에게 부여된 능력 하나 + 그 상태 ----
@@ -93,7 +98,7 @@
     get empty(){ return !this.specs.length; }
     handle(on, ctx, api){
       if(on==='cast'){ const s=this.manaSpec; if(s){ s.commit(); s.ability.activate(s, ctx||{}, api); } return; }
-      for(const s of this.specs){ if(s.ability.canActivate(s, on, ctx||{})){ s.commit(); s.ability.activate(s, ctx||{}, api); } }
+      for(const s of this.specs){ if(s.ability.canActivate(s, on, ctx||{}, api)){ s.commit(); s.ability.activate(s, ctx||{}, api); } }
     }
     tick(dt, api){
       for(const s of this.specs){
