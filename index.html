@@ -149,7 +149,7 @@ button:disabled{opacity:.4;cursor:not-allowed}
 <div id="drawer" role="dialog" aria-label="설정">
   <div class="dHead"><h3>⚙ 설정</h3><button id="bDrawerClose" title="닫기 (Esc)">✕</button></div>
   <nav class="dTabs">
-    <button data-tab="play">🎮 플레이</button><button data-tab="sound">🔊 소리</button><button data-tab="fx">✨ 연출</button><button data-tab="board">🧩 보드</button><button data-tab="cheat">🛠 치트</button><button data-tab="help">❓ 조작법</button>
+    <button data-tab="play">🎮 플레이</button><button data-tab="sound">🔊 소리</button><button data-tab="fx">✨ 연출</button><button data-tab="board">🧩 보드</button><button data-tab="balance">⚖ 밸런스</button><button data-tab="cheat">🛠 치트</button><button data-tab="help">❓ 조작법</button>
   </nav>
   <div class="dBody">
     <section data-pane="play">
@@ -169,6 +169,10 @@ button:disabled{opacity:.4;cursor:not-allowed}
     <section data-pane="board">
       <div class="dCard"><h4>소환 보드</h4><button id="bShuffle" class="dWide">🔀 보드 균등 섞기 (직군별 9칸)</button><div id="editSlot"></div></div>
     </section>
+    <section data-pane="balance">
+      <div class="dCard"><h4>캐릭터 밸런스 <small>직업·적의 능력치 · 기본 공격 · 패시브 · 공통 규칙을 표에서 바로 고침</small></h4><div id="balanceSlot"></div>
+        <p class="dNote">능력치 원본은 엑셀 <code>data/CharacterAttributeSet.xlsx</code> (저장 후 <code>tools/sync-attributes.cmd</code> 실행), 공격·패시브는 <code>js/data/units.js</code> — 편집기에서 고친 값은 브라우저에 임시 저장되고, 📋 엑셀용 복사 / 전체 내보내기로 원본에 옮기면 확정돼요</p></div>
+    </section>
     <section data-pane="cheat">
       <div class="dCard"><h4>치트 명령 <small>테스트용 — 버튼을 누르거나 Shift+글자 단축키 · 아무 곳에서나 ` 키로 작은 패널도 열 수 있어요</small></h4><div id="cheatSlot"></div></div>
     </section>
@@ -183,6 +187,7 @@ button:disabled{opacity:.4;cursor:not-allowed}
           <tr><td><kbd>D</kbd></td><td>딜량 지표 펼치기 / 접기</td></tr>
           <tr><td>끌어서 놓기</td><td>진형 자리 이동·교체 · 왼쪽 아래 💰 판매 칸에 놓으면 판매</td></tr>
           <tr><td><kbd>Esc</kbd></td><td>설정 닫기</td></tr>
+          <tr><td><kbd>Shift</kbd>+<kbd>E</kbd></td><td>⚖ 밸런스 편집기 (직업·적 능력치 · 공격 · 패시브)</td></tr>
           <tr><td><kbd>`</kbd></td><td>🛠 개발 도구 패널 (테스트 명령 모음) — <kbd>Shift</kbd>+글자로 바로 실행, <kbd>Shift</kbd>+노드 클릭 = 그 노드에서 소환</td></tr>
         </table>
       </div>
@@ -241,6 +246,7 @@ button:disabled{opacity:.4;cursor:not-allowed}
 <script src="js/sound-toggle.js"></script>
 <!-- 테스트용 개발 도구 (` 키 패널 · Shift+글자 단축키) — 이 줄을 빼면 개발 도구만 사라짐 -->
 <script src="js/devtools.js"></script>
+<script src="js/balance-editor.js"></script>
 <script src="js/settings.js"></script>
 <script src="js/drawer.js"></script>
 <script>
