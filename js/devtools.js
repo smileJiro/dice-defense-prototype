@@ -99,6 +99,7 @@
   R({id:'clone', group:'소환', name:'복제+승급 소환', run:()=>summonAt(rnd(App.board.N), rnd(App.board.N), ['clone','promote'])});
   R({id:'clear', group:'소환', name:'진형 비우기', key:'Shift+K', run:()=>{ App.battle.clear(); return '유닛 0'; }});
   R({id:'enh', group:'소환', name:'강화 무작위 충전 (무료)', key:'Shift+Y', run:()=>{ App.emit('die:settled', {i:2, val:1+rnd(6)}); return '충전'; }});
+  R({id:'grantAb', group:'소환', name:'무작위 유닛에 무작위 어빌리티 부여 (아이템 시험)', key:'Shift+M', desc:'App.units.grant — 다음 전투부터', run:()=>{ const us=App.battle.units(), all=App.abilities ? App.abilities.all() : []; if(!us.length || !all.length) return '유닛 없음'; const u=us[rnd(us.length)], a=all[rnd(all.length)]; App.units.grant(u, a.id, 'dev'); return `${u.name||u.type} ← ${a.icon} ${a.name}`; }});
   // 보드
   R({id:'shuffle', group:'보드', name:'보드 균등 섞기', key:'Shift+F', run:()=>{ keep(); App.board.shuffle('dev'); return '섞음'; }});
   R({id:'undo', group:'보드', name:'보드 되돌리기', key:'Shift+U', desc:'개발 명령으로 바꾸기 전 보드로', run:()=>{ const s=undo.pop(); if(!s) return '되돌릴 것 없음'; App.board.restore(s,'dev-undo'); return `남은 ${undo.length}`; }});

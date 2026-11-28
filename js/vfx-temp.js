@@ -1,9 +1,9 @@
 'use strict';
 /* vfx-temp.js — 전투 임시 이펙트 (CSS 도형으로 그림. GPT 스프라이트를 받으면 이 파일만 스프라이트 재생 모듈로 바꾸면 됨)
- *  이펙트 이름은 attacks.js의 fx / proj / impact 값과 같음 → 나중에 manifest.json의 id로 연결
+ *  이펙트 이름은 data/units.js 기본 공격의 fx / proj / impact 값과 같음 → 나중에 manifest.json의 id로 연결
  *   휘두르기(fx): slash · slash_heavy · smite      투사체(proj): arrow · bolt · fire · frost · holy · time · dark
  *   명중(impact): hit · fire · frost · holy · time · dark · heal      그 밖: 피해 숫자 · 치명타 · 회복 · 쓰러짐 · 광역 고리
- *  받음: combat:attack · combat:shot · combat:hit · combat:heal · combat:death
+ *  받음: combat:attack · combat:shot · combat:hit · combat:heal · combat:death · combat:skillfx (어빌리티 연출: meteor · slash3 · rally · holyheal · chain · summon · timewarp)
  *  필요: App.combatView(px, cellPx) / 이 파일을 빼면 이펙트만 사라지고 전투는 그대로 */
 (()=>{
   const $=App.$;
@@ -26,6 +26,7 @@
 .vfx.num.heal{color:#7dffb0}
 .vfx.num.dot{font-size:14px;color:#ffae6a}
 .vfx.plus{font:900 16px/1 sans-serif;color:#7dffb0;text-shadow:0 0 6px #2fb85a}
+.vfx.sq{border-radius:8px;border:3px solid var(--c);background:color-mix(in srgb,var(--c) 30%,transparent);box-shadow:0 0 24px var(--c)}
 .vfx.puff{border-radius:50%;background:radial-gradient(circle,rgba(200,200,200,.75),rgba(90,90,90,.35) 50%,transparent 70%)}`);
 
   let layer=null;
@@ -107,5 +108,22 @@
     num(dst.x, dst.y, '+'+amt, 'heal');
   });
   App.on('combat:death', ({f})=>{ const s=V().cellPx()*f.w*1.2; spawn('puff', f.x, f.y, s, s, [{transform:'scale(.5)',opacity:.9},{transform:'scale(1.3)',opacity:0}], 520); });
+  // ---- 어빌리티 연출 (combat:skillfx — data/abilities.js 효과의 fx 이름) ----
+  const realMs=sec=>sec*1000/Math.max(0.1, App.combat ? App.combat.speed() : 1); // 전투 시간(초) → 화면 시간(ms)
+  const SFX={
+    meteor:({center, radius, delay})=>{ if(!center) return; const s=V().cellPx(), R=radius??1, d=realMs(delay||0.7);
+      spawn('p-orb', center.x, center.y, s*0.7, s*0.7, [{transform:`translate(${s*1.6}px,${-s*3}px) scale(1.4)`,opacity:.3},{transform:'translate(0,0) scale(2.2)',opacity:1}], d, {'--c':COL.fire});
+      setTimeout(()=>{ const w=s*(2*R+1)+V().cellPx()*0.1;
+        spawn('sq', center.x, center.y, w, w, [{transform:'scale(.6)',opacity:1},{transform:'scale(1)',opacity:.8,offset:.3},{transform:'scale(1.05)',opacity:0}], 520, {'--c':COL.fire});
+        burst(center.x, center.y, 2*R+1.2, COL.fire, 460); ring(center.x, center.y, R+1, COL.fire, 520); App.shake($('battle'), 8, 0.35); }, d); },
+    slash3:({src, center})=>{ if(!center) return; const s=V().cellPx()*1.1;
+      [-1,0,1].forEach((dy,i)=>setTimeout(()=>spawn('arc', center.x, center.y+dy, s, s, [{transform:'rotate(-80deg) scale(.6)',opacity:1},{transform:'rotate(40deg) scale(1.1)',opacity:1},{transform:'rotate(60deg) scale(1.15)',opacity:0}], 260, {'--c':'#fff','--bw':'7px'}), ms(i*70))); },
+    rally:({src, radius})=>{ ring(src.x, src.y, (radius??1)+0.5, '#ffd84a', 620); setTimeout(()=>ring(src.x, src.y, (radius??1)+0.5, '#ffd84a', 620), ms(160)); burst(src.x, src.y, 1.2, '#ffd84a', 380); },
+    holyheal:({targets})=>{ const s=V().cellPx(); for(const t of targets) spawn('pillar', t.x, t.y-0.35, s*0.45, s*1.3, [{transform:'scaleY(.2) translateY(-40%)',opacity:0},{transform:'scaleY(1)',opacity:1},{transform:'scaleY(1)',opacity:0}], 520, {'--c':COL.holy}); },
+    chain:({targets})=>{ for(const t of targets){ ring(t.x, t.y, 0.7, COL.holy, 420); setTimeout(()=>ring(t.x, t.y, 0.5, '#fff', 320), ms(120)); burst(t.x, t.y, 0.9, COL.holy, 300); } },
+    summon:({src})=>{ ring(src.x, src.y, 1.4, COL.dark, 600); burst(src.x, src.y, 1.4, COL.dark, 420); },
+    timewarp:({src, targets})=>{ ring(src.x, src.y, 2.2, COL.time, 700); for(const t of targets){ ring(t.x, t.y, 0.8, COL.time, 520); burst(t.x, t.y, 0.7, '#7cc4ff', 340); } },
+  };
+  App.on('combat:skillfx', e=>{ const fn=SFX[e.fx]; if(fn) fn(e); });
   App.on('combat:start', ()=>{ const L=ensure(); if(L) L.innerHTML=''; });
 })();

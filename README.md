@@ -20,7 +20,7 @@
 - `index.html` — 게임 화면
 - `js/` — 기능 모듈 (한 파일 = 한 기능, 이벤트로 연결)
 - `data/CharacterAttributeSet.xlsx` — **캐릭터 능력치 엑셀**. 고치고 저장한 뒤 `tools/sync-attributes.cmd`를 더블클릭하면 게임에 반영 (`js/data/attributes.js` 생성)
-- `js/data/units.js` — 캐릭터 정의 (직업 트리, 기본 공격, 패시브). 게임 안 **⚙ 설정 → ⚖ 밸런스**(Shift+E)에서 표로 바로 시험해 볼 수 있음
+- `js/data/units.js` — 캐릭터 정의 (직업 트리, 기본 공격, 어빌리티 목록) · `js/data/abilities.js` — 어빌리티(능력) 정의. 게임 안 **⚙ 설정 → ⚖ 밸런스**(Shift+E)에서 표로 바로 시험해 볼 수 있음
 - `art/` — 게임용 그림 / `assets/` — 그림 원본
 - `lib/` — Three.js r149, Rapier 0.12.0 (각 라이선스 파일 포함)
 - `docs/design/` — 기획 문서 (확정 사항)

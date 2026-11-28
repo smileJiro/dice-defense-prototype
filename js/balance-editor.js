@@ -3,11 +3,12 @@
  *  설정 → ⚖ 밸런스 탭 또는 Shift+E로 열기. 아군 직업 · 적군 · 공통 규칙 3개 탭
  *  · 숫자 칸을 고치면 바로 데이터(App.units)에 반영 → 다음 전투부터 적용, 브라우저에 자동 저장 (새로 열어도 유지)
  *  · 원본(data/units.js)과 다른 칸은 노란색 — 칸을 더블클릭하면 원본 값으로 되돌림
- *  · 행의 ▾ 상세: 이름·역할·설명, 기본 공격(JSON), 패시브(JSON) — 패시브는 저장 전에 skills.js로 검사
+ *  · 탭: 아군 직업 · 적군·소환수 · 어빌리티(GA 정의) · 공통 규칙(성급·방어·마나·강화)
+ *  · 행의 ▾ 상세: 이름·역할·설명, 기본 공격(JSON), 어빌리티 목록(id — 고르기로 추가) — 적용 전에 abilities.js로 검사
  *  · 능력치 원본은 엑셀(data/CharacterAttributeSet.xlsx) — 📋 엑셀용 복사로 지금 표를 엑셀 시트(A3)에 붙여넣으면 확정
- *  · 내보내기: 변경분 / 전체 데이터 JSON (복사 + 파일 저장) → 공격·패시브는 data/units.js에 옮기면 확정
+ *  · 내보내기: 변경분 / 전체 데이터 JSON (복사 + 파일 저장) → 공격·어빌리티 목록은 data/units.js, 어빌리티 정의는 data/abilities.js에 옮기면 확정
  *  · 가져오기: JSON 붙여넣기 (변경분·전체 둘 다 됨)
- *  필요: App.units (units.js) · App.stats (미리보기) / 있으면 사용: App.skills(패시브 검사) · App.dev(단축키 등록) · #balanceSlot(설정 탭) */
+ *  필요: App.units (units.js) · App.stats (미리보기) / 있으면 사용: App.abilities(어빌리티 검사) · App.dev(단축키 등록) · #balanceSlot(설정 탭) */
 (()=>{
   const $=App.$, U=()=>App.units;
   App.injectCSS(`
@@ -60,11 +61,17 @@
 #balImp{position:absolute;inset:80px 15% auto;z-index:2;background:#18202b;border:1px solid #36c2ad;border-radius:14px;padding:16px;display:none;box-shadow:0 20px 60px rgba(0,0,0,.7)}
 #balImp.open{display:block}
 #balImp textarea{min-height:300px}
-#balImp .row{display:flex;gap:10px;justify-content:flex-end;margin-top:10px}`);
+#balImp .row{display:flex;gap:10px;justify-content:flex-end;margin-top:10px}
+#balEd .chips{display:inline-flex;flex-wrap:wrap;gap:4px;margin:2px 0 6px}
+#balEd .chips.in{margin:0;vertical-align:middle}
+#balEd .chip{font-size:13px;padding:2px 8px;border-radius:7px;background:#1b2330;border:1px solid #3a4658;color:#e8ecf2;white-space:nowrap}
+#balEd .chip.mana{border-color:#3d8bff;color:#bfe0ff}
+#balEd .chip.bad{border-color:#ff8a80;color:#ff8a80}
+#balEd .none{font-size:13px;color:#5d6878}`);
 
-  const STATS={ jobs:['hp','atk','def','aspd','range','heal'], enemies:['hp','atk','def','aspd','range'] };
-  const LBL={hp:'체력', atk:'공격', def:'방어', aspd:'공속', range:'사거리', heal:'회복'};
-  const STEP={hp:10, atk:1, def:1, aspd:0.05, range:1, heal:1};
+  const STATS={ jobs:['hp','atk','def','aspd','range','heal','mana'], enemies:['hp','atk','def','aspd','range','mana'] };
+  const LBL={hp:'체력', atk:'공격', def:'방어', aspd:'공속', range:'사거리', heal:'회복', mana:'마나'};
+  const STEP={hp:10, atk:1, def:1, aspd:0.05, range:1, heal:1, mana:5};
   const TYPE_NM={war:'⚔ 전사 계열', mage:'🔥 마법사 계열', arch:'🏹 궁수 계열', cler:'✙ 성직자 계열'};
   let tab='jobs', star=1, openRow=null;
   const fmt=v=>v>=100 ? Math.round(v).toLocaleString() : (Math.round(v*10)/10).toString();
@@ -72,6 +79,9 @@
   const def=p=>U().get(p, U().defaults());
   const esc=s=>String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');
   const changedCount=()=>{ let n=0; (function w(o){ for(const k in o){ if(o[k] && typeof o[k]==='object' && !Array.isArray(o[k])) w(o[k]); else n++; } })(U().patch()); return n; };
+  const AB=()=>App.abilities;
+  // 어빌리티 칩 (아이콘·이름, 마나 어빌리티는 파란 테두리)
+  const chips=ids=>(ids||[]).map(id=>{ const a=AB() && AB().get(id); return a ? `<span class="chip${a.usesMana?' mana':''}" title="${esc(a.desc)}">${a.icon} ${esc(a.name)}</span>` : `<span class="chip bad">${esc(id)}?</span>`; }).join('') || '<span class="none">없음</span>';
 
   // ---- 숫자 칸 ----
   function numCell(path, step){ const v=U().get(path), d=def(path), chg=!same(v,d);
@@ -82,48 +92,76 @@
     const healer=J.attack.kind==='heal';
     return `<td class="pv">${fmt(s.hp)}</td><td class="pv">${fmt(healer ? s.heal*s.aspd : s.dps)}${healer?' <small>회복</small>':''}</td>`;
   }
+  // 행 상세: 이름·역할·설명 · 기본 공격 JSON · 어빌리티 목록
   function rowDetail(kind, id){
     const base=`${kind}.${id}`, d=U().get(base), D=def(base)||{};
-    const a=JSON.stringify(d.attack||{}, null, 1), p=JSON.stringify(d.passives||[], null, 1);
+    const a=JSON.stringify(d.attack||{}, null, 1), ab=JSON.stringify(d.abilities||[]);
     const txt=(k,l)=>`<div><label>${l}</label><input class="t" data-p="${base}.${k}" value="${esc(d[k])}"${same(d[k],D[k])?'':' style="border-color:#ffd84a"'}></div>`;
+    const opts=AB() ? AB().all().map(x=>`<option value="${x.id}">${x.icon} ${esc(x.name)} (${x.id})</option>`).join('') : '';
     return `<tr class="det"><td colspan="20"><div class="detG">
-      ${txt('name','이름')}${txt('role','역할 (툴팁)')}
-      <div style="grid-column:1/-1">${txt('desc','설명')}</div>
+      ${kind==='summons' ? `${txt('name','이름')}${txt('ico','표시 글자')}` : `${txt('name','이름')}${txt('role','역할 (툴팁)')}<div style="grid-column:1/-1">${txt('desc','설명')}</div>`}
       <div><label>기본 공격 (JSON) — 필드 설명은 data/units.js 맨 위</label><textarea data-j="${base}.attack" class="${same(d.attack,D.attack)?'':'chg'}">${esc(a)}</textarea>
         <button class="more" data-apply="${base}.attack">공격 적용</button> <button class="more" data-reset="${base}.attack">원본으로</button><div class="msg" data-m="${base}.attack"></div></div>
-      <div><label>패시브 (JSON 배열)</label><textarea data-j="${base}.passives" class="${same(d.passives,D.passives)?'':'chg'}">${esc(p)}</textarea>
-        <button class="more" data-apply="${base}.passives">패시브 적용</button> <button class="more" data-reset="${base}.passives">원본으로</button> <button class="more" data-sample="${base}.passives">예시 넣기</button><div class="msg" data-m="${base}.passives"></div></div>
-    </div>
-    <div class="help">패시브 형식: <code>{name, desc, on, value, chance, cooldown, once, do:[{effect, target, radius, ...}]}</code><br>
-      on: ${App.skills ? Object.entries(App.skills.TRIGGERS).map(([k,v])=>`<code>${k}</code> ${v}`).join(' · ') : ''}<br>
-      effect: <code>buff</code>{stat, mul, add, dur} · <code>heal</code>{amount|ratio|dmgRatio} · <code>damage</code>{mul} · <code>status</code>{status:'slow'|'burn', ...} · <code>revive</code>{hpRatio}<br>
-      target: ${App.skills ? Object.keys(App.skills.TARGETS).map(k=>`<code>${k}</code>`).join(' ') : ''}</div></td></tr>`;
+      <div><label>어빌리티 목록 — 정의는 '어빌리티' 탭 (data/abilities.js). 마나 어빌리티는 첫 번째 하나만 씀</label>
+        <div class="chips">${chips(d.abilities)}</div>
+        <input class="t" data-j="${base}.abilities" value="${esc(ab)}"${same(d.abilities,D.abilities)?'':' style="border-color:#ffd84a"'}>
+        <div style="display:flex;gap:6px;margin-top:6px"><select data-addsel="${base}.abilities" style="flex:1">${opts}</select><button class="more" data-addab="${base}.abilities">+ 추가</button></div>
+        <button class="more" data-apply="${base}.abilities">목록 적용</button> <button class="more" data-reset="${base}.abilities">원본으로</button><div class="msg" data-m="${base}.abilities"></div></div>
+    </div></td></tr>`;
+  }
+  function abilityCell(kind, X){
+    const k=`${kind}.${X.id}`, extra=!same(U().get(`${k}.attack`), def(`${k}.attack`)) || !same(X.abilities, def(`${k}.abilities`));
+    return `<td class="l"><button class="more${extra?' has':''}" data-row="${k}">${esc(X.attack.name||X.attack.kind)} ${openRow===k?'▴':'▾'}</button> <span class="chips in">${chips(X.abilities)}</span></td>`;
   }
   function jobsTable(){
     const keys=STATS.jobs;
-    let h=`<table><tr><th class="l">직업</th>${keys.map(k=>`<th>${LBL[k]}</th>`).join('')}<th class="pv">★${star} 체력</th><th class="pv">★${star} 초당</th><th class="l">공격 · 패시브</th></tr>`;
+    let h=`<table><tr><th class="l">직업</th>${keys.map(k=>`<th>${LBL[k]}</th>`).join('')}<th class="pv">★${star} 체력</th><th class="pv">★${star} 초당</th><th class="l">공격 · 어빌리티</th></tr>`;
     let grp='';
     for(const J of U().jobs()){
       if(J.type!==grp){ grp=J.type; h+=`<tr class="grp"><td colspan="20">${TYPE_NM[grp]||grp}</td></tr>`; }
       const P=U().job(J.parent), pre=J.tier===1?'':(J.tier===2?'└ ':'&nbsp;&nbsp;&nbsp;└ ');
-      const extra=!same(U().get(`jobs.${J.id}.attack`), def(`jobs.${J.id}.attack`)) || !same(J.passives, def(`jobs.${J.id}.passives`));
       h+=`<tr class="row"><td class="l"><div class="nm">${pre}<span class="ic">${J.ico}</span><b>${esc(J.name)}</b><span class="tier">${J.tier}차</span>${P&&J.tier===3?`<small>← ${esc(P.name)}</small>`:''}</div></td>
-        ${keys.map(k=>numCell(`jobs.${J.id}.stats.${k}`, STEP[k])).join('')}${preview(J.id)}
-        <td class="l"><button class="more${extra?' has':''}" data-row="jobs.${J.id}">${esc(J.attack.name||J.attack.kind)} · 패시브 ${J.passives.length} ${openRow===`jobs.${J.id}`?'▴':'▾'}</button></td></tr>`;
+        ${keys.map(k=>numCell(`jobs.${J.id}.stats.${k}`, STEP[k])).join('')}${preview(J.id)}${abilityCell('jobs', J)}</tr>`;
       if(openRow===`jobs.${J.id}`) h+=rowDetail('jobs', J.id);
     }
     return h+'</table>';
   }
   function enemiesTable(){
     const keys=STATS.enemies;
-    let h=`<table><tr><th class="l">적</th>${keys.map(k=>`<th>${LBL[k]}</th>`).join('')}<th class="pv">초당 피해</th><th class="l">공격 · 패시브</th></tr>`;
+    let h=`<table><tr><th class="l">적 · 소환수</th>${keys.map(k=>`<th>${LBL[k]}</th>`).join('')}<th class="pv">초당 피해</th><th class="l">공격 · 어빌리티</th></tr><tr class="grp"><td colspan="20">👹 적군</td></tr>`;
     for(const E of U().enemies()){
       h+=`<tr class="row"><td class="l"><div class="nm"><img src="${E.src}" style="width:34px;height:34px;border-radius:6px;transform:scaleX(-1)"><b>${esc(E.name)}</b>${E.epic?'<span class="tier">에픽 2×2</span>':''}</div></td>
-        ${keys.map(k=>numCell(`enemies.${E.id}.stats.${k}`, STEP[k])).join('')}<td class="pv">${fmt(E.stats.atk*E.stats.aspd)}</td>
-        <td class="l"><button class="more" data-row="enemies.${E.id}">${esc(E.attack.name||E.attack.kind)} · 패시브 ${E.passives.length} ${openRow===`enemies.${E.id}`?'▴':'▾'}</button></td></tr>`;
+        ${keys.map(k=>numCell(`enemies.${E.id}.stats.${k}`, STEP[k])).join('')}<td class="pv">${fmt(E.stats.atk*E.stats.aspd)}</td>${abilityCell('enemies', E)}</tr>`;
       if(openRow===`enemies.${E.id}`) h+=rowDetail('enemies', E.id);
     }
+    const sk=STATS.jobs; h+=`<tr class="grp"><td colspan="20">😈 소환수 (어빌리티 summon으로 나옴 · 1성 기준, 시전자 성급 배율을 곱함) — 체력 · 공격 · 방어 · 공속 · 사거리 · 회복 · 마나</td></tr>`;
+    for(const M of U().summons()){
+      h+=`<tr class="row"><td class="l"><div class="nm"><span class="ic">${M.ico}</span><b>${esc(M.name)}</b><span class="tier">${M.id}</span></div></td>
+        ${sk.map(k=>numCell(`summons.${M.id}.stats.${k}`, STEP[k])).join('')}<td class="pv">${fmt(M.stats.atk*M.stats.aspd)}</td>${abilityCell('summons', M)}</tr>`;
+      if(openRow===`summons.${M.id}`) h+=rowDetail('summons', M.id);
+    }
     return h+`</table><p class="help">스테이지마다 적 체력·공격에 곱하는 배율은 enemies.js의 레벨 표(LEVELS.scale)에 있어요.</p>`;
+  }
+  // 어빌리티 탭: 정의 목록 + 쓰는 캐릭터 + 정의 JSON 편집
+  function abilitiesTable(){
+    const users=id=>[...U().jobs(), ...U().enemies(), ...U().summons()].filter(X=>X.abilities.includes(id)).map(X=>X.name);
+    let h=`<p class="help" style="margin-top:0">어빌리티 하나 = 능력 하나 (GAS의 Gameplay Ability). 캐릭터는 id 목록만 가지므로 여러 직업이 같이 쓰거나 바꿔 끼울 수 있어요.
+      아이템은 유닛에 어빌리티를 더 붙여요 (App.units.grant). 형식은 data/abilities.js 맨 위.
+      <button class="more" data-x="newab">+ 새 어빌리티</button></p>
+      <table><tr><th class="l">어빌리티</th><th class="l">id</th><th class="l">발동</th><th class="l">설명</th><th class="l">쓰는 캐릭터</th><th></th></tr>`;
+    for(const a of (AB() ? AB().all() : [])){
+      const k=`abilities.${a.id}`, chg=!same(U().get(k), def(k));
+      h+=`<tr class="row"><td class="l"><div class="nm"><span class="ic">${a.icon}</span><b>${esc(a.name)}</b></div></td><td class="l"><small>${a.id}</small></td>
+        <td class="l"><span class="chip${a.usesMana?' mana':''}">${a.usesMana?'마나 (액티브)':(AB().TRIGGERS[a.on]||a.on)}</span></td>
+        <td class="l" style="white-space:normal;max-width:520px">${esc(a.desc)}</td><td class="l" style="white-space:normal">${users(a.id).join(', ')||'<span class="none">없음</span>'}</td>
+        <td><button class="more${chg?' has':''}" data-row="${k}">정의 ${openRow===k?'▴':'▾'}</button></td></tr>`;
+      if(openRow===k) h+=`<tr class="det"><td colspan="20"><label style="font-size:14px;color:#8792a3">정의 (JSON)</label>
+        <textarea data-j="${k}" class="${chg?'chg':''}" style="min-height:220px">${esc(JSON.stringify(U().get(k), null, 1))}</textarea>
+        <button class="more" data-apply="${k}">정의 적용</button> <button class="more" data-reset="${k}">원본으로</button><div class="msg" data-m="${k}"></div>
+        <div class="help">on: ${Object.entries(AB().TRIGGERS).map(([x,v])=>`<code>${x}</code> ${v}`).join(' · ')}<br>
+          effect: ${Object.keys(AB().EFFECTS).map(x=>`<code>${x}</code>`).join(' ')} · target: ${Object.keys(AB().TARGETS).map(x=>`<code>${x}</code>`).join(' ')}</div></td></tr>`;
+    }
+    return h+'</table>';
   }
   function rulesPane(){
     const R=U().rules(), enh=JSON.stringify(R.enh, null, 1), dEnh=def('rules.enh');
@@ -133,6 +171,8 @@
         <p class="help">곱하는 능력치: ${R.starStats.map(k=>LBL[k]).join(' · ')}</p></div>
       <div class="card"><h4>피해 공식</h4>${n({label:'방어 상수 armorK', path:'rules.armorK'},1)}
         <p class="help">피해 = 공격력 × 배율 × armorK ÷ (armorK + 방어)<br>armorK가 클수록 방어 효과가 약해져요</p></div>
+      <div class="card"><h4>마나</h4>${n({label:'기본 공격 성공 시 manaPerHit', path:'rules.manaPerHit'},1)}${n({label:'초당 manaPerSec', path:'rules.manaPerSec'},0.5)}
+        <p class="help">최대 마나(능력치 mana)까지 차면 마나 어빌리티를 자동 사용 → 0으로. 쓴 뒤 1초 동안·기절 중엔 안 참</p></div>
       <div class="card" style="grid-column:1/-1"><h4>강화 주사위 효과</h4>
         <textarea data-j="rules.enh" class="${same(R.enh,dEnh)?'':'chg'}">${esc(enh)}</textarea>
         <button class="more" data-apply="rules.enh">적용</button> <button class="more" data-reset="rules.enh">원본으로</button><div class="msg" data-m="rules.enh"></div>
@@ -149,7 +189,7 @@
     ed.querySelector('.info').innerHTML = `능력치 원본: 엑셀 <b>data/CharacterAttributeSet.xlsx</b> (변환 ${A.generated||'안 됨'})`
       + (warn.length ? ` · <span style="color:#ff8a80">엑셀 ID 확인: ${warn.join(', ')}</span>` : '')
       + ` · 원본과 다른 값 <b class="cnt">${n}</b>곳 — 브라우저에 자동 저장, <b>다음 전투부터</b> 반영 · 노란 칸 더블클릭 = 원본으로`;
-    ed.querySelector('.bb').innerHTML = tab==='jobs' ? jobsTable() : tab==='enemies' ? enemiesTable() : rulesPane();
+    ed.querySelector('.bb').innerHTML = tab==='jobs' ? jobsTable() : tab==='enemies' ? enemiesTable() : tab==='abilities' ? abilitiesTable() : rulesPane();
     ed.querySelector('.bb').scrollTop=sc;
     syncSlot();
   }
@@ -163,7 +203,7 @@
     const KO={war:'전사', mage:'마법사', arch:'궁수', cler:'성직자'}, num=v=>+(+v).toFixed(6);
     const ally=U().jobs().map(J=>[J.id, KO[J.type]||J.type, J.tier, J.parent||'-', J.name, ...STATS.jobs.map(k=>num(J.stats[k]||0))].join('\t')).join('\n');
     const en=U().enemies().map(E=>[E.id, E.name, ...STATS.enemies.map(k=>num(E.stats[k]||0))].join('\t')).join('\n');
-    const R=U().rules(), rules=[1,2,3].map(s=>`starMul.${s}\t${R.starMul[s]}`).concat(`armorK\t${R.armorK}`).join('\n');
+    const R=U().rules(), rules=[1,2,3].map(s=>`starMul.${s}\t${R.starMul[s]}`).concat(`armorK\t${R.armorK}`, `manaPerHit\t${R.manaPerHit}`, `manaPerSec\t${R.manaPerSec}`).join('\n');
     const text = tab==='enemies' ? en : tab==='rules' ? rules : ally;
     try{ await navigator.clipboard.writeText(text); App.say(`📋 ${tab==='enemies'?'Enemy':tab==='rules'?'Rules':'Ally'} 시트용 표를 복사했어요 — 엑셀에서 ${tab==='rules'?'A3':'A3'} 칸을 고르고 붙여넣기(Ctrl+V)`); }
     catch(e){ download(`attributes-${tab}.tsv`, text); App.say('📋 클립보드를 쓸 수 없어 파일로 저장했어요'); }
@@ -184,11 +224,14 @@
   function applyJSON(path){
     const ed=$('balEd'), ta=ed.querySelector(`[data-j="${path}"]`), m=ed.querySelector(`[data-m="${path}"]`);
     let v; try{ v=JSON.parse(ta.value); }catch(e){ m.className='msg err'; m.textContent='JSON 문법 오류: '+e.message; return; }
-    if(path.endsWith('.passives') && App.skills){ const err=App.skills.check(v); if(err.length){ m.className='msg err'; m.textContent=err.join('\n'); return; } }
+    const fail=err=>{ if(!err.length) return false; m.className='msg err'; m.textContent=err.join(' / '); return true; };
+    if(path.endsWith('.abilities') && AB() && fail(AB().checkList(v))) return;
+    if(/^abilities[.][^.]+$/.test(path) && AB() && fail(AB().check(v))) return;
     if(path.endsWith('.attack') && (!v || typeof v!=='object' || Array.isArray(v) || !['melee','shot','heal'].includes(v.kind))){ m.className='msg err'; m.textContent="공격은 객체이고 kind가 'melee' · 'shot' · 'heal' 중 하나여야 해요"; return; }
     U().set(path, v);
   }
-  const SAMPLE=[{name:'분노', desc:'체력이 절반 아래로 떨어지면 공격력 +30%', on:'hpBelow', value:0.5, do:[{effect:'buff', target:'self', stat:'atk', mul:1.3}]}];
+  // 새 어빌리티 틀 (어빌리티 탭의 '+ 새 어빌리티')
+  const NEW_AB={ name:'새 어빌리티', icon:'✦', tags:['active'], desc:'설명', on:'cast', effects:[{effect:'damage', target:'target', mul:1.5}] };
 
   function open(v){
     const ed=$('balEd'); if(!ed) return; const on=v ?? !ed.classList.contains('open');
@@ -200,13 +243,13 @@
   App.onBoot(()=>{
     document.body.insertAdjacentHTML('beforeend', `<div id="balBack"></div><div id="balEd" role="dialog" aria-label="밸런스 편집기">
       <div class="bh"><h3>⚖ 밸런스 편집기</h3>
-        <div class="tabs"><button data-t="jobs">아군 직업</button><button data-t="enemies">적군</button><button data-t="rules">공통 규칙</button></div>
+        <div class="tabs"><button data-t="jobs">아군 직업</button><button data-t="enemies">적군 · 소환수</button><button data-t="abilities">어빌리티</button><button data-t="rules">공통 규칙</button></div>
         <select id="balStar" title="미리보기 성급"><option value="1">★1 미리보기</option><option value="2">★2 미리보기</option><option value="3">★3 미리보기</option></select>
         <span class="sp"></span>
         <button class="act" data-x="tsv" title="지금 능력치 표를 복사 → 엑셀 Ally·Enemy 시트 A3 칸에 붙여넣기">📋 엑셀용 복사</button><button class="act" data-x="patch">⤓ 변경분 내보내기</button><button class="act" data-x="full">⤓ 전체 내보내기</button><button class="act" data-x="import">⤒ 가져오기</button><button class="act" data-x="reset">↺ 모두 되돌리기</button>
         <button class="x" data-x="close" title="닫기 (Esc)">✕</button></div>
       <div class="info"></div><div class="bb"></div>
-      <div id="balImp"><b>JSON 가져오기</b> <span style="color:#8792a3;font-size:15px">— 변경분이나 전체 데이터를 붙여넣으세요 (rules · jobs · enemies)</span>
+      <div id="balImp"><b>JSON 가져오기</b> <span style="color:#8792a3;font-size:15px">— 변경분이나 전체 데이터를 붙여넣으세요 (rules · jobs · enemies · summons · abilities)</span>
         <textarea></textarea><div class="msg"></div><div class="row"><button class="more" data-x="impCancel">취소</button><button class="more" data-x="impOk">적용</button></div></div></div>`);
     const ed=$('balEd');
     $('balBack').onclick=()=>open(false);
@@ -217,9 +260,10 @@
       if(b.dataset.row){ openRow = openRow===b.dataset.row ? null : b.dataset.row; render(); return; }
       if(b.dataset.apply){ applyJSON(b.dataset.apply); return; }
       if(b.dataset.reset){ U().reset(b.dataset.reset); return; }
-      if(b.dataset.sample){ const ta=ed.querySelector(`[data-j="${b.dataset.sample}"]`); ta.value=JSON.stringify(SAMPLE, null, 1); ta.focus(); return; }
+      if(b.dataset.addab){ const sel=ed.querySelector(`[data-addsel="${b.dataset.addab}"]`), inp=ed.querySelector(`[data-j="${b.dataset.addab}"]`); let l=[]; try{ l=JSON.parse(inp.value); }catch(e){} if(sel && sel.value && !l.includes(sel.value)) l.push(sel.value); inp.value=JSON.stringify(l); applyJSON(b.dataset.addab); return; }
       const x=b.dataset.x;
       if(x==='close') open(false);
+      else if(x==='newab'){ const id=(prompt('새 어빌리티 id (영어 소문자·숫자·_)','my_ability')||'').trim(); if(!/^[a-z][a-z0-9_]*$/.test(id)) return; if(AB() && AB().get(id)){ App.say('이미 있는 id예요'); return; } U().set('abilities.'+id, NEW_AB); openRow='abilities.'+id; render(); }
       else if(x==='patch') exportJSON(false);
       else if(x==='full') exportJSON(true);
       else if(x==='tsv') copyTSV();

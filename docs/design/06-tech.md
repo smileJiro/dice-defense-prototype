@@ -19,15 +19,16 @@
 | `Item` · `NodeItem` | items.js | 아이템 공통(가격·구매 가능 여부·`acquire()`) · 노드 아이템(얻는 즉시 노드를 골라 `apply(r,c)`). 유물·액티브는 같은 방식으로 상속해 추가 |
 | `App.nodeTarget.pick()` | node-target.js | 마우스로 노드 하나 고르기 (Promise) |
 | `Job` · `EnemyDef` · `Unit` | units.js | 직업 정의 · 적 정의 (데이터 읽기 전용 보기) · 진형 유닛 하나(`def`·`name`·`stats()`) |
-| `Fighter` | combat.js | 전투원 하나: 기본 능력치 × 버프(패시브가 거는 변화) · 기본 공격 · 패시브 |
-| `App.skills` | skills.js | 패시브 실행기: 데이터의 `on`(언제) → `do`(효과·대상)를 전투 시점마다 실행. 새 언제·효과·대상은 표에 함수 하나로 추가 |
+| `Fighter` | combat.js | 전투원 하나: 기본 능력치 × 버프 × 비례 증가 · 기본 공격 · 마나 · 어빌리티 시스템 |
+| `Ability` · `AbilitySpec` · `AbilitySystem` | abilities.js | GAS 구조: 어빌리티 정의(GA) · 부여된 어빌리티 하나의 상태(Spec) · 전투원 한 명의 어빌리티 관리자(ASC — 부여·회수·시점 전달·마나 사용). 특수 어빌리티는 `Ability`를 상속해 `App.abilities.register` |
+| `App.units.grant` / `revoke` | units.js | 유닛에 어빌리티 부여·회수 (아이템이 쓰는 자리) |
 
 ## 6.2 파일 위치
 | 경로 | 내용 |
 |---|---|
 | `index.html` | 게임 화면 (배치·스타일, 모듈 불러오기) |
 | `js/` | 기능 모듈 |
-| `js/data/` | 데이터 (기획·밸런스 수치) — `units.js`: 직업·적의 트리·기본 공격·패시브·강화 효과 / `attributes.js`: 능력치·성급 배율·방어 상수 (**엑셀에서 자동 생성**, 직접 고치지 않음) |
+| `js/data/` | 데이터 (기획·밸런스 수치) — `units.js`: 직업·적·소환수의 트리·기본 공격·어빌리티 목록·강화 효과 / `abilities.js`: 어빌리티 정의 / `attributes.js`: 능력치·성급 배율·방어 상수 (**엑셀에서 자동 생성**, 직접 고치지 않음) |
 | `data/` | 기획 원본 파일 — `CharacterAttributeSet.xlsx`: 캐릭터 초기 능력치 엑셀 |
 | `tools/` | 작업 도구 — `sync-attributes.cmd`: 엑셀 → `js/data/attributes.js` 변환 |
 | `art/` | 게임에서 쓰는 그림 (초상화, 몬스터, 전장) |
@@ -47,7 +48,8 @@
 | | `dice3d.js` · `round.js` · `cursor.js` | 3D 주사위 · 굴리기 순서 · 커서 |
 | | `chain.js` · `chain-view.js` · `enhance.js` | 체이닝 · 체인 묶음 표시 · 강화 주사위 |
 | 캐릭터 | `data/attributes.js` · `data/units.js` · `units.js` | 능력치(엑셀에서 생성) · 캐릭터 정의 · 둘을 합쳐 읽는 클래스(Job·EnemyDef·Unit)와 편집 변경분 저장 |
-| | `skills.js` · `balance-editor.js` | 패시브 실행기 · 밸런스 편집기(설정 → 밸런스, Shift+E) |
+| | `data/abilities.js` · `abilities.js` | 어빌리티 정의 · 어빌리티 시스템(Ability · AbilitySpec · AbilitySystem) |
+| | `balance-editor.js` | 밸런스 편집기(설정 → 밸런스, Shift+E) |
 | 진형 | `battle.js` · `promote.js` · `portraits.js` | 진형·합성 · 승급 창(직업 트리는 데이터) · 초상화 |
 | | `enemies.js` · `stats.js` · `tooltip.js` | 적 배치 · 능력치 계산 · 툴팁 |
 | 전투 | `combat.js` | 자동 전투 엔진 (계산만, 화면 없음) · 전투원(Fighter) |
@@ -70,15 +72,16 @@
 
 | 무엇 | 원본 | 게임이 읽는 파일 |
 |---|---|---|
-| **초기 능력치**(체력·공격력·방어·공속·사거리·회복량) · 성급 배율 · 방어 상수 | 엑셀 `data/CharacterAttributeSet.xlsx` | `js/data/attributes.js` (변환 도구가 만듦) |
-| 직업 트리 · 이름·그림·설명 · 기본 공격 · 패시브 · 강화 효과 | `js/data/units.js` | 같은 파일 |
+| **초기 능력치**(체력·공격력·방어·공속·사거리·회복량·최대 마나) · 성급 배율 · 방어 상수 · 마나 획득량 · 소환수 능력치 | 엑셀 `data/CharacterAttributeSet.xlsx` | `js/data/attributes.js` (변환 도구가 만듦) |
+| 직업 트리 · 이름·그림·설명 · 기본 공격 · 어빌리티 목록 · 강화 효과 · 소환수 | `js/data/units.js` | 같은 파일 |
+| 어빌리티 정의 | `js/data/abilities.js` | 같은 파일 |
 
 ### 엑셀 → 게임
-1. 엑셀의 **Ally**(아군 직업) · **Enemy**(적군) · **Rules**(성급 배율·방어 상수) 시트에서 연노랑 칸을 고치고 저장
+1. 엑셀의 **Ally**(아군 직업) · **Enemy**(적군) · **Summon**(소환수) · **Rules**(성급 배율·방어 상수·마나) 시트에서 연노랑 칸을 고치고 저장
 2. `tools/sync-attributes.cmd` 더블클릭 → `js/data/attributes.js`를 다시 만듦 (엑셀 프로그램 없이 xlsx를 직접 읽음, 엑셀을 열어 둔 채로 돌려도 됨)
 3. 게임을 새로 고치면 반영
 
-- 시트 형식: 1행 = 프로그램이 읽는 키(`id` · `hp` `atk` `def` `aspd` `range` `heal`), 2행 = 한글 머리글, 3행부터 데이터. 열 순서는 자유, 키가 `_`로 시작하는 열과 이름·메모 같은 참고 열은 읽지 않음 (회색 계산 열: DPS, ★2·★3 체력)
+- 시트 형식: 1행 = 프로그램이 읽는 키(`id` · `hp` `atk` `def` `aspd` `range` `heal` `mana`), 2행 = 한글 머리글, 3행부터 데이터. 열 순서는 자유, 키가 `_`로 시작하는 열과 이름·메모 같은 참고 열은 읽지 않음 (회색 계산 열: DPS, ★2·★3 체력)
 - 검사: 숫자가 아님 · 빈칸 · 음수 · 체력/공속 0 · 사거리가 정수 아님 · ID 중복 · 시트·키 없음 → **변환하지 않고** 문제 행을 알려 줌
 - 엑셀에 없는 ID / 엑셀에만 있는 ID는 게임이 경고(콘솔 · 밸런스 편집기 위쪽). 새 직업은 `units.js`에 먼저 정의하고 엑셀에 행을 추가
 
@@ -87,7 +90,8 @@
 
 ### 밸런스 편집기 (설정 → ⚖ 밸런스, `Shift+E`)
 - 아군 직업 · 적군 · 공통 규칙 탭. 숫자 칸을 고치면 다음 전투부터 반영되고, 선택한 성급(★1~3)의 체력·초당 피해를 바로 보여 줌
-- 행의 상세(▾)에서 이름·역할·설명, 기본 공격 JSON, 패시브 JSON을 고침 (패시브는 적용 전에 형식 검사)
+- 탭: 아군 직업 · 적군·소환수 · 어빌리티 · 공통 규칙(성급·방어·마나·강화)
+- 행의 상세(▾)에서 이름·역할·설명, 기본 공격 JSON, 어빌리티 목록(고르기로 추가)을 고침. 어빌리티 탭에서 정의 JSON 편집·새 어빌리티 (적용 전에 형식 검사)
 - 원본과 다른 칸은 노란색, 더블클릭하면 원본으로. 고친 값은 **원본과 다른 부분(변경분)만** 브라우저에 임시 저장 (엑셀 값 위에 덮어씀)
 - **📋 엑셀용 복사**: 지금 탭의 능력치 표를 엑셀 시트와 같은 열 순서로 복사 → 엑셀 Ally·Enemy·Rules 시트의 A3 칸에 붙여넣으면 확정
-- **내보내기**: 변경분 / 전체 데이터 JSON (공격·패시브는 `data/units.js`에 옮기면 확정) · **가져오기**: JSON 붙여넣기
+- **내보내기**: 변경분 / 전체 데이터 JSON (공격·어빌리티 목록은 `data/units.js`, 어빌리티 정의는 `data/abilities.js`에 옮기면 확정) · **가져오기**: JSON 붙여넣기

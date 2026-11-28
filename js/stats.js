@@ -6,7 +6,7 @@
  *  제공: App.stats = { ally(u), enemy(key), base(u) }
  *  필요: App.units (units.js) */
 (()=>{
-  const KEYS=['hp','atk','def','aspd','range','heal'];
+  const KEYS=['hp','atk','def','aspd','range','heal','mana']; // mana = 최대 마나 (성급 배율 안 곱함)
   // 직업 + 성급만 반영한 값 (강화·훅 전) — 툴팁에서 '보정으로 오른 값' 표시 기준
   function base(u){
     const J=App.units.job(u.job || u.type); if(!J) return null;

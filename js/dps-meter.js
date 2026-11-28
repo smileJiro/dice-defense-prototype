@@ -63,8 +63,9 @@
     for(const f of fighters) if(f.side==='ally') rows.set(f.id, {name:f.name, type:f.ref.type, job:f.ref.job, star:f.ref.star||1, dealt:0, taken:0, heal:0, dead:false});
     clearInterval(timer); timer=setInterval(render, 250); render();
   });
-  App.on('combat:hit', ({src, dst, dmg})=>{ if(src && rows.has(src.id)) rows.get(src.id).dealt+=dmg; if(dst && rows.has(dst.id)) rows.get(dst.id).taken+=dmg; });
-  App.on('combat:heal', ({src, amt})=>{ if(src && rows.has(src.id)) rows.get(src.id).heal+=amt; });
+  const who=f=>f && f.owner ? f.owner : f; // 소환수가 한 일은 소환한 유닛 몫
+  App.on('combat:hit', ({src, dst, dmg})=>{ const s=who(src); if(s && rows.has(s.id)) rows.get(s.id).dealt+=dmg; if(dst && rows.has(dst.id)) rows.get(dst.id).taken+=dmg; });
+  App.on('combat:heal', ({src, amt})=>{ const s=who(src); if(s && rows.has(s.id)) rows.get(s.id).heal+=amt; });
   App.on('combat:death', ({f})=>{ if(rows.has(f.id)) rows.get(f.id).dead=true; });
   App.on('combat:tick', ({t})=>{ simT=t; });
   App.on('combat:end', ({time})=>{ live=false; simT=time; clearInterval(timer); render(); });

@@ -1,8 +1,8 @@
 ﻿# sync-attributes.ps1 — 캐릭터 능력치 엑셀(data/CharacterAttributeSet.xlsx) → 게임 데이터(js/data/attributes.js)
 #  사용: tools\sync-attributes.cmd 더블클릭 (또는 powershell -File tools\sync-attributes.ps1)
 #  · Excel이 없어도 됨 (xlsx = zip 안의 XML을 직접 읽음). 엑셀을 열어 둔 채로 돌려도 됨 (저장된 내용 기준)
-#  · 시트: Ally(아군 직업) · Enemy(적군) · Rules(공통 규칙). 1행 = 읽는 키, 2행 = 한글 머리글, 3행부터 데이터
-#  · 읽는 키: id + 능력치(hp atk def aspd range heal). '_'로 시작하는 키와 그 밖의 열(이름·메모 등)은 무시
+#  · 시트: Ally(아군 직업) · Enemy(적군) · Summon(소환수) · Rules(공통 규칙). 1행 = 읽는 키, 2행 = 한글 머리글, 3행부터 데이터
+#  · 읽는 키: id + 능력치(hp atk def aspd range heal mana). '_'로 시작하는 키와 그 밖의 열(이름·메모 등)은 무시
 #  · 문제가 있으면 attributes.js를 바꾸지 않고 오류를 알려 줌
 param(
   [string]$Xlsx = (Join-Path $PSScriptRoot '..\data\CharacterAttributeSet.xlsx'),
@@ -57,7 +57,7 @@ try {
     return ,$rows
   }
 
-  $STATS = @('hp', 'atk', 'def', 'aspd', 'range', 'heal')
+  $STATS = @('hp', 'atk', 'def', 'aspd', 'range', 'heal', 'mana')
   # 표 시트(Ally·Enemy) → @{ id = @{hp=..} } — 1행 키로 열을 찾음
   function Read-Table($name, $want) {
     $rows = Read-Sheet $name; $out = [ordered]@{}
@@ -79,6 +79,7 @@ try {
         $num = [math]::Round($num, 6)
         if ($num -lt 0) { $errors.Add("[$name] $id ($($row._r)행): $w 는 0 이상이어야 해요 ($num)") }
         if (($w -eq 'hp' -or $w -eq 'aspd') -and $num -le 0) { $errors.Add("[$name] $id ($($row._r)행): $w 는 0보다 커야 해요") }
+        if ($w -eq 'mana' -and $num -ne [math]::Floor($num)) { $errors.Add("[$name] $id ($($row._r)행): 최대 마나는 정수여야 해요 ($num)") }
         if ($w -eq 'range' -and ($num -lt 1 -or $num -ne [math]::Floor($num))) { $errors.Add("[$name] $id ($($row._r)행): 사거리는 1 이상 정수여야 해요 ($num)") }
         $st[$w] = $num
       }
@@ -87,17 +88,18 @@ try {
     return $out
   }
   $jobs = Read-Table 'Ally' $STATS
-  $enemies = Read-Table 'Enemy' @('hp', 'atk', 'def', 'aspd', 'range')
+  $enemies = Read-Table 'Enemy' @('hp', 'atk', 'def', 'aspd', 'range', 'mana')
+  $summons = Read-Table 'Summon' $STATS
   # Rules: key | value
   $rules = [ordered]@{ starMul = [ordered]@{} }
   foreach ($row in (Read-Sheet 'Rules')) {
     $k = "$($row[1])".Trim(); $raw = $row[2]; $num = 0.0
-    if ($k -notmatch '^(starMul\.\d+|armorK)$') { continue }
-    if (-not [double]::TryParse("$raw", [Globalization.NumberStyles]::Float, $inv, [ref]$num) -or $num -le 0) { $errors.Add("[Rules] $k 값 '$raw'가 0보다 큰 숫자가 아니에요"); continue }
+    if ($k -notmatch '^(starMul\.\d+|armorK|manaPerHit|manaPerSec)$') { continue }
+    if (-not [double]::TryParse("$raw", [Globalization.NumberStyles]::Float, $inv, [ref]$num) -or $num -lt 0 -or ($k -notlike 'mana*' -and $num -le 0)) { $errors.Add("[Rules] $k 값 '$raw'가 올바른 숫자가 아니에요 (배율·armorK는 0보다 커야 함)"); continue }
     if ($k -like 'starMul.*') { $rules.starMul[$k.Split('.')[1]] = [math]::Round($num, 6) } else { $rules[$k] = [math]::Round($num, 6) }
   }
   foreach ($s in '1', '2', '3') { if (-not $rules.starMul.Contains($s)) { $errors.Add("[Rules] starMul.$s 가 없어요") } }
-  if (-not $rules.Contains('armorK')) { $errors.Add('[Rules] armorK 가 없어요') }
+  foreach ($rk in 'armorK', 'manaPerHit', 'manaPerSec') { if (-not $rules.Contains($rk)) { $errors.Add("[Rules] $rk 가 없어요") } }
 } finally { $zip.Dispose(); $fs.Dispose() }
 
 if ($errors.Count) {
@@ -117,9 +119,12 @@ $sb = New-Object Text.StringBuilder
 [void]$sb.AppendLine('App.data=App.data||{};')
 [void]$sb.AppendLine('App.data.attributes={')
 [void]$sb.AppendLine("  source:'data/CharacterAttributeSet.xlsx', generated:'$((Get-Item $Xlsx).LastWriteTime.ToString('yyyy-MM-dd HH:mm'))',")
-[void]$sb.AppendLine("  rules:{ starMul:$(Obj $rules.starMul), armorK:$(Num $rules.armorK) },")
+[void]$sb.AppendLine("  rules:{ starMul:$(Obj $rules.starMul), armorK:$(Num $rules.armorK), manaPerHit:$(Num $rules.manaPerHit), manaPerSec:$(Num $rules.manaPerSec) },")
 [void]$sb.AppendLine('  jobs:{')
 foreach ($id in $jobs.Keys) { [void]$sb.AppendLine("    ${id}: $(Obj $jobs[$id]),") }
+[void]$sb.AppendLine('  },')
+[void]$sb.AppendLine('  summons:{')
+foreach ($id in $summons.Keys) { [void]$sb.AppendLine("    ${id}: $(Obj $summons[$id]),") }
 [void]$sb.AppendLine('  },')
 [void]$sb.AppendLine('  enemies:{')
 foreach ($id in $enemies.Keys) { [void]$sb.AppendLine("    ${id}: $(Obj $enemies[$id]),") }
@@ -130,6 +135,6 @@ $old = if (Test-Path $Out) { [IO.File]::ReadAllText($Out) } else { '' }
 $strip = { param($t) ($t -split "`n" | Where-Object { $_ -notmatch "generated:" }) -join "`n" }
 if ((& $strip $old) -eq (& $strip $text)) { Write-Host "바뀐 능력치가 없어요 (아군 $($jobs.Count) · 적 $($enemies.Count))" -ForegroundColor Cyan; exit 0 }
 [IO.File]::WriteAllText($Out, $text, (New-Object Text.UTF8Encoding($false)))
-Write-Host "완료: 아군 직업 $($jobs.Count)개 · 적 $($enemies.Count)종 · 규칙 → $Out" -ForegroundColor Green
+Write-Host "완료: 아군 직업 $($jobs.Count)개 · 적 $($enemies.Count)종 · 소환수 $($summons.Count)종 · 규칙 → $Out" -ForegroundColor Green
 Write-Host '게임(index.html)을 새로 고치면 반영돼요'
 exit 0

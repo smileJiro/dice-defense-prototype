@@ -7,40 +7,50 @@
  *  · 적은 배치 자리(칸)를 처음부터 차지해 두고, 오른쪽 화면 밖에서 대형 그대로 부드럽게 걸어 들어옴 (칸 단위 아님)
  *    (그동안 적은 공격 안 함, 화면 밖이면 표적도 안 됨, 아군은 진형을 지킨 채 사거리 안의 적만 공격)
  *  · 매 행동: 상태 이상 → 표적 고르기 → 사거리 밖이면 한 칸 이동 → 사거리 안이면 쿨다운마다 기본 공격
- *  · 공격 방식·능력치·패시브는 데이터(data/units.js) — 공격: 근접 / 투사체 / 회복 + 광역·치명타·둔화·화상·다중·관통 옵션
- *  · 패시브: 전투 시점(전투 시작·공격·맞힘·맞음·처치·아군 쓰러짐·쓰러짐·주기·체력 비율)마다 skills.js 실행, 능력치 변화는 전투원 버프로
+ *  · 공격 방식·능력치·어빌리티는 데이터(data/units.js · data/abilities.js) — 공격: 근접 / 투사체 / 회복 + 광역·치명타·둔화·화상·다중·관통 옵션
+ *  · 어빌리티: 전투원마다 어빌리티 시스템(abilities.js)이 있고, 전투 시점(시작·공격·맞힘·맞음·처치·쓰러짐·주기·체력 비율·마나 가득)마다 전달
+ *  · 마나: 마나 어빌리티가 있으면 최대 마나 = 능력치 mana. 기본 공격 성공(회복 포함) +manaPerHit, 초당 +manaPerSec → 가득 차면 자동 사용 (기절 중엔 멈춤)
+ *  · 상태 이상: 둔화·화상·기절(stun — 이동·공격·마나 멈춤) · 소환: 어빌리티가 같은 편 전투원을 빈칸에 만듦
  *  · 피해 = 공격력 × 배율 × armorK / (armorK + 방어)   (armorK = data rules.armorK, 기본 60)
  *  · 한쪽이 전멸하면 끝. 제한 시간이 지나면 패배
  *  받음: (없음 — start()를 부르면 시작)
  *  보냄: combat:start {fighters} · combat:tick {t} · combat:attack {src, dst, atk} · combat:shot {src, dst, from, to, dur, atk}
  *        combat:hit {src, dst, dmg, crit, atk, splash} · combat:heal {src, dst, amt, atk} · combat:status {dst, key, on}
- *        combat:death {f} · combat:arrive {f} (적이 배치 자리에 도착) · combat:end {win, time, alive} · combat:buff {dst, buff} · (skills.js) combat:skill {src, passive}
+ *        combat:death {f} · combat:arrive {f} (적이 배치 자리에 도착) · combat:end {win, time, alive} · combat:buff {dst, buff} · combat:spawn {f, src} (소환) · (abilities.js) combat:ability · combat:skillfx
  *  제공: App.combat = { start(), stop(), running(), fighters(), speed(), cfg, _step(dt), occupied(c,r) }
- *  필요: App.battle(유닛·그리드 크기) · App.stats(능력치) · App.units(직업·적 정의) / 있으면 사용: App.enemies.placed() · App.skills(패시브) */
+ *  필요: App.battle(유닛·그리드 크기) · App.stats(능력치) · App.units(직업·적 정의) / 있으면 사용: App.enemies.placed() · App.abilities(어빌리티) */
 (()=>{
   const speed=App.setting({key:'combatSpd', label:'전투 속도', unit:'배', hint:'자동 전투가 흘러가는 빠르기', group:'전투', min:0.5, max:4, step:0.25, def:1, numMax:10});
   // 조정 값 (한곳에 모음)
   //  cellTime: 한 칸 이동 시간(초, 에픽은 bigMul배) · enterSpeed: 입장 걷기 속도(칸/초) · enterGap: 그리드 오른쪽 끝에서 몇 칸 바깥에서 출발
-  const cfg={ cellTime:0.5, bigMul:1.5, enterSpeed:2.2, enterGap:3, retarget:0.5, timeLimit:90, meleeDelay:0.12, startStagger:0.4, splashMul:0.6, projSpeed:9, armorK:60 };
+  //  manaLock: 스킬을 쓴 뒤 마나가 다시 차지 않는 시간(초) — 서로 마나를 채워 주는 스킬끼리 무한 반복 방지
+  const cfg={ cellTime:0.5, bigMul:1.5, enterSpeed:2.2, enterGap:3, retarget:0.5, timeLimit:90, meleeDelay:0.12, startStagger:0.4, splashMul:0.6, projSpeed:9, armorK:60, manaLock:1, manaPerHit:5, manaPerSec:1 };
   let S=null, raf=0, last=0, acc=0, fid=1;
   const DT=1/60;
+  const rule=k=>{ const R=App.units && App.units.rules(); return R && R[k]!=null ? R[k] : cfg[k]; }; // 데이터(엑셀 Rules) 값 → 없으면 cfg
 
   // ---- 전투원 ----
-  //  능력치 = 기본값(b) × 버프(buffs: 패시브가 거는 능력치 변화). 버프가 없으면 기본값 그대로
-  //  ref = 원본 정보 (아군: u·uid·type·job·star / 적: k·epic), atkDef = 기본 공격 정의, passives = 패시브 목록 (데이터)
+  //  능력치 = 기본값(b) × 버프(buffs: 스킬이 거는 능력치 변화) × 비례 증가(scales: 잃은 체력 비율). 없으면 기본값 그대로
+  //  ref = 원본 정보 (아군: u·uid·type·job·star / 적: k·epic / 소환수: summon·owner), atkDef = 기본 공격 정의, asc = 어빌리티 시스템(abilities.js — 받은 어빌리티 목록)
+  //  마나: 액티브 스킬(on:'cast')이 있을 때만 — 최대 마나 = 능력치 mana. 기본 공격 성공 +manaPerHit, 초당 +manaPerSec, 가득 차면 스킬 사용
   class Fighter{
-    constructor(side, s, cell, ref, def){
+    constructor(side, s, cell, ref, def, abilityIds){
       this.id=fid++; this.side=side; this.ref=ref; this.name=ref.name;
       this.b={ atk:s.atk, def:s.def||0, aspd:s.aspd||1, range:s.range||1, heal:s.heal||0 };
-      this.hp=s.hp; this.maxHp=s.hp; this.buffs=[];
+      this.hp=s.hp; this.maxHp=s.hp; this.buffs=[]; this.scales=[];
       this.c=cell.c; this.r=cell.r; this.w=cell.w||1; this.mv=null; this.alive=true;
       this.cd=Math.random()*cfg.startStagger; this.target=null; this.retarget=0;
-      this.atkDef=def.attack; this.passives=def.passives||[]; this.st={}; this.sk=null;
+      this.atkDef=def.attack; this.st={};
+      this.asc = App.abilities ? new App.abilities.AbilitySystem(this, abilityIds || def.abilities || []) : null; // 어빌리티 시스템 (GAS의 ASC)
+      // 최대 마나: 캐릭터 능력치 mana → 0이면(예: 아이템으로 받은 마나 어빌리티) 어빌리티의 mana → 없으면 100
+      const ms=this.asc && this.asc.manaSpec; this.maxMana = ms ? ((s.mana>0 ? s.mana : ms.ability.def.mana) || 100) : 0;
+      this.mana=0; this.manaLock=0;
       syncXY(this);
     }
     stat(k){
       let v=this.b[k];
       if(this.buffs.length){ let m=1, a=0; for(const x of this.buffs) if(x.stat===k){ m*=x.mul; a+=x.add; } v=v*m+a; }
+      if(this.scales.length) for(const x of this.scales) if(x.stat===k) v*=1+x.max*Math.max(0, 1-this.hp/this.maxHp);
       if(k==='range') return Math.max(1, Math.round(v));
       if(k==='def') return Math.max(0, v);
       return v;
@@ -52,7 +62,7 @@
     const d=App.battle.dims(), fs=[];
     for(const u of App.battle.units()){
       const s=App.stats.ally(u), J=App.units.job(u.job || u.type); if(!s || !J) continue;
-      fs.push(new Fighter('ally', s, {c:u.slot%d.ally, r:Math.floor(u.slot/d.ally), w:1}, {u, uid:u.uid, type:u.type, job:u.job, star:u.star, name:J.name}, J));
+      fs.push(new Fighter('ally', s, {c:u.slot%d.ally, r:Math.floor(u.slot/d.ally), w:1}, {u, uid:u.uid, type:u.type, job:u.job, star:u.star, name:J.name}, J, u.abilityIds ? u.abilityIds() : J.abilities));
     }
     const placed=App.enemies && App.enemies.placed ? App.enemies.placed() : [];
     // 적: 배치 자리(목표 칸)는 처음부터 차지해 두고, 화면 오른쪽 밖에서 대형 그대로 부드럽게 걸어 들어옴 (칸 단위 아님)
@@ -142,13 +152,34 @@
     if(atk.slow) addStatus(dst,'slow',{mul:atk.slow.mul, t:atk.slow.dur});
     if(atk.burn) addStatus(dst,'burn',{dps:src.atk*atk.burn.ratio, t:atk.burn.dur, acc:0, src});
     // 패시브: 내 공격이 맞음 / 피해를 받음 / 체력 비율 (패시브가 만든 피해는 '맞음'을 다시 부르지 않음 — 무한 반복 방지)
-    if(!atk.fromSkill) skill(src, 'hit', {target:dst, dmg});
+    if(!atk.fromSkill){ if(!splash) gainMana(src, rule('manaPerHit')); skill(src, 'hit', {target:dst, dmg}); }
     if(dst.alive){ skill(dst, 'damaged', {target:src, dmg}); skill(dst, 'hpBelow'); }
     if(dst.hp<=0) kill(dst, src);
   }
-  // 패시브 실행 (skills.js) — 전투 엔진 기능을 api로 넘김
+  // ---- 마나 ----
+  function gainMana(f, n){ if(!f || !f.alive || f.maxMana<=0 || f.manaLock>0 || f.st.stun) return; f.mana=Math.min(f.maxMana, f.mana+n); }
+  function cast(f){ f.mana=0; f.manaLock=cfg.manaLock; skill(f, 'cast', {target:f.target}); }
+  // ---- 소환: 시전자 가까운 빈칸에 같은 편 전투원을 만듦 ----
+  function summon(src, id, max){
+    const D=App.units && App.units.summon(id); if(!D || !src.alive) return;
+    if(S.fs.filter(o=>o.alive && o.owner===src && o.ref.summon===id).length>=max) return;
+    let best=null, bd=1e9;
+    for(let r=0;r<S.rows;r++) for(let c=0;c<S.cols;c++){ if(S.occ.has(key(c,r))) continue; const d=Math.max(Math.abs(c-src.c), Math.abs(r-src.r))+(src.side==='ally'?-c*0.01:c*0.01); if(d<bd){ bd=d; best={c,r}; } }
+    if(!best) return;
+    const R=App.units.rules(), sm=R.starMul[src.ref.star||1] ?? 1, s={...D.stats};
+    for(const k of R.starStats) if(s[k]) s[k]*=sm;
+    const f=new Fighter(src.side, s, {c:best.c, r:best.r, w:1}, {summon:id, name:D.name, ico:D.ico, color:D.color, star:src.ref.star||1, owner:src}, D, D.abilities);
+    f.owner=src; occupy(f, f.c, f.r); S.fs.push(f);
+    App.emit('combat:spawn', {f, src});
+    skill(f, 'always'); skill(f, 'battleStart');
+  }
+  // 어빌리티가 쓰는 전투 엔진 기능 (abilities.js의 효과 함수들이 부름)
   const api={
     friends:f=>friends(f), foes:f=>foes(f), cellDist:(a,b)=>cellDist(a,b),
+    later:(t, fn)=>later(t, fn),
+    mana:(f, n)=>{ if(f.maxMana>0 && f.alive && f.manaLock<=0) f.mana=Math.min(f.maxMana, f.mana+n); }, // 막 스킬을 쓴 대상은 안 참
+    summon:(src, id, max)=>summon(src, id, max),
+    scale:(f, x)=>{ if(x.stat) f.scales.push(x); },
     damage:(src, dst, atk)=>damage(src, dst, atk, 1, true),
     heal:(src, dst, amt)=>heal(src, dst, {impact:'heal', fromSkill:true}, amt),
     addStatus:(f, k, v)=>addStatus(f, k, v),
@@ -156,7 +187,7 @@
       if(b.stat==='hp'){ const a=f.maxHp*(b.mul-1)+b.add; f.maxHp+=a; f.hp=Math.max(1, f.hp+a); App.emit('combat:heal', {src:b.src, dst:f, amt:Math.max(0,a), atk:{impact:'heal'}}); return; }
       f.buffs.push({stat:b.stat, mul:b.mul, add:b.add, t:b.dur>0 ? b.dur : Infinity}); App.emit('combat:buff', {dst:f, buff:b}); },
   };
-  function skill(f, on, ctx){ if(f && f.passives.length && App.skills) App.skills.fire(f, on, ctx, api); }
+  function skill(f, on, ctx){ if(f && f.asc && !f.asc.empty) f.asc.handle(on, ctx, api); } // 어빌리티 시스템에 전투 시점 전달
   function tickBuffs(f, dt){ if(!f.buffs.length) return; for(const b of f.buffs) b.t-=dt; f.buffs=f.buffs.filter(b=>b.t>0); }
   function hitArea(src, center, atk, mainDst){
     if(mainDst) damage(src, mainDst, atk, 1, false);
@@ -178,10 +209,10 @@
   }
   function kill(f, by){
     if(!f.alive) return;
-    if(f.passives.length){ const ctx={dying:true, target:by}; skill(f, 'death', ctx); if(ctx.revived){ App.emit('combat:heal', {src:f, dst:f, amt:f.hp, atk:{impact:'heal'}}); return; } } // 부활 패시브
+    if(f.asc && !f.asc.empty){ const ctx={dying:true, target:by}; skill(f, 'death', ctx); if(ctx.revived){ App.emit('combat:heal', {src:f, dst:f, amt:f.hp, atk:{impact:'heal'}}); return; } } // 부활 스킬
     f.alive=false; f.hp=0; release(f, f.c, f.r); if(f.mv) release(f, f.mv.c0, f.mv.r0); App.emit('combat:death', {f});
     if(by && by.alive) skill(by, 'kill', {target:f});
-    for(const o of S.fs) if(o.alive && o.side===f.side && o.passives.length) skill(o, 'allyDeath', {target:f});
+    for(const o of S.fs) if(o.alive && o.side===f.side && o.asc && !o.asc.empty) skill(o, 'allyDeath', {target:f});
   }
 
   // ---- 공격 ----
@@ -194,7 +225,7 @@
       if(hurt.length){
         const dst=hurt.reduce((a,b)=>b.hp/b.maxHp<a.hp/a.maxHp?b:a), amt=f.heal||f.atk;
         App.emit('combat:attack', {src:f, dst, atk});
-        heal(f, dst, atk, amt);
+        heal(f, dst, atk, amt); gainMana(f, rule('manaPerHit')); // 회복도 '공격 성공'
         if(atk.splash) for(const o of friends(f)) if(o!==dst && dist(o,dst)<=atk.splash+0.01) heal(f, o, atk, amt*0.6);
         return;
       }
@@ -243,7 +274,10 @@
     for(const f of S.fs){
       if(!f.alive) continue;
       tickStatus(f, dt); if(!f.alive) continue;
-      tickBuffs(f, dt); if(f.passives.length && App.skills) App.skills.tick(f, dt, api);
+      if(f.st.stun) continue;                        // 기절: 이동·공격·마나 회복 멈춤
+      tickBuffs(f, dt); if(f.asc && !f.asc.empty) f.asc.tick(dt, api);
+      if(f.maxMana>0){ if(f.manaLock>0) f.manaLock-=dt; else gainMana(f, rule('manaPerSec')*dt);
+        if(f.mana>=f.maxMana && !f.entering && foes(f).length) cast(f); if(!f.alive) continue; } // 마나가 차면 스킬 자동 사용
       if(f.mv && !tickMove(f, dt)) continue;      // 한 칸 이동 중 (도착 전엔 다른 행동 안 함)
       if(f.entering){ tickEnter(f, dt); continue; }  // 걸어 들어오는 중: 공격 안 함
       f.retarget-=dt;
@@ -280,7 +314,7 @@
     const fs=build();
     if(!fs.some(f=>f.side==='ally') || !fs.some(f=>f.side==='enemy')){ S=null; return false; }
     S.fs=fs; fs.forEach(f=>occupy(f, f.c, f.r));
-    fs.forEach(f=>skill(f, 'battleStart'));
+    fs.forEach(f=>{ skill(f, 'always'); skill(f, 'battleStart'); });
     App.emit('combat:start', {fighters:fs});
     last=performance.now(); acc=0; raf=requestAnimationFrame(loop);
     return true;

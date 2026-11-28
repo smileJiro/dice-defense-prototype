@@ -31,13 +31,17 @@
 #tip .desc{margin-top:6px;color:#c3ccd9}
 #tip .merge{margin-top:6px;font-size:11px;color:#8fb4ff}
 #tip .psv{margin-top:6px;color:#ffd84a;font-size:12px;line-height:1.5}
-#tip .psv b{color:#ffe9a0}`);
+#tip .psv b{color:#ffe9a0}
+#tip .psv>div{margin-top:3px}
+#tip .psv i{font-style:normal;font-size:10px;color:#7cc4ff;border:1px solid #2e4a6a;border-radius:4px;padding:0 4px;margin-left:3px}`);
 
   const fmt=v=>v>=100?Math.round(v).toLocaleString():(Math.round(v*10)/10).toString();
   const grid=items=>`<div class="grid">${items.filter(Boolean).map(([k,v,up])=>`<span>${k}</span><b${up?' class="up"':''}>${v}</b>`).join('')}</div>`;
 
   // 패시브 (데이터 passives) — 이름과 설명
-  const psv=D=>D && D.passives.length ? `<div class="psv">${D.passives.map(p=>`<div><b>◆ ${p.name||'패시브'}</b> ${p.desc||''}</div>`).join('')}</div>` : '';
+  // 어빌리티 목록 [{id, source}] → 아이콘·이름·설명 (마나 어빌리티는 최대 마나, 아이템으로 받은 건 표시)
+  const psv=(list, mana)=>{ const A=App.abilities; if(!A || !list || !list.length) return '';
+    return `<div class="psv">${list.map(x=>{ const a=A.get(x.id||x); if(!a) return ''; return `<div><b>${a.icon} ${a.name}</b> <i>${a.usesMana?`마나 ${mana||0}`:'패시브'}${x.source && x.source!=='job'?' · 아이템':''}</i><br>${a.desc}</div>`; }).join('')}</div>`; };
   function allyHTML(u){
     const s=App.stats && App.stats.ally(u); if(!s) return '';
     const T=App.board.TYPES[u.type], J=App.units.job(u.job || u.type);
@@ -52,7 +56,7 @@
         ['사거리',s.range+'칸',s.range>b.range],['초당 피해',fmt(s.dps)], s.heal?['회복',fmt(s.heal)]:null])}
       ${enh.length?`<div class="row enh">강화 ${enh.map(k=>{ const f=App.enh.byKey(k); return `<i style="color:${f.color}">${f.ico} ${f.desc}</i>`; }).join('')}</div>`:''}
       ${J && J.desc?`<div class="desc">${J.desc}</div>`:''}
-      ${psv(J)}
+      ${psv(u.abilityIds ? u.abilityIds() : (J ? J.abilities : []), s.mana)}
       ${u.star<App.battle.MAX_STAR?`<div class="merge">합성: 같은 기물 ${same}/3 ${same>=3?'(곧 합성)':''}</div>`:'<div class="merge">최고 성급</div>'}`;
   }
   function enemyHTML(k){
@@ -60,7 +64,7 @@
     return `<div class="hd"><img src="${e.src}" alt="" class="flipX"><div><div class="nm">${e.name}</div><div class="sub">적군${e.epic?' · 2×2 칸':''}</div><span class="tag">${e.epic?'EPIC · '+e.role:e.role}</span></div></div>
       ${grid([['체력',fmt(e.hp)],['공격',fmt(e.atk)],['방어',fmt(e.def)],['공속',fmt(e.aspd)+'/초'],['사거리',e.range+'칸'],['초당 피해',fmt(e.dps)]])}
       ${e.desc?`<div class="desc">${e.desc}</div>`:''}
-      ${psv(App.units.enemy(k))}`;
+      ${psv(App.units.enemy(k) ? App.units.enemy(k).abilities : [], e.mana)}`;
   }
 
   let cur=null; // 지금 툴팁을 띄운 요소
@@ -94,5 +98,5 @@
     addEventListener('scroll', hide, true);
   });
   // 합성·승급 등으로 유닛 내용이 바뀌면 다음 움직임 때 새로 그림
-  ['unit:merged','unit:added','enh:apply','level:changed','units:changed'].forEach(ev=>App.on(ev, ()=>{ cur=null; }));
+  ['unit:merged','unit:added','enh:apply','level:changed','units:changed','unit:abilities'].forEach(ev=>App.on(ev, ()=>{ cur=null; }));
 })();
