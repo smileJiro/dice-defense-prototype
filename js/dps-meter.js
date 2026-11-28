@@ -28,7 +28,7 @@
 #dps .dRow.dead{opacity:.5}
 #dps .pic{width:52px;height:52px;border-radius:10px;overflow:hidden;background:#1f2733;border:2px solid #3f4b5c;display:flex;align-items:center;justify-content:center;font-size:24px}
 #dps .pic img{width:100%;height:100%;object-fit:cover}
-#dps .dRow.s2 .pic{border-color:#8fb4ff} #dps .dRow.s3 .pic{border-color:#ffd84a}
+#dps .dRow.t2 .pic{border-color:#8fb4ff} #dps .dRow.t3 .pic{border-color:#ffd84a}
 #dps .top{display:flex;justify-content:space-between;align-items:baseline;font-size:17px}
 #dps .top .nm{font-weight:700;color:#e8ecf2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #dps .top .nm i{font-style:normal;color:#ffd84a;font-size:13px;margin-left:4px;letter-spacing:-1px}
@@ -50,8 +50,8 @@
     box.querySelector('.dSum').innerHTML = list.length ? `<span>${live?'전투 중':'지난 전투'} · ${secs.toFixed(1)}초</span><span>합계 <b>${fmt(total)}</b></span>` : '';
     box.querySelector('.dRows').innerHTML = list.length ? list.map(r=>{
       const src=App.portrait && App.portrait(r.type, r.job);
-      return `<div class="dRow s${r.star}${r.dead?' dead':''}"><div class="pic">${src?`<img src="${src}" alt="">`:(App.board&&App.board.TYPES[r.type]?App.board.TYPES[r.type].ico:'')}</div>
-        <div><div class="top"><span class="nm">${r.name}<i>${'★'.repeat(r.star)}</i></span><span><span class="v">${fmt(r[tab])}</span><span class="ps">${fmt(r[tab]/secs)}/초</span></span></div>
+      return `<div class="dRow t${r.tier}${r.dead?' dead':''}"><div class="pic">${src?`<img src="${src}" alt="">`:(App.board&&App.board.TYPES[r.type]?App.board.TYPES[r.type].ico:'')}</div>
+        <div><div class="top"><span class="nm">${r.name}<i>${r.tier>1?r.tier+'차':''}</i></span><span><span class="v">${fmt(r[tab])}</span><span class="ps">${fmt(r[tab]/secs)}/초</span></span></div>
         <div class="bar"><i style="width:${(r[tab]/max*100).toFixed(1)}%"></i></div></div></div>`; }).join('')
       : `<div class="empty">전투를 시작하면 유닛별 ${T.name}이 집계돼요</div>`;
   }
@@ -60,7 +60,7 @@
 
   App.on('combat:start', ({fighters})=>{
     rows=new Map(); simT=0; live=true;
-    for(const f of fighters) if(f.side==='ally') rows.set(f.id, {name:f.name, type:f.ref.type, job:f.ref.job, star:f.ref.star||1, dealt:0, taken:0, heal:0, dead:false});
+    for(const f of fighters) if(f.side==='ally') rows.set(f.id, {name:f.name, type:f.ref.type, job:f.ref.job, tier:f.ref.tier||1, dealt:0, taken:0, heal:0, dead:false});
     clearInterval(timer); timer=setInterval(render, 250); render();
   });
   const who=f=>f && f.owner ? f.owner : f; // 소환수가 한 일은 소환한 유닛 몫

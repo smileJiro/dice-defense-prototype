@@ -68,7 +68,7 @@
     if(!App.combat) return '전투 모듈 없음';
     if(!App.combat.running()){
       if(st() && st().type==='shop') return '상점에서는 전투 없음';
-      if(!App.battle.units().length) App.battle.units().push({uid:990000+rnd(9999), type:'war', job:null, star:1, n:1, enh:[], slot:4});
+      if(!App.battle.units().length) App.battle.units().push({uid:990000+rnd(9999), type:'war', job:null, tier:1, n:1, enh:[], slot:4});
       if(!App.request('battle') || !App.combat.start()) return '전투를 시작할 수 없음';
     }
     for(const f of App.combat.fighters()) if(f.side===(win?'enemy':'ally')) f.alive=false;

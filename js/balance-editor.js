@@ -3,7 +3,7 @@
  *  설정 → ⚖ 밸런스 탭 또는 Shift+E로 열기. 아군 직업 · 적군 · 공통 규칙 3개 탭
  *  · 숫자 칸을 고치면 바로 데이터(App.units)에 반영 → 다음 전투부터 적용, 브라우저에 자동 저장 (새로 열어도 유지)
  *  · 원본(data/units.js)과 다른 칸은 노란색 — 칸을 더블클릭하면 원본 값으로 되돌림
- *  · 탭: 아군 직업 · 적군·소환수 · 어빌리티(GA 정의) · 공통 규칙(성급·방어·마나·강화)
+ *  · 탭: 아군 직업 · 적군·소환수 · 어빌리티(GA 정의) · 공통 규칙(방어·마나·강화)
  *  · 행의 ▾ 상세: 이름·역할·설명, 기본 공격(JSON), 어빌리티 목록(id — 고르기로 추가) — 적용 전에 abilities.js로 검사
  *  · 능력치 원본은 엑셀(data/CharacterAttributeSet.xlsx) — 📋 엑셀용 복사로 지금 표를 엑셀 시트(A3)에 붙여넣으면 확정
  *  · 내보내기: 변경분 / 전체 데이터 JSON (복사 + 파일 저장) → 공격·어빌리티 목록은 data/units.js, 어빌리티 정의는 data/abilities.js에 옮기면 확정
@@ -73,7 +73,7 @@
   const LBL={hp:'체력', atk:'공격', def:'방어', aspd:'공속', range:'사거리', heal:'회복', mana:'마나'};
   const STEP={hp:10, atk:1, def:1, aspd:0.05, range:1, heal:1, mana:5};
   const TYPE_NM={war:'⚔ 전사 계열', mage:'🔥 마법사 계열', arch:'🏹 궁수 계열', cler:'✙ 성직자 계열'};
-  let tab='jobs', star=1, openRow=null;
+  let tab='base', tier=1, openRow=null;
   const fmt=v=>v>=100 ? Math.round(v).toLocaleString() : (Math.round(v*10)/10).toString();
   const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
   const def=p=>U().get(p, U().defaults());
@@ -86,11 +86,11 @@
   // ---- 숫자 칸 ----
   function numCell(path, step){ const v=U().get(path), d=def(path), chg=!same(v,d);
     return `<td><input class="n${chg?' chg':''}" type="number" step="${step}" data-p="${path}" value="${v??0}" title="${chg?`원본 ${d} — 더블클릭하면 되돌림`:''}"></td>`; }
-  // 미리보기: 고른 성급(★)의 체력 · 초당 피해(회복형은 초당 회복)
+  // 미리보기: 그 직업 단계의 최종 체력 · 초당 피해(회복형은 초당 회복)
   function preview(jobId){
-    const J=U().job(jobId), s=App.stats.ally({type:J.type, job:J.isBase?null:jobId, star, enh:[]});
+    const J=U().job(jobId), s=App.stats.ally({type:J.type, job:J.isBase?null:jobId, tier:J.tier, enh:[]});
     const healer=J.attack.kind==='heal';
-    return `<td class="pv">${fmt(s.hp)}</td><td class="pv">${fmt(healer ? s.heal*s.aspd : s.dps)}${healer?' <small>회복</small>':''}</td>`;
+    return `<td class="pv">${fmt(s.hp)}</td><td class="pv">${fmt(s.atk)}</td><td class="pv">${fmt(healer ? s.heal*s.aspd : s.dps)}${healer?' <small>회복</small>':''}</td>`;
   }
   // 행 상세: 이름·역할·설명 · 기본 공격 JSON · 어빌리티 목록
   function rowDetail(kind, id){
@@ -113,17 +113,30 @@
     const k=`${kind}.${X.id}`, extra=!same(U().get(`${k}.attack`), def(`${k}.attack`)) || !same(X.abilities, def(`${k}.abilities`));
     return `<td class="l"><button class="more${extra?' has':''}" data-row="${k}">${esc(X.attack.name||X.attack.kind)} ${openRow===k?'▴':'▾'}</button> <span class="chips in">${chips(X.abilities)}</span></td>`;
   }
+  // 직업 탭: 직업 추가치(+, 음수 가능)와 최대 마나를 고침 → 오른쪽에 최종 값 (기초 + 직군 + 직업)
   function jobsTable(){
     const keys=STATS.jobs;
-    let h=`<table><tr><th class="l">직업 <small style="color:#ffd84a">★${star} 능력치 (성급마다 따로 — 위에서 성급 선택)</small></th>${keys.map(k=>`<th>${LBL[k]}</th>`).join("")}<th class="pv">★${star} 체력</th><th class="pv">★${star} 초당</th><th class="l">공격 · 어빌리티</th></tr>`;
+    let h=`<table><tr><th class="l">직업 <small style="color:#ffd84a">직업 추가치 (+) — 최종 = 기초 + 직군 + 직업</small></th>${keys.map(k=>`<th>${k==='mana'?'최대 마나':'+'+LBL[k]}</th>`).join("")}<th class="pv">= 체력</th><th class="pv">= 공격</th><th class="pv">= 초당</th><th class="l">공격 · 어빌리티</th></tr>`;
     let grp='';
     for(const J of U().jobs()){
       if(J.type!==grp){ grp=J.type; h+=`<tr class="grp"><td colspan="20">${TYPE_NM[grp]||grp}</td></tr>`; }
       const P=U().job(J.parent), pre=J.tier===1?'':(J.tier===2?'└ ':'&nbsp;&nbsp;&nbsp;└ ');
-      h+=`<tr class="row"><td class="l"><div class="nm">${pre}<span class="ic">${J.ico}</span><b>${esc(J.name)}</b><span class="tier">${J.tier}차</span>${P&&J.tier===3?`<small>← ${esc(P.name)}</small>`:''}</div></td>
-        ${keys.map(k=>numCell(`jobs.${J.id}.stats.${star}.${k}`, STEP[k])).join('')}${preview(J.id)}${abilityCell('jobs', J)}</tr>`;
+      h+=`<tr class="row"><td class="l"><div class="nm">${pre}<span class="ic">${J.ico}</span><b>${esc(J.name)}</b><span class="tier">${J.tier===1?"1차 기본 직군":J.tier+"차 직업"}</span>${P&&J.tier===3?`<small>← ${esc(P.name)}</small>`:''}</div></td>
+        ${keys.map(k=>numCell(`jobs.${J.id}.stats.${k}`, STEP[k])).join('')}${preview(J.id)}${abilityCell('jobs', J)}</tr>`;
       if(openRow===`jobs.${J.id}`) h+=rowDetail('jobs', J.id);
     }
+    return h+'</table>';
+  }
+  // 기초·직군 탭: 단계 기초(Tier) · 직군 추가(Class, 단계별) — 여기를 고치면 그 단계·직군의 모든 직업이 같이 바뀜
+  function baseTable(){
+    const keys=['hp','atk','def','aspd','range','heal'], CL={war:'⚔ 전사', mage:'🔥 마법사', arch:'🏹 궁수', cler:'✙ 성직자'};
+    let h=`<p class="help" style="margin-top:0">최종 스탯 = <b>단계 기초</b> + <b>직군 추가</b> + 직업 추가(직업 탭). 단계 = 전직 차수 (1차 기본 직군 · 2차 · 3차 — 같은 유닛 3개로 전직). 전직을 고르기 전 잠깐 상태는 기초 + 직군만.</p>
+      <table><tr><th class="l">단계 기초 (모든 캐릭터의 바닥)</th>${keys.map(k=>`<th>${LBL[k]}</th>`).join('')}</tr>`;
+    for(const t of [1,2,3]) h+=`<tr class="row"><td class="l"><b>${t}차</b></td>${keys.map(k=>numCell(`tiers.${t}.${k}`, STEP[k])).join('')}</tr>`;
+    h+=`</table><table style="margin-top:14px"><tr><th class="l">직군 추가 (+, 음수 가능) <button class="more" data-x="tsvClass">📋 Class 시트용</button></th>${keys.map(k=>`<th>+${LBL[k]}</th>`).join('')}<th class="pv">= 체력</th><th class="pv">= 공격</th></tr>`;
+    for(const cl of Object.keys(CL)){ h+=`<tr class="grp"><td colspan="20">${CL[cl]}</td></tr>`;
+      for(const t of [1,2,3]){ const B=U().data().tiers[t]||{}, C=(U().data().classes[cl]||{})[t]||{};
+        h+=`<tr class="row"><td class="l">${t}차</td>${keys.map(k=>numCell(`classes.${cl}.${t}.${k}`, STEP[k])).join('')}<td class="pv">${fmt((B.hp||0)+(C.hp||0))}</td><td class="pv">${fmt((B.atk||0)+(C.atk||0))}</td></tr>`; } }
     return h+'</table>';
   }
   function enemiesTable(){
@@ -134,10 +147,10 @@
         ${keys.map(k=>numCell(`enemies.${E.id}.stats.${k}`, STEP[k])).join('')}<td class="pv">${fmt(E.stats.atk*E.stats.aspd)}</td>${abilityCell('enemies', E)}</tr>`;
       if(openRow===`enemies.${E.id}`) h+=rowDetail('enemies', E.id);
     }
-    const sk=STATS.jobs; h+=`<tr class="grp"><td colspan="20">😈 소환수 ★${star} (어빌리티 summon으로 나옴 · 시전자 성급의 줄을 씀) — 체력 · 공격 · 방어 · 공속 · 사거리 · 회복 · 마나 <button class="more" data-x="tsvSummon">📋 Summon 시트용</button></td></tr>`;
+    const sk=STATS.jobs; h+=`<tr class="grp"><td colspan="20">😈 소환수 ${tier}차 (어빌리티 summon으로 나옴 · 시전자 단계의 줄을 씀) — 체력 · 공격 · 방어 · 공속 · 사거리 · 회복 · 마나 <button class="more" data-x="tsvSummon">📋 Summon 시트용</button></td></tr>`;
     for(const M of U().summons()){
       h+=`<tr class="row"><td class="l"><div class="nm"><span class="ic">${M.ico}</span><b>${esc(M.name)}</b><span class="tier">${M.id}</span></div></td>
-        ${sk.map(k=>numCell(`summons.${M.id}.stats.${star}.${k}`, STEP[k])).join('')}<td class="pv">${fmt(M.statsAt(star).atk*M.statsAt(star).aspd)}</td>${abilityCell('summons', M)}</tr>`;
+        ${sk.map(k=>numCell(`summons.${M.id}.stats.${tier}.${k}`, STEP[k])).join('')}<td class="pv">${fmt(M.statsAt(tier).atk*M.statsAt(tier).aspd)}</td>${abilityCell('summons', M)}</tr>`;
       if(openRow===`summons.${M.id}`) h+=rowDetail('summons', M.id);
     }
     return h+`</table><p class="help">스테이지마다 적 체력·공격에 곱하는 배율은 enemies.js의 레벨 표(LEVELS.scale)에 있어요.</p>`;
@@ -181,13 +194,13 @@
     const ed=$('balEd'); if(!ed || !ed.classList.contains('open')) return;
     const sc=ed.querySelector('.bb').scrollTop;
     ed.querySelectorAll('.tabs [data-t]').forEach(b=>b.classList.toggle('on', b.dataset.t===tab));
-    ed.querySelector('#balStar').style.display = (tab==='jobs' || tab==='enemies') ? '' : 'none';
+    ed.querySelector('#balTier').style.display = tab==='enemies' ? '' : 'none'; // (소환수만 단계별로 골라 편집 — 직업은 자기 단계 하나)
     const n=changedCount();
     const A=U().attributes(), warn=[...A.missing.map(i=>i+' 없음'), ...A.unknown.map(i=>i+' 모름')];
     ed.querySelector('.info').innerHTML = `능력치 원본: 엑셀 <b>data/CharacterAttributeSet.xlsx</b> (변환 ${A.generated||'안 됨'})`
       + (warn.length ? ` · <span style="color:#ff8a80">엑셀 ID 확인: ${warn.join(', ')}</span>` : '')
       + ` · 원본과 다른 값 <b class="cnt">${n}</b>곳 — 브라우저에 자동 저장, <b>다음 전투부터</b> 반영 · 노란 칸 더블클릭 = 원본으로`;
-    ed.querySelector('.bb').innerHTML = tab==='jobs' ? jobsTable() : tab==='enemies' ? enemiesTable() : tab==='abilities' ? abilitiesTable() : rulesPane();
+    ed.querySelector('.bb').innerHTML = tab==='base' ? baseTable() : tab==='jobs' ? jobsTable() : tab==='enemies' ? enemiesTable() : tab==='abilities' ? abilitiesTable() : rulesPane();
     ed.querySelector('.bb').scrollTop=sc;
     syncSlot();
   }
@@ -197,15 +210,19 @@
   // ---- 내보내기 · 가져오기 ----
   function download(name, text){ try{ const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([text], {type:'application/json'})); a.download=name; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href), 2000); }catch(e){} }
   // 엑셀용 복사: 엑셀 시트와 같은 열 순서(탭 구분) — Ally·Enemy 시트의 A3 칸을 고르고 붙여넣으면 능력치가 바뀜
-  //  Ally·Summon 시트는 직업마다 ★1·★2·★3 세 줄 (id · star · 참고 열 · 능력치)
+  //  Ally·Summon 시트는 소환수마다 1·2·3차 세 줄 (id · tier · 참고 열 · 능력치)
   async function copyTSV(which){
     const KO={war:'전사', mage:'마법사', arch:'궁수', cler:'성직자'}, num=v=>+(+v).toFixed(6);
-    const ally=U().jobs().flatMap(J=>[1,2,3].map(st=>[J.id, st, KO[J.type]||J.type, J.tier, J.parent||'-', J.name, ...STATS.jobs.map(k=>num(J.statsAt(st)[k]||0))].join('\t'))).join('\n');
+    // Ally: id · class · tier · parent · name · +능력치 6 · 최대 마나 (직업 추가치)  /  Tier: id · tier · 능력치  /  Class: id · tier · name · +능력치
+    const B6=['hp','atk','def','aspd','range','heal'], D=U().data(), TAB='\t', NL='\n';
+    const ally=U().jobs().map(J=>[J.id, J.type, J.tier, J.parent||'-', J.name, ...B6.map(k=>num((J.d.stats||{})[k]||0)), num((J.d.stats||{}).mana||0)].join(TAB)).join(NL);
+    const tierT=[1,2,3].map(t=>['tier'+t, t, ...B6.map(k=>num((D.tiers[t]||{})[k]||0))].join(TAB)).join(NL);
+    const classT=['war','mage','arch','cler'].flatMap(cl=>[1,2,3].map(t=>[cl, t, KO[cl], ...B6.map(k=>num(((D.classes[cl]||{})[t]||{})[k]||0))].join(TAB))).join(NL);
     const summon=U().summons().flatMap(M=>[1,2,3].map(st=>[M.id, st, M.name, ...STATS.jobs.map(k=>num(M.statsAt(st)[k]||0))].join('\t'))).join('\n');
     const en=U().enemies().map(E=>[E.id, E.name, ...STATS.enemies.map(k=>num(E.stats[k]||0))].join('\t')).join('\n');
     const R=U().rules(), rules=[`armorK\t${R.armorK}`, `manaPerHit\t${R.manaPerHit}`, `manaPerSec\t${R.manaPerSec}`].join('\n');
-    const sheet = which || (tab==='enemies' ? 'Enemy' : tab==='rules' ? 'Rules' : 'Ally');
-    const text = {Ally:ally, Summon:summon, Enemy:en, Rules:rules}[sheet];
+    const sheet = which || (tab==='enemies' ? 'Enemy' : tab==='rules' ? 'Rules' : tab==='base' ? 'Tier' : 'Ally');
+    const text = {Ally:ally, Tier:tierT, Class:classT, Summon:summon, Enemy:en, Rules:rules}[sheet];
     try{ await navigator.clipboard.writeText(text); App.say(`📋 ${sheet} 시트용 표를 복사했어요 — 엑셀 ${sheet} 시트의 A3 칸을 고르고 붙여넣기(Ctrl+V)`); }
     catch(e){ download(`attributes-${sheet}.tsv`, text); App.say('📋 클립보드를 쓸 수 없어 파일로 저장했어요'); }
   }
@@ -244,8 +261,8 @@
   App.onBoot(()=>{
     document.body.insertAdjacentHTML('beforeend', `<div id="balBack"></div><div id="balEd" role="dialog" aria-label="밸런스 편집기">
       <div class="bh"><h3>⚖ 밸런스 편집기</h3>
-        <div class="tabs"><button data-t="jobs">아군 직업</button><button data-t="enemies">적군 · 소환수</button><button data-t="abilities">어빌리티</button><button data-t="rules">공통 규칙</button></div>
-        <select id="balStar" title="편집할 성급 (성급마다 스탯이 따로)"><option value="1">★1 편집·미리보기</option><option value="2">★2 편집·미리보기</option><option value="3">★3 편집·미리보기</option></select>
+        <div class="tabs"><button data-t="base">기초·직군</button><button data-t="jobs">아군 직업</button><button data-t="enemies">적군 · 소환수</button><button data-t="abilities">어빌리티</button><button data-t="rules">공통 규칙</button></div>
+        <select id="balTier" title="편집할 단계 (단계마다 스탯이 따로)"><option value="1">1차 편집·미리보기</option><option value="2">2차 편집·미리보기</option><option value="3">3차 편집·미리보기</option></select>
         <span class="sp"></span>
         <button class="act" data-x="tsv" title="지금 능력치 표를 복사 → 엑셀 Ally·Enemy 시트 A3 칸에 붙여넣기">📋 엑셀용 복사</button><button class="act" data-x="patch">⤓ 변경분 내보내기</button><button class="act" data-x="full">⤓ 전체 내보내기</button><button class="act" data-x="import">⤒ 가져오기</button><button class="act" data-x="reset">↺ 모두 되돌리기</button>
         <button class="x" data-x="close" title="닫기 (Esc)">✕</button></div>
@@ -254,7 +271,7 @@
         <textarea></textarea><div class="msg"></div><div class="row"><button class="more" data-x="impCancel">취소</button><button class="more" data-x="impOk">적용</button></div></div></div>`);
     const ed=$('balEd');
     $('balBack').onclick=()=>open(false);
-    ed.querySelector('#balStar').onchange=e=>{ star=+e.target.value; render(); };
+    ed.querySelector('#balTier').onchange=e=>{ tier=+e.target.value; render(); };
     ed.addEventListener('click', e=>{
       const b=e.target.closest('button'); if(!b) return;
       if(b.dataset.t){ tab=b.dataset.t; openRow=null; render(); return; }
@@ -269,6 +286,7 @@
       else if(x==='full') exportJSON(true);
       else if(x==='tsv') copyTSV();
       else if(x==='tsvSummon') copyTSV('Summon');
+      else if(x==='tsvClass') copyTSV('Class');
       else if(x==='import') openImport(true);
       else if(x==='impCancel') openImport(false);
       else if(x==='impOk') doImport();
@@ -277,7 +295,7 @@
     // 숫자 · 글자 칸: 바뀌면 바로 반영 / 더블클릭 = 원본으로
     //  (숫자 칸은 표를 다시 그리지 않고 그 칸·그 행 미리보기만 고침 → Tab으로 다음 칸 이동이 끊기지 않게)
     ed.addEventListener('change', e=>{ const t=e.target; if(!t.dataset || !t.dataset.p) return;
-      if(t.classList.contains('n')){ const v=parseFloat(t.value); if(!isFinite(v)){ t.value=U().get(t.dataset.p); return; } soft=true; U().set(t.dataset.p, v); soft=false; refreshCell(t); }
+      if(t.classList.contains('n')){ const v=parseFloat(t.value); if(!isFinite(v)){ t.value=U().get(t.dataset.p); return; } if(/^(tiers|classes)[.]/.test(t.dataset.p)){ U().set(t.dataset.p, v); return; } soft=true; U().set(t.dataset.p, v); soft=false; refreshCell(t); } // 기초·직군은 여러 직업에 영향 → 표 전체 다시
       else U().set(t.dataset.p, t.value); });
     ed.addEventListener('dblclick', e=>{ const t=e.target; if(t.dataset && t.dataset.p && t.classList.contains('chg')) U().reset(t.dataset.p); });
     // 편집기가 열려 있는 동안 게임 단축키(Space·E·F·D·M …)는 막음 — Esc는 편집기 닫기
@@ -300,7 +318,7 @@
     const p=t.dataset.p, d=def(p), chg=!same(U().get(p), d);
     t.classList.toggle('chg', chg); t.title = chg ? `원본 ${d} — 더블클릭하면 되돌림` : '';
     const m=/^jobs\.([^.]+)\./.exec(p), tr=t.closest('tr');
-    if(m && tr){ const pv=tr.querySelectorAll('td.pv'); if(pv.length===2){ const tmp=document.createElement('tbody'); tmp.innerHTML=`<tr>${preview(m[1])}</tr>`; const nw=tmp.querySelectorAll('td'); pv[0].innerHTML=nw[0].innerHTML; pv[1].innerHTML=nw[1].innerHTML; } }
+    if(m && tr){ const pv=tr.querySelectorAll('td.pv'); if(pv.length===3){ const tmp=document.createElement("tbody"); tmp.innerHTML=`<tr>${preview(m[1])}</tr>`; const nw=tmp.querySelectorAll("td"); for(let i=0;i<3;i++) pv[i].innerHTML=nw[i].innerHTML; } }
     const em=/^enemies\.([^.]+)\./.exec(p); if(em && tr){ const E=U().enemy(em[1]), c=tr.querySelector('td.pv'); if(c) c.textContent=fmt(E.stats.atk*E.stats.aspd); }
     const n=changedCount(), b=$('balEd').querySelector('.info b.cnt'); if(b) b.textContent=n;
     syncSlot();

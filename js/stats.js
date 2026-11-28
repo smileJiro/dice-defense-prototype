@@ -1,16 +1,16 @@
 'use strict';
 /* stats.js — 유닛 능력치 계산 (툴팁 표시와 전투 엔진 combat.js가 같이 씀)
- *  아군 = 직업의 그 성급 능력치(엑셀 Ally 시트 ★1·★2·★3 줄 — 성급마다 독립, 배율 계산 없음) → 강화 효과(rules.enh) → 훅(unit:stats)
+ *  아군 = 그 단계의 기초(엑셀 Tier) + 직군 추가(Class) + 직업 추가(Ally, 자기 단계일 때만) → 강화 효과(rules.enh) → 훅(unit:stats)
  *  적군 = data/units.js enemies[].stats (스테이지 배율은 combat.js가 곱함)
  *  수치는 data/units.js 또는 게임 안의 밸런스 편집기에서 고침 — 이 파일에는 수치가 없음
  *  제공: App.stats = { ally(u), enemy(key), base(u) }
  *  필요: App.units (units.js) */
 (()=>{
   const KEYS=['hp','atk','def','aspd','range','heal','mana']; // mana = 최대 마나
-  // 직업 + 성급만 반영한 값 (강화·훅 전) — 툴팁에서 '보정으로 오른 값' 표시 기준
+  // 직업 + 단계만 반영한 값 (강화·훅 전) — 툴팁에서 '보정으로 오른 값' 표시 기준
   function base(u){
     const J=App.units.job(u.job || u.type); if(!J) return null;
-    const s={}, st=J.statsAt(u.star||1); // 성급별 독립 스탯 (엑셀 Ally 시트 ★1·★2·★3 줄)
+    const s={}, st=J.statsAt(u.tier||1); // 기초(Tier) + 직군(Class) + 직업(Ally)
     for(const k of KEYS) s[k]=st[k] || 0;
     s.role=J.role;
     return s;

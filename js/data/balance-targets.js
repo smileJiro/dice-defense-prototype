@@ -5,7 +5,7 @@
  *  비율은 0~1, 시간은 전투 초 */
 App.data=App.data||{};
 App.data.balanceTargets={
-  version:'targets-v1 (2026-11-28)',
+  version:'targets-v4 (2026-11-28 — 성급 개념 없음: 단계 = 전직 차수 · 스탯 = 기초 + 직군 + 직업)',
 
   // ---- 표본 · 통계 (4.2) ----
   sampling:{
@@ -26,24 +26,27 @@ App.data.balanceTargets={
 
   // ---- L6 경험 (느낌) ----
   experience:{
-    duration:{ battle:[15, 35], boss:[25, 50], target:25 }, // 전투 시간
+    // 전투 시간: 기준 30초 — 전투마다 억지로 맞추지 않음 (초반은 짧고 후반으로 갈수록 길어지는 것, 빌드에 따라 빨리 끝나는 것도 자연스러움)
+    //  판정은 크게 벗어날 때만: 평균이 band 밖이면 관찰, 개별 전투는 보지 않음
+    duration:{ reference:30, band:[10, 45], boss:[20, 50] },
     timeoutRate:0.02,                                     // 시간 초과 비율 상한
-    firstCastFrac:[0.30, 0.55],   // 마나 어빌리티 첫 사용 시점 / 전투 시간 — 전투 중반 전에 한 번은 보여야 함
-    castsPerBattle:[1.5, 4],      // 마나 어빌리티 사용 횟수 (전투당)
+    firstCastFrac:[0.15, 0.55],   // 마나 어빌리티 첫 사용 시점 / 전투 시간 — 전투 중반 전에 한 번은 보여야 함 (many는 앞쪽, burst는 뒤쪽)
+    // 마나 어빌리티 사용 횟수 — 직업의 castType별 (기준 전투 30초 · 허수아비 S1에서 맞추고, 실전에서 ±40% 안이면 정상)
+    castTypes:{ many:5, normal:3, burst:1.5 }, castTolerance:0.4,
+    manaPerHit:10, startMana:0,
     neverCastRate:0.25,           // 마나 어빌리티를 한 번도 못 쓰고 끝난 비율 상한
   },
 
   // ---- L5 성장 곡선 ----
   //  power = 초당 피해 × 유효 체력 (EHP = 체력 × (armorK+방어)/armorK) — 같은 조건 S1 측정
   curve:{
-    starRatio:{ '2/1':[3.0, 3.6], '3/2':[3.0, 3.6] },  // 3마리를 합쳤으니 ≥3배, 너무 크면 스노우볼
-    tierGain:{ '2/1':[0.15, 0.35], '3/2':[0.15, 0.35] }, // 같은 성급에서 직업 단계가 오를 때 power 증가율
+    tierRatio:{ '2/1':[3.0, 3.6], '3/2':[3.0, 3.6] },  // 전직 단계: 1차 기본 직군 → 2차 직업 → 3차 직업. 3마리를 합쳤으니 ≥3배, 너무 크면 스노우볼
   },
 
-  // ---- L4 정체성 (S3 표준 팀: 직군별 1명 ★2, 레벨 [2,6,9], 시드 40개 이상) ----
+  // ---- L4 정체성 (S3 표준 팀: 직군별 1명 2차 직업, 레벨 [2,6,9], 시드 40개 이상) ----
   //  share = 팀 안 비중. dealt = 실제 피해(소환수 포함), taken = 실제로 잃은 체력, splash = 내 피해 중 광역 비중,
   //  healRatio = 내 유효 회복 / 팀이 받은 피해, kill = 처치 비중, ccStun·ccSlow = 전투당 건 시간(초, 둔화는 강도 가중)
-  standardTeam:{ slots:{war:4, mage:8, arch:9, cler:3}, star:2, levels:[2,6,9], seeds:40 },
+  standardTeam:{ slots:{war:4, mage:8, arch:9, cler:3}, tier:2, levels:[2,6,9], seeds:40 },
   identity:{
     war:  { taken:[0.40, 0.65], dealt:[0.00, 0.40] },
     mage: { splash:[0.25, 1.00], taken:[0.00, 0.25] },

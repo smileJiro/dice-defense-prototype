@@ -8,7 +8,7 @@
 (()=>{
   const $=App.$;
   const PRICE={1:1, 2:4, 3:12};
-  const priceOf=u=>PRICE[u.star]||1;
+  const priceOf=u=>PRICE[u.tier]||1;
   App.sell={ PRICE, priceOf };
   App.injectCSS(`
 #sellZone{position:absolute;left:14px;bottom:14px;z-index:7;width:150px;height:96px;border-radius:14px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;
@@ -34,6 +34,6 @@ body.unitDragging #sellZone{opacity:1;transform:none;pointer-events:auto}
     App.emit('gold:add', {n:price, reason:'sell'});
     if(z && w){ const zr=z.getBoundingClientRect(), wr=w.getBoundingClientRect(), e=document.createElement('div'); e.className='sellPop'; e.textContent=`+${price}G`;
       e.style.left=App.local(zr.left-wr.left+zr.width/2)+'px'; e.style.top=App.local(zr.top-wr.top)+'px'; w.appendChild(e); setTimeout(()=>e.remove(), 950); }
-    App.say(`💰 ${'★'.repeat(u.star)} 유닛을 팔아 <b style="color:#ffd84a">${price}골드</b>를 받았어요`);
+    App.say(`💰 ${u.tier}차 유닛을 팔아 <b style="color:#ffd84a">${price}골드</b>를 받았어요`);
   });
 })();

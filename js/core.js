@@ -28,7 +28,7 @@
  *  enh:color      enhance.js    {hex|null}              충전된 강화의 대표 색 (없으면 null) — 열 커서 색 등에 사용
  *  fx:color       core.js       {hex, custom}                 연출 강조색(--fxc)이 바뀜 (App.fxColor(hex), 인자 없으면 기본 금색)
  *  unit:added     battle.js     {u}                     전투 화면에 유닛이 섬 (u = Unit {uid, type, job, star, n, enh, slot} — units.js)
- *  unit:merged    battle.js     {u}                     같은 기물 3개가 합성돼 성급이 오름 (promote.js가 승급 창을 띄움)
+ *  unit:merged    battle.js     {u}                     같은 유닛 3개가 합성돼 다음 차수로 전직 (promote.js가 전직 창을 띄움)
  *  fx:done        core.js      {r, c, type}            결과의 보드 연출(선택·체이닝·강화)이 모두 끝남 — 모듈들이 App.fxHold(ms)로 걸리는 시간을 알림
  *  settings:changed core.js     {key, val}
  *  units:changed  units.js      {path}                  캐릭터 데이터가 바뀜 (밸런스 편집기·가져오기·되돌리기) — 다음 전투부터 반영

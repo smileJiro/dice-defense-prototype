@@ -5,11 +5,12 @@
  *  · 같은 setup + 같은 시드 = 같은 결과. 결과에는 시드와 데이터 지문(dataHash)이 남음
  *
  *  쓰는 법 (콘솔 · 개발 도구):
- *   const setup = App.sim.setup({ allies:[{job:'knight', star:2, slot:4}, …], level:3 })   // level = enemies.js 레벨 번호(0부터)
+ *   const setup = App.sim.setup({ allies:[{job:'knight', tier:2, slot:4}, …], level:3 })   // level = enemies.js 레벨 번호(0부터)
  *   App.sim.run(setup, 1234)                    → 한 판 결과 { seed, win, timeout, time, units:[유닛별 지표], team, invariants }
  *   App.sim.runMany(setup, {count:400, base:1}) → { n, win:{p, lo, hi}, time:{mean, lo, hi}, units:{평균 지표}, invalid, dataHash }
  *   App.sim.deterministic(setup, seed)          → 같은 시드로 두 번 돌려 결과가 완전히 같은지
  *   App.sim.stats.wilson(k, n) · bootstrap(xs) · diffWilson(k1,n1,k2,n2) · sampleSize(halfWidth)
+ *   S1 허수아비: App.sim.dummyRun(job, {tier, T}) · manaRate(job) 초당 마나 · manaFor(job, 횟수, {T:30}) 목표 횟수가 되는 최대 마나 · castsIn(job, 최대 마나)
  *
  *  유닛 지표 (docs/balance 4.1 정의 — 이름이 같으면 계산법도 항상 같음):
  *   dmgDealt 실제로 깎은 체력(넘친 피해 제외, 소환수 몫은 시전자에게도 summonDealt로) · overkill · dmgTaken 실제로 잃은 체력 · mitigated 방어로 줄인 양
@@ -42,12 +43,12 @@
   function dataHash(){ const D=App.units.data(); return App.Rng.hash(JSON.stringify({jobs:D.jobs, enemies:D.enemies, summons:D.summons, rules:D.rules, abilities:D.abilities})).toString(16); }
 
   // ---------- setup 만들기 ----------
-  //  allies: [{job, star, slot | c,r, enh, abilities}] (job만 써도 됨 — 직군은 데이터에서 찾음)
+  //  allies: [{job, tier, slot | c,r, enh, abilities}] (job만 써도 됨 — 직군은 데이터에서 찾음)
   //  enemies: [{k, col, row, w, scale}] 또는 level: 레벨 번호 (enemies.js LEVELS의 배치·배율 그대로)
   function setup(o){
     const dims=o.dims || (App.battle ? App.battle.dims() : {cols:8, rows:5, ally:5});
     const allies=(o.allies||[]).map((a,i)=>{ const J=App.units.job(a.job || a.type); if(!J) throw new Error('없는 직업: '+(a.job||a.type));
-      return { type:J.type, job:J.isBase?null:J.id, star:a.star||1, enh:a.enh||[], slot:a.slot, c:a.c, r:a.r, abilities:a.abilities, uid:a.uid ?? (9000+i) }; });
+      return { type:J.type, job:J.isBase?null:J.id, tier:a.tier||J.tier, /* 단계 = 전직 차수 (생략하면 직업의 차수) */ enh:a.enh||[], slot:a.slot, c:a.c, r:a.r, abilities:a.abilities, statsOverride:a.statsOverride, uid:a.uid ?? (9000+i) }; });
     let enemies=o.enemies;
     if(!enemies && o.level!=null){ const L=App.enemies.LEVELS[o.level]; if(!L) throw new Error('없는 레벨: '+o.level); const ew=dims.cols-dims.ally;
       enemies=[]; const used=new Set();
@@ -67,7 +68,7 @@
     const side={ally:{start:0, heal:0, lost:0}, enemy:{start:0, heal:0, lost:0}};
     const inv={noSrc:0, buffOver:0};
     let totalLost=0, totalBuff=0;
-    const row=f=>{ let r=U.get(f.id); if(!r){ r={id:f.id, side:f.side, name:f.name, job:f.ref.job||f.ref.type||f.ref.k||f.ref.summon, type:f.ref.type||null, star:f.ref.star||null, summon:!!f.ref.summon,
+    const row=f=>{ let r=U.get(f.id); if(!r){ r={id:f.id, side:f.side, name:f.name, job:f.ref.job||f.ref.type||f.ref.k||f.ref.summon, type:f.ref.type||null, tier:f.ref.tier||null, summon:!!f.ref.summon,
         owner:f.owner?f.owner.id:null, dmgDealt:0, overkill:0, dmgTaken:0, mitigated:0, guardTaken:0, healDone:0, overheal:0, ccStun:0, ccSlow:0, buffDealt:0, kills:0, casts:0, firstCast:null,
         survival:0, splashDealt:0, summonDealt:0, abilityDealt:{}, hitsDealt:0, startHp:f.maxHp}; U.set(f.id, r); side[f.side].start+=f.maxHp; } return r; };
     on('combat:start', ({fighters})=>fighters.forEach(row));
@@ -91,8 +92,9 @@
 
     const sObj={...setupObj, seed};
     if(!eng.start(sObj)) return { seed, invalid:true, reason:'전투를 시작할 수 없음 (아군·적 중 한쪽이 없음)' };
-    const maxSteps=Math.ceil((App.combat.cfg.timeLimit+5)/DT);
-    let n=0; while(eng.running() && n<maxSteps){ eng.step(DT); n++; }
+    const maxSteps=Math.ceil(((opt.maxTime ?? App.combat.cfg.timeLimit)+5)/DT); // opt.maxTime: 실험용으로 이 시간에서 멈춤
+    let n=0; while(eng.running() && n<maxSteps && !(opt.maxTime!=null && eng.state().t>=opt.maxTime)){ eng.step(DT); n++; }
+    if(opt.inspect) opt.inspect(eng.state()); // 실험용: 끝난 상태 들여다보기 (예: 남은 마나)
     const S=eng.state();
     // 생존 시간 · 끝 체력
     const endHp={ally:0, enemy:0};
@@ -134,5 +136,32 @@
     return strip(run(setupObj, seed))===strip(run(setupObj, seed));
   }
 
-  App.sim={ setup, run, runMany, deterministic, stats, dataHash };
+  // ---------- S1 허수아비 실험 (docs/balance 3장) ----------
+  //  유닛 하나를 앞줄에 두고 바로 앞 칸에 죽지 않고 공격도 안 하는 허수아비 → T초 동안 혼자 칠 때의 순수 성능
+  //  (화면 밖 입장 없음 · 이동 없음 → 전투 길이·진형과 상관없이 직업끼리 같은 조건)
+  function dummySetup(job, o={}){
+    const dims=o.dims || (App.battle ? App.battle.dims() : {cols:8, rows:5, ally:5}), r=Math.floor(dims.rows/2);
+    return setup({ dims, allies:[{job, tier:o.tier, c:dims.ally-1, r, statsOverride:o.statsOverride}], /* tier 생략 = 직업의 단계 */
+      enemies:[{ k:'goblin', col:dims.ally, row:r, w:1, noEnter:true, abilities:[], stats:{hp:1e9, atk:0, def:o.def||0, aspd:0.0001, range:1, mana:0} }] });
+  }
+  function dummyRun(job, o={}){ const T=o.T||30; return run(dummySetup(job, o), o.seed??1, {maxTime:T, inspect:o.inspect}); }
+  // 마나 획득 속도 (초당): 마나를 다 못 채우게(최대 마나 아주 큼) T초 동안 친 뒤 모인 마나 / T — 시드 여러 개 평균 (시작 공격 지연이 무작위)
+  function manaRate(job, o={}){
+    const T=o.T||30, seeds=o.seeds||5; let sum=0;
+    for(let s=1;s<=seeds;s++){ let m=0; dummyRun(job, {...o, T, seed:s, statsOverride:{mana:99999}, inspect:S=>{ const f=S.fs.find(x=>x.side==='ally'); m=f ? f.mana : 0; }}); sum+=m/T; }
+    return sum/seeds;
+  }
+  // 목표 '전투당 사용 횟수'가 되는 최대 마나: 기준 전투 T초에 n번 → 한 번 주기 T/n = 채우는 시간(최대 마나 / 속도) + 쓴 뒤 잠금(manaLock)
+  //  최대 마나 = 속도 × (T/n − 잠금), step 단위로 내림.  mana 어빌리티가 없는 직업은 null
+  function manaFor(job, casts, o={}){
+    const J=App.units.job(job); if(!J) return null;
+    const hasMana=J.abilities.some(id=>{ const a=App.abilities && App.abilities.get(id); return a && a.usesMana; }); if(!hasMana) return null;
+    const T=o.T||30, lock=App.combat.cfg.manaLock, step=o.step||5, r=manaRate(job, o);
+    const raw=r*(T/casts - lock);
+    return { job, rate:+r.toFixed(2), raw:+raw.toFixed(1), mana:Math.max(step, Math.floor(raw/step)*step) }; // 내림: 기준 전투 안에 목표 횟수를 확실히 채우게
+  }
+  // 확인: 그 최대 마나로 허수아비 T초 동안 실제 사용 횟수 (시드 평균)
+  function castsIn(job, mana, o={}){ const seeds=o.seeds||5; let c=0; for(let s=1;s<=seeds;s++){ const r=dummyRun(job, {...o, seed:s, statsOverride:{mana}}); const u=r.units.find(x=>x.side==='ally' && !x.summon); c+=u ? u.casts : 0; } return c/seeds; }
+
+  App.sim={ setup, run, runMany, deterministic, stats, dataHash, dummySetup, dummyRun, manaRate, manaFor, castsIn };
 })();

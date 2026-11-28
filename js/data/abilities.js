@@ -42,7 +42,7 @@ App.data.abilities={
     on:'cast', effects:[{effect:'buff', target:'alliesNear', radius:2, includeSelf:true, stat:'atk', mul:1.25, dur:6, fx:'rally'},
                         {effect:'buff', target:'alliesNear', radius:2, includeSelf:true, stat:'aspd', mul:1.2, dur:6}] },
   // ---- 마법사 계열 ----
-  summon_demon:{ name:'악마 소환', icon:'😈', tags:['active','summon'], mana:100, desc:'곁에 악마를 불러냄 (동시에 1마리, 내 성급만큼 강해짐)',
+  summon_demon:{ name:'악마 소환', icon:'😈', tags:['active','summon'], mana:100, desc:'곁에 악마를 불러냄 (동시에 1마리, 내 단계만큼 강해짐)',
     on:'cast', effects:[{effect:'summon', target:'self', unit:'demon', max:1, fx:'summon'}] },
   meteor:{ name:'메테오', icon:'☄', tags:['active','aoe'], mana:80, desc:'적이 가장 많이 모인 9칸에 메테오 — 공격력 ×2.2 피해 + 화상 3초',
     on:'cast', effects:[{effect:'damage', target:'foesArea', radius:1, mul:2.2, delay:0.7, impact:'fire', fx:'meteor'},

@@ -1,6 +1,6 @@
 'use strict';
 /* tooltip.js — 전투 화면 캐릭터에 마우스를 올리면 능력치 툴팁 (아군 유닛 · 적군)
- *  아군: 이름·성급·직군/직업·역할, 능력치(체력·공격·방어·공속·사거리·초당 피해·회복), 강화, 직업 설명, 합성 진행(같은 기물 n/3)
+ *  아군: 이름·단계(차수)·직군/직업·역할, 능력치(체력·공격·방어·공속·사거리·초당 피해·회복), 강화, 직업 설명, 합성 진행(같은 기물 n/3)
  *  적군: 이름·역할(EPIC), 능력치, 설명
  *  유닛 칸 옆에 고정(화면 밖으로 안 나가게) — 마우스를 툴팁 안으로 옮길 수 있고, 벗어나면 잠깐 뒤 닫힘. 드래그 중에는 숨김
  *  어빌리티 위젯: 아이콘 한 줄 → 아이콘에 마우스를 올리면(또는 Tab) 설명 말풍선 (종류·마나·발동 조건·설명·아이템으로 받음)
@@ -76,19 +76,19 @@
   function allyHTML(u){
     const s=App.stats && App.stats.ally(u); if(!s) return '';
     const T=App.board.TYPES[u.type], J=App.units.job(u.job || u.type);
-    const name=J ? J.name : T.name, tier=['','기본 직군','2차 직업','3차 직업'][J ? J.tier : 1];
+    const name=J ? J.name : T.name, tier=(u.tier>=2 && !u.job) ? u.tier+'차 전직 대기' : ['','1차 기본 직군','2차 직업','3차 직업'][u.tier||1];
     const src=App.portrait && App.portrait(u.type,u.job);
-    const b=App.stats.base(u); // 직업·성급만 반영한 값보다 높으면 초록색 (강화·유물 보정)
+    const b=App.stats.base(u); // 직업·단계만 반영한 값보다 높으면 초록색 (강화·유물 보정)
     const enh=(u.enh||[]).filter(k=>App.enh && App.enh.byKey(k));
-    const same=App.battle.units().filter(x=>x.type===u.type && (x.job||'')===(u.job||'') && x.star===u.star && !(App.jobs && x.star>=2 && !x.job)).length;
-    return `<div class="hd">${src?`<img src="${src}" alt="">`:''}<div><div class="nm">${name}<span class="st">${'★'.repeat(u.star)}</span></div>
+    const same=App.battle.units().filter(x=>x.type===u.type && (x.job||'')===(u.job||'') && x.tier===u.tier && !(App.jobs && x.tier>=2 && !x.job)).length;
+    return `<div class="hd">${src?`<img src="${src}" alt="">`:''}<div><div class="nm">${name}</div>
         <div class="sub">${T.ico} ${T.name} 계열 · ${tier}</div><span class="tag">${s.role}</span></div></div>
       ${grid([['체력',fmt(s.hp),s.hp>b.hp+0.5],['공격',fmt(s.atk),s.atk>b.atk+0.5],['방어',fmt(s.def),s.def>b.def],['공속',fmt(s.aspd)+'/초',s.aspd>b.aspd+0.01],
         ['사거리',s.range+'칸',s.range>b.range],['초당 피해',fmt(s.dps)], s.heal?['회복',fmt(s.heal)]:null])}
       ${enh.length?`<div class="row enh">강화 ${enh.map(k=>{ const f=App.enh.byKey(k); return `<i style="color:${f.color}">${f.ico} ${f.desc}</i>`; }).join('')}</div>`:''}
       ${J && J.desc?`<div class="desc">${J.desc}</div>`:''}
       ${abilities(u.abilityIds ? u.abilityIds() : (J ? J.abilities : []), s.mana)}
-      ${u.star<App.battle.MAX_STAR?`<div class="merge">합성: 같은 기물 ${same}/3 ${same>=3?'(곧 합성)':''}</div>`:'<div class="merge">최고 성급</div>'}`;
+      ${(u.tier>=2 && !u.job) ? '<div class="merge">전직할 직업을 고르는 중</div>' : u.tier<App.battle.MAX_TIER?`<div class="merge">전직: 같은 유닛 ${same}/3 ${same>=3?'(곧 전직)':''}</div>`:'<div class="merge">최종 전직 (3차)</div>'}`;
   }
   function enemyHTML(k){
     const e=App.stats && App.stats.enemy(k); if(!e) return '';

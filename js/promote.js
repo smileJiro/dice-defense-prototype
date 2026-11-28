@@ -1,13 +1,13 @@
 'use strict';
-/* promote.js — 직업 트리 + 승급 창 (전투 화면 위에 뜸)
- *  합성으로 성급이 오르면(unit:merged) 또는 2성 이상으로 들어온 유닛이 직업이 없으면(unit:added) 승급 창을 띄움
+/* promote.js — 직업 트리 + 전직 창 (전투 화면 위에 뜸)
+ *  합성으로 다음 차수가 되면(unit:merged) 또는 2차 이상으로 들어온 유닛이 직업이 없으면(unit:added) 전직 창을 띄움
  *  2성: 직군의 2차 직업 두 갈래 중 선택 (아래에 그다음 3차 직업을 미리 보여 줌)
  *  3성: 지금 직업에서 이어지는 3차 직업 두 갈래 중 선택 (직업 없이 3성이 되면 2차 → 3차 순서로 두 번 고름)
  *  여러 개가 동시에 생기면 차례로 띄움. 고르면 App.battle.setJob → 연쇄 합성 확인
  *  제공: App.jobs = { info(key) → Job, children(type, job) }     받음: unit:merged · unit:added
  *  필요: App.battle(battle.js) · App.units(units.js, 직업 트리 데이터), #battle */
 (()=>{
-  const $=App.$, SCALE=1.4; // 승급 창 크기 배율 (전투 화면에 안 들어가면 자동으로 줄임)
+  const $=App.$, SCALE=1.4; // 전직 창 크기 배율 (전투 화면에 안 들어가면 자동으로 줄임)
   // 직업 트리·이름·아이콘·설명은 데이터(data/units.js jobs)에서 읽음 — 기본 직군 → parent가 직군인 2차 직업 → parent가 그 직업인 3차 직업
   const info=k=>App.units.job(k), children=App.units.children;
   App.jobs={ info, children }; // (예전 이름 그대로 — battle.js·tooltip.js가 씀)
@@ -53,8 +53,8 @@
   // 지금 고를 단계: 2성이고 직업 없음 → 2차 / 3성이고 2차 직업 → 3차 / 3성이고 직업 없음 → 2차 먼저
   function stepFor(u){
     const tier = u.job ? (info(u.job).tier) : 1;
-    if(u.star>=2 && tier===1) return {opts:children(u.type,null), tier:2};
-    if(u.star>=3 && tier===2) return {opts:children(u.type,u.job), tier:3};
+    if(u.tier>=2 && tier===1) return {opts:children(u.type,null), tier:2};
+    if(u.tier>=3 && tier===2) return {opts:children(u.type,u.job), tier:3};
     return null;
   }
   function request(u){ if(!stepFor(u)) return; if(open && open.uid===u.uid) return; if(queue.some(x=>x.uid===u.uid)) return; queue.push(u); next(); }
@@ -73,8 +73,8 @@
     const nodes=path.map(p=>`<div class="node ${p.cur?'cur':''} ${p.past&&!p.cur?'past':''}">${pic(u.type,p.job,p.ico,'np')}<span>${p.name}</span></div>`).join('<div class="arrow">▶</div>');
     const opts=st.opts.map((k,i)=>{ const j=info(k), nx=children(u.type,k);
       return `<div class="opt" data-k="${k}"><div class="ic">${pic(u.type,k,j.ico,'op')}</div><div><div class="nm">${j.ico} ${j.name}<kbd>${i+1}</kbd></div><div class="ds">${j.desc}</div>
-        ${nx.length?`<div class="nx">다음 승급 ▸ ${nx.map(c=>`<i>${pic(u.type,c,'','xp')}${info(c).name}</i>`).join('')}</div>`:'<div class="nx">최종 직업</div>'}</div></div>`; }).join('');
-    $('promo').innerHTML=`<div class="panel"><h2>승급!</h2><div class="sub">${nameOf(u)} <span class="stars">${'★'.repeat(u.star)}</span> — ${st.tier}차 직업을 고르세요</div>
+        ${nx.length?`<div class="nx">다음 전직 ▸ ${nx.map(c=>`<i>${pic(u.type,c,'','xp')}${info(c).name}</i>`).join('')}</div>`:'<div class="nx">최종 직업</div>'}</div></div>`; }).join('');
+    $('promo').innerHTML=`<div class="panel"><h2>전직!</h2><div class="sub">${nameOf(u)} — ${st.tier}차 직업을 고르세요</div>
       <div class="tree">${nodes}<div class="arrow">▶</div><div class="opts">${opts}</div></div></div>`;
     $('promo').classList.add('show');
     // 1.4배가 전투 화면보다 크면 들어갈 만큼만 (여백 4%)
@@ -91,11 +91,11 @@
     setTimeout(next, 150);
   }
   App.on('unit:merged', ({u})=>request(u));
-  // 판매 등으로 유닛이 빠지면: 그 유닛의 승급 창은 닫고 대기열에서도 뺌
+  // 판매 등으로 유닛이 빠지면: 그 유닛의 전직 창은 닫고 대기열에서도 뺌
   function drop(u){ const i=queue.indexOf(u); if(i>=0) queue.splice(i,1); if(open===u){ open=null; $('promo').classList.remove('show'); setTimeout(next, 150); } }
   App.on('unit:removed', ({u})=>drop(u));
   App.on('unit:cleared', ()=>{ queue.length=0; if(open){ open=null; $('promo').classList.remove('show'); } });
-  App.on('unit:added', ({u})=>{ if(u.star>=2 && !u.job) request(u); });
+  App.on('unit:added', ({u})=>{ if(u.tier>=2 && !u.job) request(u); });
   App.onBoot(()=>{
     const b=$('battle'); if(!b) return;
     b.insertAdjacentHTML('beforeend', '<div id="promo"></div>');

@@ -18,7 +18,7 @@
 .cf .body{position:absolute;inset:0;border-radius:9px;overflow:hidden;border:2px solid #8fb4ff;background:#1f2733;box-shadow:0 4px 0 rgba(0,0,0,.35)}
 .cf.enemy .body{border-color:#b24a52;background:radial-gradient(circle at 50% 35%,#5a2a2e,#2a1214 75%)}
 .cf.epic .body{border:3px solid #ffb23e;box-shadow:0 0 22px 4px rgba(255,90,40,.45)}
-.cf.s3 .body{border-color:#ffd84a}
+.cf.t3 .body{border-color:#ffd84a}
 .cf img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none}
 .cf .st{position:absolute;top:2px;left:4px;z-index:2;font-size:10px;color:#ffd84a;letter-spacing:-1px;text-shadow:0 0 3px #000}
 .cf .hpb{position:absolute;left:6%;right:6%;top:-8px;height:5px;border-radius:3px;background:rgba(0,0,0,.7);overflow:hidden;box-shadow:0 0 0 1px rgba(0,0,0,.5)}
@@ -69,7 +69,7 @@
     if(f.ref.summon) return `<div class="body">${f.ref.ico||"✦"}</div>`; // 소환수: 데이터의 표시 글자
     if(f.side==='ally'){
       const src=App.portrait && App.portrait(f.ref.type, f.ref.job), T=App.board.TYPES[f.ref.type];
-      return `<div class="body">${src?`<img src="${src}" alt="">`:`<span style="display:flex;height:100%;align-items:center;justify-content:center;font-size:24px">${T.ico}</span>`}${f.ref.star>1?`<span class="st">${'★'.repeat(f.ref.star)}</span>`:''}</div>`;
+      return `<div class="body">${src?`<img src="${src}" alt="">`:`<span style="display:flex;height:100%;align-items:center;justify-content:center;font-size:24px">${T.ico}</span>`}${f.ref.tier>1?`<span class="st">${f.ref.tier}차</span>`:''}</div>`;
     }
     const e=App.units.enemy(f.ref.k);
     return `<div class="body">${App.img(e.src,{facing:e.facing, want:'left'})}</div>`;
@@ -83,7 +83,7 @@
   // 전투 타일 하나 (전투 시작 때 + 소환될 때)
   function addTile(f, spawned){
     const el=document.createElement('div');
-    el.className=`cf ${f.side}${f.ref.epic?' epic':''}${f.ref.star?' s'+f.ref.star:''}${f.ref.summon?' summon':''}${spawned?' spawn':''}`;
+    el.className=`cf ${f.side}${f.ref.epic?' epic':''}${f.ref.tier?' t'+f.ref.tier:''}${f.ref.summon?' summon':''}${spawned?' spawn':''}`;
     if(f.ref.color) el.style.setProperty('--sc', f.ref.color);
     el.innerHTML=tileHTML(f)+'<div class="hpb"><i></i></div>'+(f.maxMana>0?'<div class="mpb"><i></i></div>':'');
     layer.appendChild(el); els.set(f.id, el); place(f);

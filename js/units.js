@@ -2,7 +2,7 @@
 /* units.js — 캐릭터 모델: 데이터(data/units.js)를 읽어 쓰는 클래스와 등록부
  *  Job       아군 직업 정의 (읽기 전용 보기) — id · type · tier · parent · name · ico · img · role · desc · stats · attack · abilities(어빌리티 id 목록) · children()
  *  EnemyDef  적군·소환수 정의 — id · name · src · w · h · facing · role · epic · desc · stats · attack · abilities
- *  Unit      진형에 있는 아군 유닛 하나 — uid · type · job · star · enh · slot · granted(아이템 등으로 더 받은 어빌리티) …
+ *  Unit      진형에 있는 아군 유닛 하나 — uid · type · job · tier · enh · slot · granted(아이템 등으로 더 받은 어빌리티) …
  *            / def(직업 정의) · name · ico · img · tier · stats() · abilityIds() (직업 어빌리티 + 받은 어빌리티)
  *            (battle.js가 소환 때 App.units.make로 만듦. 합성·승급·강화는 필드만 바꿈)
  *  덮어쓰기: 밸런스 편집기에서 고친 값은 원본 데이터 위에 '변경분'으로 덮어써서 저장 (localStorage) — 새로 열어도 유지
@@ -26,11 +26,16 @@
     const A=App.data.attributes;
     if(A){ attr.source=A.source; attr.generated=A.generated;
       if(A.rules) for(const k in A.rules) D.rules[k] = typeof A.rules[k]==='object' ? {...A.rules[k]} : A.rules[k]; // armorK · manaPerHit · manaPerSec
+      D.tiers=clone(A.tiers||{}); D.classes=clone(A.classes||{}); // 단계 기초 · 직군 추가 (엑셀 Tier · Class 시트)
       for(const g of GROUPS){ const src=A[g]||{}; D[g]=D[g]||{};
         for(const id in D[g]){ if(src[id]) D[g][id].stats={...src[id]}; else attr.missing.push(id); }
         for(const id in src) if(!D[g][id]) attr.unknown.push(id); } }
     else console.warn('data/attributes.js가 없어요 — 엑셀 능력치를 불러오지 못해 기본값(0)으로 시작해요');
-    for(const g of GROUPS) for(const id in (D[g]||{})) if(!D[g][id].stats) D[g][id].stats = g==='enemies' ? {...ZERO} : {1:{...ZERO}, 2:{...ZERO}, 3:{...ZERO}};
+    // 없으면 기본값: 직업 추가치 0 · 적 ZERO · 소환수 단계별 ZERO · 단계 기초 ZERO
+    const NONE={hp:0, atk:0, def:0, aspd:0, range:0, heal:0, mana:0};
+    for(const g of GROUPS) for(const id in (D[g]||{})) if(!D[g][id].stats) D[g][id].stats = g==='jobs' ? {...NONE} : g==='enemies' ? {...ZERO} : {1:{...ZERO}, 2:{...ZERO}, 3:{...ZERO}};
+    D.tiers=D.tiers||{}; for(const t of [1,2,3]) if(!D.tiers[t]) D.tiers[t]={...ZERO, mana:undefined};
+    D.classes=D.classes||{};
     if(D.rules.armorK==null) D.rules.armorK=60;
     if(attr.missing.length) console.warn('엑셀에 능력치가 없는 ID:', attr.missing.join(', '));
     if(attr.unknown.length) console.warn('엑셀에만 있고 게임 데이터(data/units.js)에는 없는 ID:', attr.unknown.join(', '));
@@ -49,30 +54,35 @@
     get img(){ return this.d.img || null; }
     get role(){ return this.d.role || ''; }
     get desc(){ return this.d.desc || ''; }
-    // 능력치는 성급마다 따로 (엑셀 Ally 시트 ★1·★2·★3 줄) — stats = ★1, statsAt(star) = 그 성급
-    get stats(){ return this.statsAt(1); }
-    statsAt(star){ const s=this.d.stats||{}; return s[star] || s[1] || s; }
+    // 능력치 = 단계 기초(Tier) + 직군 추가(Class) + 직업 추가(Ally) — 단계 = 전직 차수 (1차 기본 직군 · 2차 직업 · 3차 직업)
+    //  statsAt(tier): 그 단계의 최종 스탯. 직업 추가치는 자기 단계에서만 (전직을 고르기 전 상태 = 기초 + 직군). 최대 마나는 직업 값 그대로
+    //  stats: 자기 단계의 최종 스탯 · parts(tier): 세 부분을 따로 (편집기·툴팁용)
+    get stats(){ return this.statsAt(this.tier); }
+    parts(tier){ const D2=App.units.data(), t=(D2.tiers||{})[tier]||{}, c=((D2.classes||{})[this.type]||{})[tier]||{}, j=(tier===this.tier) ? (this.d.stats||{}) : {}; return {tier:t, cls:c, job:j}; }
+    statsAt(tier){ const p=this.parts(tier), o={}; for(const k of STAT_KEYS) o[k]=Math.round(((p.tier[k]||0)+(p.cls[k]||0)+(p.job[k]||0))*1e6)/1e6; o.mana=(this.d.stats||{}).mana||0; return o; } // (소수 오차 정리)
     get attack(){ return this.d.attack || DEF_ATK; }
     get abilities(){ return this.d.abilities || []; }
+    get castType(){ return this.d.castType || null; } // 스킬 사용 유형: many · normal · burst (마나 어빌리티 있는 직업)
     children(){ return jobs().filter(j=>j.parent===this.id); }
   }
   class EnemyDef{
     constructor(id, d){ this.id=id; this.d=d; }
     get name(){ return this.d.name; } get src(){ return this.d.src; } get w(){ return this.d.w||1; } get h(){ return this.d.h||1; }
     get facing(){ return this.d.facing; } get role(){ return this.d.role||''; } get epic(){ return !!this.d.epic; } get desc(){ return this.d.desc||''; }
-    // 적: 성급 없음 (stats 그대로) · 소환수: 성급별 (statsAt — 시전자 성급)
-    get stats(){ const s=this.d.stats||{}; return s[1] && typeof s[1]==='object' ? s[1] : s; } statsAt(star){ const s=this.d.stats||{}; return s[star] || this.stats; }
+    // 적: 단계 없음 (stats 그대로) · 소환수: 단계별 (statsAt — 시전자 단계)
+    get stats(){ const s=this.d.stats||{}; return s[1] && typeof s[1]==='object' ? s[1] : s; } statsAt(tier){ const s=this.d.stats||{}; return s[tier] || this.stats; }
     get attack(){ return this.d.attack || DEF_ATK; } get abilities(){ return this.d.abilities || []; }
     get ico(){ return this.d.ico || ''; } get color(){ return this.d.color || ''; }
   }
   const DEF_ATK={kind:'melee', fx:'slash', impact:'hit'};
+  const STAT_KEYS=['hp','atk','def','aspd','range','heal'];
   class Unit{
-    constructor(o){ Object.assign(this, o); this.enh=this.enh||[]; this.star=this.star||1; this.job=this.job||null; this.granted=this.granted||[]; }
+    // tier = 전직 단계 (1차 기본 직군 · 2차 · 3차). 직업이 있으면 그 직업의 단계, 없으면(기본 직군 · 전직 고르는 중) 저장한 값
+    constructor(o){ Object.assign(this, o); this.enh=this.enh||[]; this.tier=this.tier||1; this.job=this.job||null; this.granted=this.granted||[]; const d=this.job && job(this.job); if(d) this.tier=d.tier; }
     get def(){ return job(this.job || this.type); }  // 지금 직업 정의 (직업이 없으면 기본 직군)
     get name(){ const d=this.def; return d ? d.name : this.type; }
     get ico(){ const d=this.def; return d ? d.ico : '?'; }
     get img(){ const d=this.def; return d ? d.img : null; }
-    get tier(){ const d=this.def; return d ? d.tier : 1; }
     stats(){ return App.stats ? App.stats.ally(this) : null; }
     // 이 유닛이 전투에서 가질 어빌리티: 직업 어빌리티 + 받은 어빌리티(아이템 등) — [{id, source}]
     abilityIds(){ const d=this.def; return [...(d ? d.abilities : []).map(id=>({id, source:'job'})), ...this.granted]; }
@@ -111,7 +121,7 @@
   function merge(dst, p){ for(const k in p){ if(isObj(p[k]) && isObj(dst[k])) merge(dst[k], p[k]); else dst[k]=clone(p[k]); } }
   const patch=()=>diff(DEF, D) || {};
   function save(){ try{ const p=patch(); if(Object.keys(p).length) localStorage.setItem(KEY, JSON.stringify(p)); else localStorage.removeItem(KEY); }catch(e){} }
-  function applyPatch(p){ if(!isObj(p)) throw new Error('JSON 객체가 아니에요'); for(const k of Object.keys(p)) if(!['rules','jobs','enemies','summons','abilities'].includes(k)) throw new Error(`모르는 항목: ${k} (rules · jobs · enemies · summons · abilities만)`);
+  function applyPatch(p){ if(!isObj(p)) throw new Error('JSON 객체가 아니에요'); for(const k of Object.keys(p)) if(!['rules','tiers','classes','jobs','enemies','summons','abilities'].includes(k)) throw new Error(`모르는 항목: ${k} (rules · tiers · classes · jobs · enemies · summons · abilities만)`);
     merge(D, p); save(); App.emit('units:changed', {path:'*'}); }
   function resetAll(){ for(const k of Object.keys(D)) delete D[k]; Object.assign(D, clone(DEF)); save(); App.emit('units:changed', {path:'*'}); }
 

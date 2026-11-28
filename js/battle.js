@@ -3,18 +3,18 @@
  *  · 결과의 보드 연출(선택·체이닝·강화)이 모두 끝나면(fx:done) 유닛이 보드 칸에서 날아와 내 진영(왼쪽)에 섬
  *  · 판은 하나의 그리드 (가로 COLS × 세로 ROWS, 왼쪽 ALLY열 = 아군 배치 칸 / 나머지 = 적군 칸. 색은 하나 — 유닛을 끄는 동안에만 배치 칸을 밝게)
  *  · 진형은 드래그로 재배치: 빈칸으로 옮기거나, 다른 유닛 위에 놓으면 자리 교체 (아군 칸에만)
- *  · 같은 기물(직군·직업·성급이 같음) 3개가 모이면 자동 합성 → 성급 +1 (최대 3성). 합성되면 unit:merged를 보냄
+ *  · 같은 유닛(직군·직업·단계가 같음) 3개가 모이면 자동 합성 → 다음 차수로 전직 (최대 3차). 합성되면 unit:merged를 보냄
  *    (promote.js가 있으면 승급 창에서 다음 직업을 고름 → App.battle.setJob)
- *  · 강화 '승급'은 성급 +1, '복제'는 같은 유닛 하나 더, 나머지 강화는 표시
+ *  · 강화 '승급'은 단계 +1 (2차로 소환 → 전직 창), '복제'는 같은 유닛 하나 더, 나머지 강화는 표시
  *  · 진형이 가득 차면(빈 아군 칸 없음) 새 유닛은 배치하지 않고 안내만 함
  *  · 끌어서 다른 모듈의 놓기 칸(data-drop 속성, 예: 판매 칸) 위에 놓으면 unit:drop {u, zone}을 보냄 (그 모듈이 처리)
  *  받음: result · chain · enh:apply · fx:done
  *  보냄: unit:added {u} · unit:merged {u} · unit:rejected {u} (진형 가득) · unit:removed {u} · unit:cleared · unit:dragstart/dragend {u} · unit:drop {u, zone}
- *  제공: App.battle = { units(), setJob(uid, job), remove(uid), clear(), MAX_STAR, dims(), grid(), spawn(u, slot) 원하는 칸에 놓기, slotOf(el), isEmpty(i) }
+ *  제공: App.battle = { units(), setJob(uid, job), remove(uid), clear(), MAX_TIER, dims(), grid(), spawn(u, slot) 원하는 칸에 놓기, slotOf(el), isEmpty(i) }
  *  필요: App.board(board.js), #battle (없으면 아무것도 안 함) — 직업 이름·아이콘은 App.units(units.js)
  *        캐릭터 그림은 App.portrait(portraits.js)가 있으면 초상화, 없으면 아이콘 */
 (()=>{
-  const $=App.$, MAX_STAR=3, FLY_MS=560;
+  const $=App.$, MAX_TIER=3, FLY_MS=560;
   // 그리드: 하나의 판 = 가로 COLS × 세로 ROWS. 왼쪽 ALLY열 = 아군 배치 칸, 나머지 = 적군 칸 (색은 하나, 끄는 동안에만 배치 칸 표시)
   //  페이지가 <div id="battle" data-cols="8" data-rows="5" data-ally="5">처럼 정할 수 있음 (기본 10×6, 아군 6열)
   let COLS=10, ROWS=6, ALLY=6, MAX=ALLY*ROWS;
@@ -40,8 +40,8 @@
 #allyGrid .slot.over{background:rgba(234,242,255,.28);box-shadow:inset 0 0 0 2px #eaf2ff}
 .bu{position:relative;width:100%;height:100%;border-radius:9px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:clamp(14px,calc(2.2vh / var(--uiz,1)),26px);line-height:1;background:linear-gradient(#2a3442,#1f2733);color:#d5dde8;border:1px solid #3f4b5c;box-shadow:0 4px 0 rgba(0,0,0,.35);animation:buLand .45s cubic-bezier(.2,1.6,.4,1);cursor:grab}
 .bu small{font-size:clamp(8px,calc(1.1vh / var(--uiz,1)),11px);margin-top:3px;color:#9aa6b6;white-space:nowrap}
-.bu.s2{background:linear-gradient(#34405a,#252e44);border-color:#8fb4ff}
-.bu.s3{background:linear-gradient(#4a3e1c,#2f2812);border-color:#ffd84a;box-shadow:0 0 14px rgba(255,216,74,.35),0 4px 0 rgba(0,0,0,.35)}
+.bu.t2{background:linear-gradient(#34405a,#252e44);border-color:#8fb4ff}
+.bu.t3{background:linear-gradient(#4a3e1c,#2f2812);border-color:#ffd84a;box-shadow:0 0 14px rgba(255,216,74,.35),0 4px 0 rgba(0,0,0,.35)}
 .bu.new{border-color:#fff;box-shadow:0 0 16px rgba(255,255,255,.55),0 4px 0 rgba(0,0,0,.35)}
 .bu .x{position:absolute;top:2px;right:4px;font-size:10px;color:#ffd84a;font-weight:800}
 .bu .st{position:absolute;top:2px;left:4px;font-size:10px;color:#ffd84a;letter-spacing:-1px}
@@ -70,19 +70,19 @@
   // 아군 칸 목록 (그리드 안 .slot을 줄 순서대로 = 번호 r*ALLY + c). 적군 칸(.ecell)은 배치 불가
   const slots=()=>[...grid().querySelectorAll('.slot')];
   const slotEl=i=>slots()[i];
-  const keyOf=u=>`${u.type}|${u.job||''}|${u.star}`;
+  const keyOf=u=>`${u.type}|${u.job||''}|${u.tier}`;
   // 이름·아이콘: 직업 데이터 (직업이 없으면 기본 직군 — App.units)
   function look(u){ const j=App.units.job(u.job || u.type), t=App.board.TYPES[u.type]; return j ? {ico:j.ico, name:j.name} : {ico:t.ico, name:t.name}; }
   function unitHTML(u){
     const E=App.enh, L=look(u), enh=(u.enh||[]).filter(k=>k!=='clone' && k!=='promote');
     const src=App.portrait ? App.portrait(u.type, u.job) : null; // portraits.js가 있으면 초상화, 없으면 아이콘
     const face = src ? `<img class="pt" src="${src}" alt="" draggable="false">` : L.ico;
-    return `${face}<small>${L.name}</small>`+(u.star>1?`<span class="st">${'★'.repeat(u.star)}</span>`:'')+(u.n>1?`<span class="x">🔗${u.n}</span>`:'')
+    return `${face}<small>${L.name}</small>`+(u.tier>1?`<span class="st">${u.tier}차</span>`:'')+(u.n>1?`<span class="x">🔗${u.n}</span>`:'')
       +(E && enh.length?`<span class="e">${enh.map(k=>`<i style="color:${E.byKey(k).color}">${E.byKey(k).ico}</i>`).join('')}</span>`:'');
   }
   function draw(u, isNew){
     const s=slotEl(u.slot); if(!s) return;
-    s.innerHTML=`<div class="bu s${u.star}${isNew?' new':''}${App.portrait?' hasPt':''}" data-uid="${u.uid}"${App.tooltip?'':` title="${look(u).name} ${'★'.repeat(u.star)}"`}>${unitHTML(u)}</div>`;
+    s.innerHTML=`<div class="bu t${u.tier}${isNew?' new':''}${App.portrait?' hasPt':''}" data-uid="${u.uid}"${App.tooltip?'':` title="${look(u).name} ${u.tier}차"`}>${unitHTML(u)}</div>`;
   }
   function redrawAll(){ slots().forEach(s=>s.innerHTML=''); units.forEach(u=>draw(u,false)); }
 
@@ -98,7 +98,9 @@
     // 진형이 가득 차면 소환하지 않음 (예전에는 진형을 통째로 비웠음 — 유닛이 모두 사라지는 버그)
     if(freeSlot()==null){ App.say('⚠ 진형이 가득 차서 유닛을 배치하지 못했어요 — 합성하거나 전투를 진행하세요'); App.emit('unit:rejected', {u}); return; }
     const want=u.slot; // 원하는 칸이 있으면(디버그 소환 등) 그 칸이 비었을 때 거기로
-    u.uid=uid++; u.star=Math.min(MAX_STAR, u.star||1); u.slot = (want!=null && want>=0 && want<MAX && !units.some(x=>x.slot===want)) ? want : freeSlot(); u.landed=false; units.push(u);
+    u.uid=uid++; u.tier=Math.min(MAX_TIER, u.tier||1);
+    { const J=u.job && App.units.job(u.job); if(J && J.tier) u.tier=J.tier; } // 단계 = 전직 차수: 직업이 있으면 그 직업의 차수로 고정 (3차 직업이 1차로 들어오는 일이 없게)
+    u.slot = (want!=null && want>=0 && want<MAX && !units.some(x=>x.slot===want)) ? want : freeSlot(); u.landed=false; units.push(u);
     document.querySelectorAll('#allyGrid .bu.new').forEach(e=>e.classList.remove('new'));
     // 착지 전(날아오는 중)인 유닛은 합성에 끼지 않음: 먼저 합성되면 나중에 착지하면서 사라진 유닛의 타일을 다시 그리게 됨
     const s=slotEl(u.slot), land=()=>{ u.landed=true; if(!units.includes(u)) return; draw(u,true); App.emit('unit:added', {u}); checkMerge(); };
@@ -111,12 +113,12 @@
     } else land();
   }
 
-  // ---- 합성: 같은 기물 3개 → 성급 +1 ----
+  // ---- 합성: 같은 유닛 3개 → 다음 차수로 전직 ----
   function checkMerge(){
     if(busy) return;
     // (승급 모듈이 있으면 직업을 고르는 중인 유닛 — 2성 이상인데 직업 없음 — 은 합성 대상에서 잠시 제외)
-    const waiting=u=>App.jobs && u.star>=2 && !u.job;
-    const groups={}; for(const u of units){ if(u.star>=MAX_STAR || waiting(u) || u.landed===false) continue; (groups[keyOf(u)]=groups[keyOf(u)]||[]).push(u); }
+    const waiting=u=>App.jobs && u.tier>=2 && !u.job;
+    const groups={}; for(const u of units){ if(u.tier>=MAX_TIER || waiting(u) || u.landed===false) continue; (groups[keyOf(u)]=groups[keyOf(u)]||[]).push(u); }
     const g=Object.values(groups).find(x=>x.length>=3); if(!g) return;
     // 남는 유닛 = 가장 앞(slotOrder 기준 먼저) 자리, 나머지 둘은 그 자리로 날아와 합쳐짐
     const trio=g.slice(0,3).sort((a,b)=>slotOrder.indexOf(a.slot)-slotOrder.indexOf(b.slot)), keep=trio[0], rest=trio.slice(1);
@@ -132,11 +134,11 @@
     });
     setTimeout(()=>{
       units=units.filter(u=>!rest.includes(u));
-      keep.star=Math.min(MAX_STAR, keep.star+1); keep.n=Math.max(keep.n||1, ...rest.map(r=>r.n||1));
+      keep.tier=Math.min(MAX_TIER, keep.tier+1); keep.n=Math.max(keep.n||1, ...rest.map(r=>r.n||1));
       keep.enh=[...new Set([...(keep.enh||[]), ...rest.flatMap(r=>r.enh||[])])].filter(k=>k!=='clone' && k!=='promote');
       draw(keep,true); const el=slotEl(keep.slot).firstChild; el.classList.add('mergeHit');
       const wrap=$('battle'), wb=wrap.getBoundingClientRect(), st=document.createElement('div');
-      st.className='mergeStar'; st.textContent='★'.repeat(keep.star)+' 합성!'; st.style.left=App.local(kb.left-wb.left+kb.width/2)+'px'; st.style.top=App.local(kb.top-wb.top)+'px';
+      st.className='mergeStar'; st.textContent=keep.tier+'차 전직!'; st.style.left=App.local(kb.left-wb.left+kb.width/2)+'px'; st.style.top=App.local(kb.top-wb.top)+'px';
       wrap.appendChild(st); setTimeout(()=>st.remove(),1000);
       App.shake(wrap, 6, 0.3);
       busy=false;
@@ -149,7 +151,7 @@
   function remove(id){ const u=units.find(x=>x.uid===id); if(!u) return null; units=units.filter(x=>x!==u); const s=slotEl(u.slot); if(s) s.innerHTML=''; App.emit('unit:removed', {u}); return u; }
   // 전부 비우기 (새 게임)
   function clear(){ units=[]; redrawAll(); App.emit('unit:cleared'); }
-  App.battle={ units:()=>units, setJob, MAX_STAR, checkMerge, remove, clear, dims:()=>({cols:COLS, rows:ROWS, ally:ALLY}), grid:()=>grid(),
+  App.battle={ units:()=>units, setJob, MAX_TIER, checkMerge, remove, clear, dims:()=>({cols:COLS, rows:ROWS, ally:ALLY}), grid:()=>grid(),
     spawn:(u, slot)=>add({...u, slot}), // 바로 그 칸에 유닛 놓기 (디버그 소환 — 칸이 차 있으면 빈칸 아무 데나)
     slotOf:el=>slots().indexOf(el), isEmpty:i=>!units.some(x=>x.slot===i) };
 
@@ -194,9 +196,9 @@
   App.on('enh:apply', ({keys})=>{ if(pending) pending.enh.push(...keys); });
   App.on('fx:done', ()=>{
     const p=pending; pending=null; if(!p) return;
-    const from=App.board.el(p.r-1,p.c-1), star=1+p.enh.filter(k=>k==='promote').length;
+    const from=App.board.el(p.r-1,p.c-1), tier=1+p.enh.filter(k=>k==='promote').length;
     // 'summon:spawn' 훅: 칸 속성·유물이 소환될 유닛과 복제 수를 바꿀 수 있음 (예: 쌍둥이 칸 = 복제 +1)
-    const sp=App.hooks.run('summon:spawn', {unit:{type:p.type, n:p.n, enh:p.enh.filter(k=>k!=='clone' && k!=='promote'), star}, copies:p.enh.filter(k=>k==='clone').length},
+    const sp=App.hooks.run('summon:spawn', {unit:{type:p.type, n:p.n, enh:p.enh.filter(k=>k!=='clone' && k!=='promote'), tier}, copies:p.enh.filter(k=>k==='clone').length},
       {r:p.r, c:p.c, cell:App.board.cell(p.r-1,p.c-1), enh:p.enh});
     const base=sp.unit;
     add({...base}, from);
@@ -208,7 +210,7 @@
     const ds=b.dataset, num=(v,d)=>{ const n=parseInt(v); return n>0 ? n : d; };
     COLS=num(ds.cols,COLS); ROWS=num(ds.rows,ROWS); ALLY=Math.min(COLS-1, num(ds.ally,ALLY)); MAX=ALLY*ROWS; buildOrder();
     let cells=''; for(let r=0;r<ROWS;r++) for(let c=0;c<COLS;c++) cells += c<ALLY ? '<div class="slot"></div>' : '<div class="ecell"></div>';
-    b.innerHTML=`<div id="battleHud"><span class="zlabel" style="position:static">⚔ 전투 화면 <span style="opacity:.6">(유닛을 끌어서 진형 배치 · 같은 기물 3개 = 합성 · F = 전투 시작)</span></span><span class="zlabel" style="position:static" id="battleCount"></span></div>
+    b.innerHTML=`<div id="battleHud"><span class="zlabel" style="position:static">⚔ 전투 화면 <span style="opacity:.6">(유닛을 끌어서 진형 배치 · 같은 유닛 3개 = 전직 · F = 전투 시작)</span></span><span class="zlabel" style="position:static" id="battleCount"></span></div>
       <div class="stage"><div class="field">
         <button id="bFight" disabled>⚔ 전투 시작</button>
         <div id="allyGrid" style="--cols:${COLS};--rows:${ROWS}">${cells}</div>
