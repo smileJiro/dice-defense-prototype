@@ -43,7 +43,7 @@
 .cf.stun::after{content:'💫';position:absolute;left:50%;top:-24px;transform:translateX(-50%);font-size:16px;animation:cfStun .8s linear infinite}
 @keyframes cfStun{0%{transform:translateX(-50%) rotate(0)}100%{transform:translateX(-50%) rotate(360deg)}}
 /* 어빌리티 이름 (발동할 때 머리 위로) */
-.cf .abil{position:absolute;left:50%;bottom:100%;margin-bottom:10px;transform:translateX(-50%);white-space:nowrap;font:800 12px/1 sans-serif;color:#fff;padding:3px 7px;border-radius:7px;
+.cf .abil{position:absolute;left:50%;bottom:100%;margin-bottom:10px;transform:translateX(-50%);white-space:nowrap;font:800 18px/1 sans-serif;color:#fff;padding:5px 10px;border-radius:9px;
   background:rgba(20,30,50,.9);border:1px solid #7cc4ff;box-shadow:0 0 10px rgba(124,196,255,.6);pointer-events:none;animation:cfAbil 1.1s ease-out forwards;z-index:5}
 .cf.enemy .abil{border-color:#ff8a80;box-shadow:0 0 10px rgba(255,120,110,.6)}
 @keyframes cfAbil{0%{opacity:0;transform:translate(-50%,6px) scale(.8)}15%{opacity:1;transform:translate(-50%,0) scale(1.08)}75%{opacity:1}100%{opacity:0;transform:translate(-50%,-10px)}}

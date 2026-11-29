@@ -62,7 +62,7 @@
 @keyframes buLand{0%{transform:scale(.3);opacity:0}60%{transform:scale(1.15);opacity:1}100%{transform:scale(1)}}
 .flyUnit{position:fixed;z-index:60;width:44px;height:44px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:22px;background:#fff;color:#111;box-shadow:0 0 24px rgba(255,255,255,.8);pointer-events:none;transition:transform .55s cubic-bezier(.4,0,.2,1),opacity .55s}
 .mergeFly{position:fixed;z-index:61;pointer-events:none;transition:transform .38s cubic-bezier(.6,0,.9,.4),opacity .38s}
-.mergeStar{position:absolute;z-index:8;pointer-events:none;font-weight:900;font-size:22px;color:#ffd84a;text-shadow:0 0 10px #ffd84a,0 2px 0 #000;transform:translate(-50%,-50%);animation:mergeStar 1s ease-out forwards}
+.mergeStar{position:absolute;z-index:8;pointer-events:none;font-weight:900;font-size:33px;color:#ffd84a;text-shadow:0 0 10px #ffd84a,0 2px 0 #000;transform:translate(-50%,-50%);animation:mergeStar 1s ease-out forwards}
 @keyframes mergeStar{0%{opacity:0;transform:translate(-50%,-50%) scale(.4)}25%{opacity:1;transform:translate(-50%,-90%) scale(1.3)}100%{opacity:0;transform:translate(-50%,-160%) scale(1)}}
 #battleHud{position:absolute;left:16px;right:16px;top:10px;display:flex;justify-content:space-between;pointer-events:none}`);
 
