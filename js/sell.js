@@ -14,7 +14,7 @@
 #sellZone{position:absolute;left:14px;bottom:14px;z-index:7;width:150px;height:96px;border-radius:14px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;
   background:rgba(40,20,14,.88);border:2px dashed #e0a24a;color:#ffd27a;font-weight:800;font-size:15px;box-shadow:0 8px 24px rgba(0,0,0,.5);
   opacity:0;transform:translateY(16px) scale(.9);pointer-events:none;transition:opacity .15s,transform .15s,background .12s}
-#sellZone small{font-size:12px;color:#e8c89a;font-weight:600}
+#sellZone small{font-size:16px;color:#e8c89a;font-weight:600}
 #sellZone b{font-size:22px;color:#ffd84a}
 body.unitDragging #sellZone{opacity:1;transform:none;pointer-events:auto}
 #sellZone.over{background:rgba(120,60,20,.95);border-style:solid;border-color:#ffd84a;transform:scale(1.06)}

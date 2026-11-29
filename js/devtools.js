@@ -50,7 +50,7 @@
 #devToast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:61;padding:10px 20px;border-radius:12px;background:rgba(40,24,8,.95);border:1px solid #ff9f43;color:#ffd9b0;font-size:18px;font-weight:700;opacity:0;pointer-events:none}
 #devToast.show{animation:devToast 1.8s ease-out}
 @keyframes devToast{0%{opacity:0;transform:translate(-50%,10px)}10%{opacity:1;transform:translateX(-50%)}80%{opacity:1}100%{opacity:0}}
-#devBadge{position:fixed;left:12px;bottom:10px;z-index:59;font-size:13px;color:#ffbf7a;opacity:.65;pointer-events:none}`);
+#devBadge{position:fixed;left:12px;bottom:10px;z-index:59;font-size:17px;color:#ffbf7a;opacity:.65;pointer-events:none}`);
 
   // ---------------- 도우미 ----------------
   const sleep=ms=>new Promise(r=>setTimeout(r,ms));

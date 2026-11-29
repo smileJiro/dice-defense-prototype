@@ -81,7 +81,9 @@
   function resize(){
     if(!G.renderer) return;
     // 높이: 페이지 CSS가 #tray 높이를 정해 두면 그 값, 아니면 기본 TRAY_PX
-    const w=$('trayWrap').clientWidth, h=$('tray').clientHeight||TRAY_PX; G.renderer.setSize(w,h,false); G.cam.aspect=w/h; G.cam.updateProjectionMatrix();
+    const w=$('trayWrap').clientWidth, h=$('tray').clientHeight||TRAY_PX;
+    G.renderer.setPixelRatio(App.clamp((devicePixelRatio||1)*App.uiZ(), 0.5, 2)); // 화면 배율(zoom)까지 곱해 실제 화면 픽셀과 맞춤 → 확대해도 흐리지 않고, 축소하면 덜 그림
+    G.renderer.setSize(w,h,false); G.cam.aspect=w/h; G.cam.updateProjectionMatrix();
     // 높이 던진 주사위가 화면 밖으로 덜 나가도록 조금 멀리, 약간 위를 바라봄
     const a=56*Math.PI/180, hf=Math.atan(Math.tan(G.cam.fov*Math.PI/360)*G.cam.aspect), d=Math.max(11,(TRAY_W/2+0.6)/Math.tan(hf)+TRAY_D*0.5);
     G.cam.position.set(0,d*Math.sin(a),d*Math.cos(a)); G.cam.lookAt(0,0.9,-0.2);

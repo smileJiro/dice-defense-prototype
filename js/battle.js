@@ -30,7 +30,7 @@
 /* 하나의 그리드: 칸은 정사각형, 영역(.field)의 가로·세로 중 빠듯한 쪽에 맞춰 칸 크기가 정해지고 가운데 정렬 */
 #battle .field{position:absolute;top:56px;bottom:14px;left:16px;right:16px;display:flex;align-items:center;justify-content:center;container-type:size}
 #battle .zlabel{position:absolute;top:12px;font-size:11px;letter-spacing:1px;color:var(--muted)}
-#bFight{position:absolute;left:50%;top:-46px;transform:translateX(-50%);z-index:3;white-space:nowrap;padding:10px 22px;font-size:15px;font-weight:800;background:linear-gradient(#c2453d,#9c2f29);border-color:#e0675f;color:#fff;border-radius:10px}
+#bFight{position:absolute;left:50%;top:-46px;transform:translateX(-50%);z-index:3;white-space:nowrap;padding:10px 22px;font-size:20px;font-weight:800;background:linear-gradient(#c2453d,#9c2f29);border-color:#e0675f;color:#fff;border-radius:10px}
 #allyGrid{--cell:min(100cqh / var(--rows), 100cqw / var(--cols));width:calc(var(--cell) * var(--cols));height:calc(var(--cell) * var(--rows));display:grid;grid-template-columns:repeat(var(--cols),1fr);grid-template-rows:repeat(var(--rows),1fr);gap:4px;touch-action:none}
 #allyGrid .slot,#allyGrid .ecell{border-radius:8px;transition:background .12s,box-shadow .12s}
 /* 그리드는 한 가지 색. 유닛을 끄는 동안에만 놓을 수 있는 칸(왼쪽 아군 배치 열)을 밝게 표시 */

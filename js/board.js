@@ -81,12 +81,12 @@
 .cell.hasMod{box-shadow:inset 0 0 0 2px var(--mc,#ffd84a)}
 .cell.cellPop{animation:cellPop .5s cubic-bezier(.2,1.6,.4,1)}
 @keyframes cellPop{0%{transform:scale(.6);background:#fff;color:#111}100%{transform:scale(1)}}
-.hdr{position:absolute;font-size:${C>=80?14:12}px;font-weight:700;text-align:center;border-radius:6px;transition:background .15s,color .15s;color:#6f7a8b}
+.hdr{position:absolute;font-size:${C>=80?19:12}px;font-weight:700;text-align:center;border-radius:6px;transition:background .15s,color .15s;color:#6f7a8b}
 .colHdr{top:${geo.OY-30}px;width:${C}px;height:24px;line-height:24px}
 .rowHdr{left:${geo.OX-40}px;height:${C}px;line-height:${C}px;width:34px}
-.legend{display:flex;gap:12px;margin-top:12px;flex-wrap:wrap;font-size:12px;color:#8f9aab}
+.legend{display:flex;gap:14px;margin-top:12px;flex-wrap:wrap;font-size:17px;color:#8f9aab}
 .legend span{display:flex;align-items:center;gap:4px}
-.legend b{font-size:15px;color:#c3ccd9}`);
+.legend b{font-size:20px;color:#c3ccd9}`);
   }
   const elOf=(r,c)=>$(`c${r}_${c}`);
   function paintCell(r,c){ // 칸 하나 그리기 (속성 배지 포함). 연출 클래스는 건드리지 않음

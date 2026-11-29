@@ -13,9 +13,9 @@ body{margin:0;background:radial-gradient(1400px 700px at 30% -20%,#1a2433 0%,var
 button{background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:8px 12px;cursor:pointer;font:inherit}
 button:disabled{opacity:.4;cursor:not-allowed}
 .card{background:linear-gradient(180deg,#18202a,#131921);border:1px solid var(--line);border-radius:14px;padding:12px;box-shadow:0 8px 24px rgba(0,0,0,.3)}
-.card h3{margin:0 0 6px;font-size:12px;letter-spacing:.5px;color:#aeb8c6;display:flex;align-items:center;gap:6px}
+.card h3{margin:0 0 6px;font-size:17px;letter-spacing:.5px;color:#aeb8c6;display:flex;align-items:center;gap:6px}
 /* 상단 바 */
-#top{height:48px;flex:0 0 48px;display:flex;align-items:center;gap:10px;padding:0 16px;background:rgba(14,19,26,.92);border-bottom:1px solid var(--line)}
+#top{height:56px;flex:0 0 56px;font-size:17px;display:flex;align-items:center;gap:10px;padding:0 16px;background:rgba(14,19,26,.92);border-bottom:1px solid var(--line)}
 #top .brand{font-weight:900;letter-spacing:2px;margin-right:8px}
 #top .pill{display:flex;align-items:baseline;gap:6px;background:var(--panel2);border:1px solid var(--line);border-radius:999px;padding:3px 12px;white-space:nowrap}
 #top .pill .k{font-size:11px;color:var(--muted)} #top .pill b{font-size:15px}
@@ -51,13 +51,13 @@ button:disabled{opacity:.4;cursor:not-allowed}
 #diceCard #controls,#diceCard #enhSlot{display:flex;min-height:0}
 #diceCard #controls .btns{margin:0;flex:1;display:flex}
 #diceCard #bRoll{flex:1;font-size:17px;line-height:1.4;padding:10px;white-space:normal}
-#diceCard #bRoll small{display:block;margin-top:4px}
+#diceCard #bRoll small{display:block;margin-top:4px;font-size:17px}
 #diceCard #enhBox{margin:0;flex:1;display:flex;padding:0;border:0;background:none}
 #diceCard #enhBox .head{flex:1;display:flex;align-items:stretch}
 #diceCard #bEnh{flex:1;font-size:16px;line-height:1.4;padding:10px;white-space:normal;border-radius:10px}
-#diceCard #bEnh small{display:block;margin-top:4px}
+#diceCard #bEnh small{display:block;margin-top:4px;font-size:17px}
 #diceCard #enhFaces{display:none} /* 강화 6면 목록은 빼고, 충전되면 소환 보드 색이 바뀌는 것으로 표시 */
-/* 게임 정보 HUD (전투 화면 위쪽): 가운데 스테이지, 오른쪽 기지·골드. 화면 배율(약 0.67배)을 고려해 크게 */
+/* 게임 정보 HUD (전투 화면 위쪽): 가운데 스테이지, 오른쪽 기지·골드. 화면 배율(1080p에서 약 0.74배)을 고려해 크게 */
 #battleWrap #battleHud{display:none} /* (예전 안내 문구 줄 — HUD로 대체) */
 #hud{position:absolute;left:0;right:0;top:10px;z-index:6;display:flex;justify-content:center;pointer-events:none}
 #hud .hStage{display:flex;align-items:baseline;gap:8px;padding:8px 26px 10px;border-radius:0 0 18px 18px;background:linear-gradient(rgba(10,14,20,.9),rgba(10,14,20,.72));border:1px solid #3a4658;border-top:0;box-shadow:0 8px 24px rgba(0,0,0,.45)}
@@ -65,6 +65,9 @@ button:disabled{opacity:.4;cursor:not-allowed}
 #hud .hStage b{font-size:46px;line-height:1;color:#fff;font-weight:900}
 #hud .hStage .of{font-size:22px;color:#8fa0b8;font-weight:700}
 #hud .hStage .nm{font-size:20px;color:#ffd27a;font-weight:700;margin-left:6px}
+/* 창이 좁아 전투 화면 폭이 줄면(가운데 스테이지가 오른쪽 기지·골드와 겹침) 스테이지를 왼쪽(소리 버튼 옆)으로 */
+#battleWrap{container:bw / inline-size}
+@container bw (max-width:1400px){ #hud{justify-content:flex-start;padding-left:100px} }
 #hud .hRight{position:absolute;right:16px;top:0;display:flex;flex-direction:column;align-items:flex-end;gap:8px}
 #hud .hPill{display:flex;align-items:center;gap:10px;min-width:170px;justify-content:flex-end;padding:8px 18px;border-radius:14px;background:rgba(10,14,20,.86);border:1px solid #3a4658;box-shadow:0 6px 18px rgba(0,0,0,.4)}
 #hud .hPill .ico{font-size:28px}
@@ -73,9 +76,9 @@ button:disabled{opacity:.4;cursor:not-allowed}
 #hud .hPill.base b{color:#ff8a8a} #hud .hPill.gold b{color:var(--gold)}
 #hud .hPill.bump b{transform:scale(1.3)}
 #hud .hPill.short{animation:goldShort .45s}
-#hud .hCost{font-size:15px;color:#c3ccd9;background:rgba(10,14,20,.7);padding:4px 10px;border-radius:8px}
+#hud .hCost{font-size:18px;color:#c3ccd9;background:rgba(10,14,20,.7);padding:4px 10px;border-radius:8px}
 /* 설정 서랍 */
-/* 설정 패널: 화면 배율(약 0.67배)을 고려해 글씨를 크게. 탭으로 나누고 묶음(카드)별로 정리 */
+/* 설정 패널: 화면 배율(1080p에서 약 0.74배)을 고려해 글씨를 크게. 탭으로 나누고 묶음(카드)별로 정리 */
 #drawerBack{position:fixed;inset:0;z-index:49;background:rgba(0,0,0,.45);opacity:0;pointer-events:none;transition:opacity .2s}
 #drawerBack.open{opacity:1;pointer-events:auto}
 #drawer{position:fixed;top:0;right:0;bottom:0;width:720px;max-width:calc(100vw / var(--uiz,1));display:flex;flex-direction:column;background:#121820;border-left:1px solid #3a4658;box-shadow:-20px 0 50px rgba(0,0,0,.5);transform:translateX(102%);transition:transform .22s;z-index:50;font-size:19px}
