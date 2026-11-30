@@ -27,7 +27,7 @@
  *   (abilities.js) combat:ability {src, ability} · combat:skillfx {…}
  *  제공: App.combat = { start(setup?), stop(), running(), fighters(), speed(), cfg, _step(dt), occupied(c,r), seed(),
  *                       create({emit}) → 엔진 인스턴스 { start(setup), step(dt), stop(), running(), fighters(), state() }, liveSetup() }
- *   setup = { dims:{cols, rows, ally}, allies:[{type, job, tier, enh, slot | c,r, abilities?, uid?}], enemies:[{k, col, row, w, scale, stats?, noEnter?, abilities?}], seed? }
+ *   setup = { dims:{cols, rows, ally}, allies:[{type, job, tier, enh, slot | c,r, abilities?, uid?}], enemies:[{k, col, row, w, scale, hpMul?, atkMul?, stats?, noEnter?, abilities?}], seed? }
  *           (enemies의 stats·noEnter는 실험용 — 허수아비 같은 고정 상대)
  *           (생략하면 지금 게임 화면의 진형·적 배치 = liveSetup())
  *  필요: App.stats(능력치) · App.units(직업·적 정의) · App.Rng(rng.js) / 있으면 사용: App.battle · App.enemies.placed() · App.abilities(어빌리티) */
@@ -82,7 +82,7 @@
     function build(setup){
       const d=setup.dims, fs=[];
       for(const u of (setup.allies||[])){
-        const s0=App.stats.ally(u), J=App.units.job(u.job || u.type); if(!s0 || !J) continue;
+        const s0=App.stats.ally(u, {team:setup.allies}), J=App.units.job(u.job || u.type); if(!s0 || !J) continue;
         const s=u.statsOverride ? {...s0, ...u.statsOverride} : s0; // 실험용 능력치 덮어쓰기 (예: 최대 마나 측정)
         const cell = u.slot!=null ? {c:u.slot%d.ally, r:Math.floor(u.slot/d.ally), w:1} : {c:u.c, r:u.r, w:1};
         const ids = u.abilityIds ? u.abilityIds() : (u.abilities || J.abilities);
@@ -92,7 +92,7 @@
       const shift=(d.cols-d.ally)+cfg.enterGap;
       for(const p of (setup.enemies||[])){
         const E=App.units.enemy(p.k), s0=p.stats ? {...p.stats} : App.stats.enemy(p.k); if(!s0 || !E) continue; // p.stats: 실험용 능력치 덮어쓰기 (예: 허수아비)
-        const sc=p.scale||1, s={...s0, hp:s0.hp*sc, atk:s0.atk*sc}; // 스테이지 배율 (enemies.js LEVELS의 scale)
+        const sc=p.scale||1, s={...s0, hp:s0.hp*sc*(p.hpMul||1), atk:s0.atk*sc*(p.atkMul||1)}; // 스테이지 배율 (enemies.js LEVELS의 scale)
         const f=new Fighter('enemy', s, {c:p.col, r:p.row, w:p.w||E.w}, {k:p.k, name:E.name, epic:E.epic}, E, p.abilities);
         if(p.noEnter) fs.push(f); else { f.entering=true; f.enterX=f.x; f.x+=shift; fs.push(f); } // noEnter: 처음부터 자리에 (실험용)
       }

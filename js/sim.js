@@ -54,7 +54,7 @@
       enemies=[]; const used=new Set();
       for(const [k,c,r] of L.units){ const E=App.units.enemy(k); if(!E) continue; if(c<0||r<0||c+E.w>ew||r+E.h>dims.rows) continue;
         const cells=[]; for(let y=r;y<r+E.h;y++) for(let x=c;x<c+E.w;x++) cells.push(y*ew+x); if(cells.some(x=>used.has(x))) continue; cells.forEach(x=>used.add(x));
-        enemies.push({k, col:dims.ally+c, row:r, w:E.w, h:E.h, scale:(o.scale||1)*(L.scale||1)}); } }
+        enemies.push({k, col:dims.ally+c, row:r, w:E.w, h:E.h, scale:(o.scale||1)*(L.scale||1), hpMul:L.hpMul||1, atkMul:L.atkMul||1}); } }
     return { dims, allies, enemies:enemies||[], seed:o.seed };
   }
 
