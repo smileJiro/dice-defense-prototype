@@ -16,7 +16,7 @@
   function cfg(){
     const G=App.game || {};
     return { cost:(G.COST && G.COST.summon) || 3, startGold:10, stageGold:(G.STAGE_GOLD)||10, baseHp:20, skipGold:3, relicSkipGold:8, layout:(G.ROUND_LAYOUT)||['battle','battle','battle','shop','battle','battle','boss'],
-      levels:App.enemies.LEVELS.map((L,i)=>i), dims:(App.battle && App.battle.dims()) || {cols:8, rows:5, ally:5}, reshuffle:App.deck.RESHUFFLE_AT };
+      levels:App.enemies.LEVELS.map((L,i)=>i), dims:(App.battle && App.battle.dims()) || {cols:11, rows:5, ally:11}, reshuffle:App.deck.RESHUFFLE_AT };
   }
 
   // ---- 덱 (보드 + 소진 상태) ----
@@ -59,12 +59,13 @@
     const score=k=>units.filter(u=>u.type===type && u.job===k && u.tier===tier).length;
     const best=Math.max(...ks.map(score)), tied=ks.filter(k=>score(k)===best); return tied[rng.int(tied.length)];
   }
+  // 반환: 자동 판매된 골드 (자리가 없을 때 — 필드 상한 + 대기석이 가득) · 아니면 0
   function spawn(units, type, tier, enh, rng, max){
-    if(units.length>=max) return false;
+    if(units.length>=max) return App.sell ? App.sell.priceOf({tier:Math.min(3,tier), awk:Math.max(0,tier-3)}) : 1;
     let job=null;
     const awk=Math.max(0, tier-3); tier=Math.min(3, tier); // (단계 4·5 = 3차 각성)
     if(tier>=2) job=chooseJob(units, type, null, 2, rng); if(tier>=3) job=chooseJob(units, type, job, 3, rng);
-    units.push({type, job, tier, awk, enh:[...enh]}); merge(units, rng); return true;
+    units.push({type, job, tier, awk, enh:[...enh]}); merge(units, rng); return 0;
   }
   function merge(units, rng){
     for(let again=true; again;){
@@ -77,10 +78,12 @@
         again=true; break; }
     }
   }
-  function place(units, dims){
-    const rows=[...Array(dims.rows).keys()].sort((a,b)=>Math.abs(a-(dims.rows-1)/2)-Math.abs(b-(dims.rows-1)/2));
-    const slots=[]; for(let c=dims.ally-1;c>=0;c--) for(const r of rows) slots.push(r*dims.ally+c);
-    const sorted=[...units].sort((a,b)=>ORDER.indexOf(a.type)-ORDER.indexOf(b.type) || b.tier-a.tier || (b.awk||0)-(a.awk||0));
+  const level=u=>(u.awk ? 3+u.awk : u.tier);
+  // 필드에 낼 유닛 = 단계 높은 순으로 cap기 (나머지는 대기석 — 전투에 안 나감), 배치는 직군 순서대로 앞열부터
+  function place(units, dims, cap){
+    const slots=App.battle && App.battle.deployOrder ? App.battle.deployOrder(dims) : (()=>{ const rows=[...Array(dims.rows).keys()].sort((a,b)=>Math.abs(a-(dims.rows-1)/2)-Math.abs(b-(dims.rows-1)/2)); const o=[]; for(let c=dims.ally-1;c>=0;c--) for(const r of rows) o.push(r*dims.ally+c); return o; })(); // (게임과 같은 자동 배치 순서)
+    const pick=[...units].sort((a,b)=>level(b)-level(a)).slice(0, cap ?? units.length);
+    const sorted=pick.sort((a,b)=>ORDER.indexOf(a.type)-ORDER.indexOf(b.type) || b.tier-a.tier || (b.awk||0)-(a.awk||0));
     return sorted.map((u,i)=>({job:u.job||u.type, tier:u.tier, awk:u.awk||0, enh:u.enh, slot:slots[i]}));
   }
 
@@ -126,25 +129,33 @@
     try{ return teamsRaw(o); } finally { if(App.relics) App.relics.mute(false); }
   }
   function teamsRaw(o){
-    const C=cfg(), runs=o.runs||100, base=o.seed||11000, strategy=o.strategy||'focus', out=C.levels.map(()=>[]), max=C.dims.ally*C.dims.rows;
-    const st={ summons:0, cells:0, worth:0, cycles:0, worthHist:{}, end:{1:0,2:0,3:0}, units:0, picks:{} };
+    const C=cfg(), runs=o.runs||100, base=o.seed||11000, strategy=o.strategy||'focus', out=C.levels.map(()=>[]), slotsN=C.dims.ally*C.dims.rows;
+    // 필드 상한(라운드별) + 대기석 — 게임과 같은 규칙 (docs/design/09-bench-cap.md). o.noCap = 예전처럼 25칸 전부
+    const CAPS=o.noCap ? [slotsN,slotsN,slotsN] : ((App.game && App.game.FIELD_CAP) || [6,8,10]), BENCH=o.noCap ? 0 : (o.bench ?? ((App.battle && App.battle.BENCH) || 8));
+    const st={ summons:0, cells:0, worth:0, cycles:0, worthHist:{}, end:{1:0,2:0,3:0}, units:0, picks:{}, made:0, sold:0, soldGold:0, manualSold:0, field:C.levels.map(()=>0), bench:C.levels.map(()=>0), awk:0 };
     for(let s=0;s<runs;s++){
       const rng=App.Rng.create(base+s), deck=new Deck(rng), units=[]; let gold=C.startGold, lv=0;
       const main=o.main || ORDER[rng.int(4)];
       for(let r=1;r<=3;r++) for(const type of C.layout){
         if(type==='shop'){ continue; } // (상점은 쓰지 않음 — 굴림은 전투 스테이지 준비 때)
-        while(gold>=C.cost && units.length<max){ gold-=C.cost; const x=deck.roll(); gold+=x.gold;
+        const cap=Math.min(slotsN, CAPS[r-1]), max=Math.min(slotsN+BENCH, cap+BENCH);
+        // 자리가 가득이면 짝 없는 가장 약한 유닛을 팔아 자리를 만든 뒤 굴림 (사람도 그렇게 함 — 짝이 있는 재료는 남김)
+        const keyOf=u=>u.type+'|'+(u.job||'')+'|'+u.tier+'|'+(u.awk||0);
+        const sellJunk=()=>{ const cnt={}; units.forEach(u=>cnt[keyOf(u)]=(cnt[keyOf(u)]||0)+1); const junk=units.filter(u=>cnt[keyOf(u)]<2 && level(u)<=2).sort((a,b)=>level(a)-level(b))[0]; if(!junk) return false;
+          units.splice(units.indexOf(junk),1); const p=App.sell ? App.sell.priceOf(junk) : 1; gold+=p; st.manualSold++; return true; };
+        while(gold>=C.cost && (units.length<max || sellJunk())){ gold-=C.cost; const x=deck.roll(); gold+=x.gold;
           st.summons++; st.cells+=x.n; st.worth+=x.worth; st.worthHist[x.worth]=(st.worthHist[x.worth]||0)+1;
-          for(const t of x.tiers) if(!spawn(units, x.type, t, x.enh, rng, max)) break; }
-        out[lv].push(place(units, C.dims)); lv++;
+          for(const t of x.tiers){ st.made++; const sold=spawn(units, x.type, t, x.enh, rng, max); if(sold){ st.sold++; st.soldGold+=sold; gold+=sold; } } }
+        out[lv].push(place(units, C.dims, cap)); st.field[lv]+=Math.min(cap, units.length); st.bench[lv]+=Math.max(0, units.length-cap); lv++;
         gold+=C.stageGold;
         if(type==='boss'){ gold+=C.relicSkipGold; continue; } // 보스 뒤 보상은 유물 고르기 — 봇은 유물을 쓰지 않으므로 건너뛰기 골드
         const p=draft(deck, strategy, main, rng); st.picks[p]=(st.picks[p]||0)+1; if(p==='skip') gold+=C.skipGold;
       }
-      st.cycles+=deck.cycles; units.forEach(u=>st.end[u.tier]++); st.units+=units.length;
+      st.cycles+=deck.cycles; units.forEach(u=>{ st.end[u.tier]++; if(u.awk) st.awk++; }); st.units+=units.length;
     }
     return { teams:out, stats:{ runs, strategy, perStageSummons:st.summons/runs/18, avgChain:st.cells/st.summons, avgWorth:st.worth/st.summons, cyclesPerRun:st.cycles/runs,
-      endUnits:st.units/runs, endTiers:{1:st.end[1]/runs, 2:st.end[2]/runs, 3:st.end[3]/runs}, worthHist:st.worthHist, picks:st.picks } };
+      endUnits:st.units/runs, endTiers:{1:st.end[1]/runs, 2:st.end[2]/runs, 3:st.end[3]/runs}, endAwakened:st.awk/runs, worthHist:st.worthHist, picks:st.picks,
+      autosoldPct:st.made ? st.sold/st.made : 0, manualSoldPerRun:st.manualSold/runs, autosoldGoldPerRun:st.soldGold/runs, fieldByLevel:st.field.map(x=>+(x/runs).toFixed(1)), benchByLevel:st.bench.map(x=>+(x/runs).toFixed(1)) } };
   }
   // 판 결과: 레벨별 승률(기지 체력과 상관없이 모두 싸움) · 완주율(기지 체력 규칙 적용) · 전투 시간
   function play(o={}){
