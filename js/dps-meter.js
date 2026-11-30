@@ -13,7 +13,7 @@
   try{ open=localStorage.getItem('coordDice.dpsOpen')==='1'; tab=localStorage.getItem('coordDice.dpsTab')||tab; }catch(e){}
 
   App.injectCSS(`
-#bDps{position:absolute;right:16px;top:196px;z-index:7;font-size:20px;font-weight:800;padding:10px 18px;border-radius:12px;background:rgba(10,14,20,.88);border:1px solid #3a4658;box-shadow:0 6px 18px rgba(0,0,0,.4)}
+#bDps{position:relative;pointer-events:auto;z-index:7;font-size:20px;font-weight:800;padding:10px 18px;border-radius:12px;background:rgba(10,14,20,.88);border:1px solid #3a4658;box-shadow:0 6px 18px rgba(0,0,0,.4)}
 #bDps.on{background:#2a3446;border-color:#8fb4ff;color:#fff}
 #dps{position:absolute;right:16px;top:252px;z-index:7;width:440px;max-height:calc(100% - 270px);display:flex;flex-direction:column;border-radius:16px;background:rgba(12,16,23,.94);border:1px solid #3a4658;box-shadow:0 14px 36px rgba(0,0,0,.55);
   transform-origin:top right;transition:transform .18s,opacity .18s;opacity:0;transform:scale(.92) translateY(-8px);pointer-events:none}
@@ -55,7 +55,11 @@
         <div class="bar"><i style="width:${(r[tab]/max*100).toFixed(1)}%"></i></div></div></div>`; }).join('')
       : `<div class="empty">전투를 시작하면 유닛별 ${T.name}이 집계돼요</div>`;
   }
-  function setOpen(v){ open=v; try{ localStorage.setItem('coordDice.dpsOpen', v?'1':'0'); }catch(e){} const b=$('bDps'), p=$('dps'); if(b) b.classList.toggle('on', v); if(p) p.classList.toggle('on', v); render(); }
+  // 딜량 버튼은 HUD 오른쪽 기둥(기지 · 골드 · 비용 · 유물 줄)의 맨 아래에 붙고, 지표 창은 버튼 바로 아래 — 유물이 늘어도 겹치지 않음
+  function place(){ const b=$('bDps'), p=$('dps'), w=$('battleWrap'), host=document.querySelector('#hud .hRight'); if(!b || !p || !w) return;
+    if(host && host.lastElementChild!==b) host.appendChild(b);
+    const br=b.getBoundingClientRect(), wr=w.getBoundingClientRect(); p.style.top=App.local(br.bottom-wr.top+8)+'px'; p.style.maxHeight=`calc(100% - ${App.local(br.bottom-wr.top+24)}px)`; }
+  function setOpen(v){ open=v; place(); try{ localStorage.setItem('coordDice.dpsOpen', v?'1':'0'); }catch(e){} const b=$('bDps'), p=$('dps'); if(b) b.classList.toggle('on', v); if(p) p.classList.toggle('on', v); render(); }
   App.dpsMeter={ open:setOpen };
 
   App.on('combat:start', ({fighters})=>{
@@ -72,11 +76,13 @@
 
   App.onBoot(()=>{
     const w=$('battleWrap'); if(!w) return;
-    w.insertAdjacentHTML('beforeend', `<button id="bDps" title="유닛 딜량 지표 펼치기/접기 (D)">📊 딜량</button>
-      <div id="dps"><div class="dTab">${TABS.map(t=>`<button data-k="${t.k}">${t.name}</button>`).join('')}</div><div class="dSum"></div><div class="dRows"></div></div>`);
+    const host=document.querySelector('#hud .hRight')||w;
+    host.insertAdjacentHTML('beforeend', `<button id="bDps" title="유닛 딜량 지표 펼치기/접기 (D)">📊 딜량</button>`);
+    w.insertAdjacentHTML('beforeend', `<div id="dps"><div class="dTab">${TABS.map(t=>`<button data-k="${t.k}">${t.name}</button>`).join('')}</div><div class="dSum"></div><div class="dRows"></div></div>`);
     $('bDps').onclick=e=>{ e.currentTarget.blur(); setOpen(!open); };
     $('dps').querySelectorAll('.dTab button').forEach(b=>b.onclick=()=>{ tab=b.dataset.k; try{ localStorage.setItem('coordDice.dpsTab', tab); }catch(e){} render(); });
     addEventListener('keydown', e=>{ if((e.key==='d'||e.key==='D') && !e.repeat && !/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)) setOpen(!open); });
     setOpen(open);
   });
+  ['relic:added','game:run','ui:scale'].forEach(ev=>App.on(ev, ()=>setTimeout(place, 0))); addEventListener('resize', ()=>setTimeout(place, 0));
 })();

@@ -12,7 +12,7 @@
   const curT   = App.setting({key:'curT',    label:'커서 반응 시간', unit:'ms', hint:'커서가 다음 칸으로 미끄러지는 시간 (0 = 즉시)', group:'주사위', min:0,  max:400, step:10, def:70, numMax:2000});
   const randPct= App.setting({key:'randPct', label:'랜덤 커서 구간', unit:'%', hint:'회전이 처음 속도의 이 % 이상인 동안은 커서가 무작위로 움직임', group:'주사위', min:0,  max:100, step:5,  def:30, numMax:100});
   const randMs = App.setting({key:'randMs',  label:'랜덤 이동 간격', unit:'ms', hint:'무작위 구간에서 커서가 칸을 옮기는 간격', group:'주사위', min:20, max:300, step:10, def:70, numMax:2000});
-  const S={live:[null,null], done:[null,null], rolling:[false,false], real:[false,false], next:[0,0]};
+  const S={live:[null,null], done:[null,null], rolling:[false,false], real:[false,false], next:[0,0], moved:null}; // moved: 결과 칸이 주사위 칸과 다를 때 {r, c, from, why}
 
   App.injectCSS(`
 #board.live .cell{opacity:.32}
@@ -21,6 +21,12 @@
 .cell.colLive{background:var(--colcD);color:var(--colcL)}
 .cell.cross{background:#ffffff!important;color:#1a1a1a!important;opacity:1!important;transform:scale(1.12);z-index:4;box-shadow:0 0 0 3px #fff,0 0 26px 6px rgba(255,255,255,.7);transition:background .3s,box-shadow .3s,transform .15s}
 .cell.cross small{color:#555}
+/* 결과 칸이 옮겨졌을 때 (미끄러짐 · 유물): 주사위 칸은 점선, 화살표가 실제 칸을 가리킴 */
+.cell.crossFrom{outline:3px dashed #8fb4ff;outline-offset:-6px}
+.slideArrow{position:absolute;z-index:8;height:6px;border-radius:3px;background:linear-gradient(90deg,rgba(143,180,255,.2),#8fb4ff);transform-origin:0 50%;pointer-events:none;box-shadow:0 0 10px #8fb4ff;animation:slideIn .35s ease-out both}
+.slideArrow::after{content:'';position:absolute;right:-12px;top:50%;transform:translateY(-50%);border:9px solid transparent;border-left:14px solid #8fb4ff;border-right:0}
+.slideArrow span{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);white-space:nowrap;font-size:17px;font-weight:800;color:#dbe8ff;background:rgba(14,19,26,.92);border:1px solid #8fb4ff;border-radius:8px;padding:2px 8px}
+ slideIn{from{opacity:0;clip-path:inset(0 100% 0 0)}to{opacity:1;clip-path:inset(0 0 0 0)}}
 .cell.hit{animation:curHit .8s}
 @keyframes curHit{0%{transform:scale(1.5);box-shadow:0 0 0 4px #fff,0 0 50px 16px #ffffff}100%{transform:scale(1.12)}}
 .colHdr.on{background:var(--colc);color:#1a1a1a}
@@ -66,7 +72,10 @@
     document.querySelectorAll('.hdr').forEach(e=>e.classList.remove('on'));
     if(rv) $('rh'+rv).classList.add('on'); if(cv) $('ch'+cv).classList.add('on');
     for(let i=0;i<App.board.N;i++){ if(rv) App.board.el(rv-1,i).classList.add('rowLive'); if(cv) App.board.el(i,cv-1).classList.add('colLive'); }
-    if(rv && cv) App.board.el(rv-1,cv-1).classList.add('cross');
+    document.querySelectorAll('.cell.crossFrom').forEach(e=>e.classList.remove('crossFrom'));
+    const mv=S.moved && rv===S.moved.from.r && cv===S.moved.from.c ? S.moved : null; // (같은 회차의 주사위일 때만)
+    if(mv){ App.board.el(mv.r-1,mv.c-1).classList.add('cross'); App.board.el(rv-1,cv-1).classList.add('crossFrom'); }
+    else if(rv && cv) App.board.el(rv-1,cv-1).classList.add('cross');
   }
   const applyCurT=()=>document.documentElement.style.setProperty('--curT', curT()+'ms');
 
@@ -86,8 +95,19 @@
     document.querySelectorAll('.cell.hit').forEach(e=>e.classList.remove('hit'));
     draw();
   });
-  App.on('result', ({r,c})=>{ App.fxHold(App.TIMING.select+150); const el=App.board.el(r-1,c-1); el.classList.remove('hit'); void el.offsetWidth; el.classList.add('hit'); });
-  App.on('board:changed', ()=>{ S.live=[null,null]; S.done=[null,null]; S.rolling=[false,false]; draw(); });
+  // 결과 칸: 주사위 칸에서 옮겨졌으면(소진 노드 미끄러짐 · 사냥꾼의 눈) 선택 표시를 실제 칸으로 옮기고 화살표 + 이유
+  function arrow(from, to, why){
+    document.querySelectorAll('.slideArrow').forEach(e=>e.remove());
+    const B=App.board, a=B.center(from.r-1,from.c-1), b=B.center(to.r-1,to.c-1), dx=b.x-a.x, dy=b.y-a.y, L=Math.hypot(dx,dy), g=B.geo.CELL*0.42;
+    const e=document.createElement('div'); e.className='slideArrow'; Object.assign(e.style, {left:(a.x+dx/L*g)+'px', top:(a.y+dy/L*g-3)+'px', width:Math.max(10, L-2*g)+'px', transform:`rotate(${Math.atan2(dy,dx)}rad)`});
+    if(why){ const s=document.createElement('span'); s.textContent=why; if(Math.abs(Math.atan2(dy,dx))>Math.PI/2) s.style.transform='translateX(-50%) rotate(180deg)'; e.appendChild(s); }
+    $('boardWrap').appendChild(e);
+  }
+  App.on('result', ({r,c,dice,why})=>{
+    if(dice && (dice.r!==r || dice.c!==c)){ S.moved={r, c, from:dice, why}; draw(); arrow(dice, {r, c}, why); }
+    App.fxHold(App.TIMING.select+150); const el=App.board.el(r-1,c-1); el.classList.remove('hit'); void el.offsetWidth; el.classList.add('hit'); });
+  App.on('roll:start', ({i})=>{ if(App.isBoardRoll(i)){ S.moved=null; document.querySelectorAll('.slideArrow').forEach(e=>e.remove()); } });
+  App.on('board:changed', ()=>{ S.live=[null,null]; S.done=[null,null]; S.rolling=[false,false]; S.moved=null; document.querySelectorAll('.slideArrow').forEach(e=>e.remove()); draw(); });
   App.on('settings:changed', ({key})=>{ if(key==='curT') applyCurT(); });
   App.onBoot(applyCurT);
 })();
