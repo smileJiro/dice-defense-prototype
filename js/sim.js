@@ -48,14 +48,11 @@
   function setup(o){
     const dims=o.dims || (App.battle ? App.battle.dims() : {cols:8, rows:5, ally:5});
     const allies=(o.allies||[]).map((a,i)=>{ const J=App.units.job(a.job || a.type); if(!J) throw new Error('없는 직업: '+(a.job||a.type));
-      return { type:J.type, job:J.isBase?null:J.id, tier:a.tier||J.tier, /* 단계 = 전직 차수 (생략하면 직업의 차수) */ enh:a.enh||[], slot:a.slot, c:a.c, r:a.r, abilities:a.abilities, statsOverride:a.statsOverride, uid:a.uid ?? (9000+i) }; });
-    let enemies=o.enemies;
-    if(!enemies && o.level!=null){ const L=App.enemies.LEVELS[o.level]; if(!L) throw new Error('없는 레벨: '+o.level); const ew=dims.cols-dims.ally;
-      enemies=[]; const used=new Set();
-      for(const [k,c,r] of L.units){ const E=App.units.enemy(k); if(!E) continue; if(c<0||r<0||c+E.w>ew||r+E.h>dims.rows) continue;
-        const cells=[]; for(let y=r;y<r+E.h;y++) for(let x=c;x<c+E.w;x++) cells.push(y*ew+x); if(cells.some(x=>used.has(x))) continue; cells.forEach(x=>used.add(x));
-        enemies.push({k, col:dims.ally+c, row:r, w:E.w, h:E.h, scale:(o.scale||1)*(L.scale||1), hpMul:L.hpMul||1, atkMul:L.atkMul||1}); } }
-    return { dims, allies, enemies:enemies||[], seed:o.seed };
+      return { type:J.type, job:J.isBase?null:J.id, tier:a.tier||J.tier, awk:a.awk||0, /* 단계 = 전직 차수 (생략하면 직업의 차수) */ enh:a.enh||[], slot:a.slot, c:a.c, r:a.r, abilities:a.abilities, statsOverride:a.statsOverride, uid:a.uid ?? (9000+i) }; });
+    let enemies=o.enemies, waves=o.waves, waveGap=o.waveGap;
+    if(!enemies && o.level!=null){ const L=App.enemies.LEVELS[o.level]; if(!L) throw new Error('없는 레벨: '+o.level);
+      const W=App.enemies.wavesOf(o.level, {ally:dims.ally, scale:o.scale}); enemies=W[0]; waves=W.slice(1); waveGap=L.gap; } // 레벨의 웨이브 그대로 (enemies.js)
+    return { dims, allies, enemies:enemies||[], waves:waves||[], waveGap, seed:o.seed };
   }
 
   // ---------- 한 판 ----------
@@ -92,7 +89,7 @@
 
     const sObj={...setupObj, seed};
     if(!eng.start(sObj)) return { seed, invalid:true, reason:'전투를 시작할 수 없음 (아군·적 중 한쪽이 없음)' };
-    const maxSteps=Math.ceil(((opt.maxTime ?? App.combat.cfg.timeLimit)+5)/DT); // opt.maxTime: 실험용으로 이 시간에서 멈춤
+    const maxSteps=Math.ceil(((opt.maxTime ?? eng.state().limit)+5)/DT); // (웨이브가 많으면 제한 시간도 김) // opt.maxTime: 실험용으로 이 시간에서 멈춤
     let n=0; while(eng.running() && n<maxSteps && !(opt.maxTime!=null && eng.state().t>=opt.maxTime)){ eng.step(DT); n++; }
     if(opt.inspect) opt.inspect(eng.state()); // 실험용: 끝난 상태 들여다보기 (예: 남은 마나)
     const S=eng.state();
@@ -108,7 +105,7 @@
     const allies=units.filter(u=>u.side==='ally' && !u.summon);
     const team={ dmgDealt:allies.reduce((a,u)=>a+u.dmgDealt+u.summonDealt,0), dmgTaken:allies.reduce((a,u)=>a+u.dmgTaken,0), healDone:allies.reduce((a,u)=>a+u.healDone,0) };
     const startAlly=allies.reduce((a,u)=>a+u.startHp,0), endAlly=allies.reduce((a,u)=>a+(u.endHp||0),0);
-    return { seed, win:!!(endInfo && endInfo.win), timeout:!!(endInfo && endInfo.timeout), time:S.t, remainHpPct: endInfo && endInfo.win && startAlly ? endAlly/startAlly : 0,
+    return { seed, win:!!(endInfo && endInfo.win), timeout:!!(endInfo && endInfo.timeout), time:S.t, pending:endInfo ? endInfo.pending||0 : 0, wavesLeft:endInfo ? endInfo.wavesLeft||0 : 0, remainHpPct: endInfo && endInfo.win && startAlly ? endAlly/startAlly : 0,
       units, team, invariants:{ok:!errs.length, errors:errs} };
   }
 

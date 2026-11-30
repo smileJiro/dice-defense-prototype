@@ -14,24 +14,31 @@
 #allyGrid.fighting .slot>.bu,#allyGrid.fighting #enemyLayer{visibility:hidden}
 #allyGrid.fighting .slot,#allyGrid.fighting .ecell{background:rgba(255,255,255,.035)} /* 전투 중: 그리드 색 하나 */
 #combatLayer{position:absolute;inset:0;pointer-events:none;z-index:3}
-.cf{position:absolute;left:0;top:0;will-change:transform;transition:opacity .45s}
+.cf{position:absolute;left:0;top:0;will-change:transform;transition:opacity .45s;pointer-events:auto;cursor:help} /* (마우스를 올리면 툴팁 — tooltip.js) */
 .cf .body{position:absolute;inset:0;border-radius:9px;overflow:hidden;border:2px solid #8fb4ff;background:#1f2733;box-shadow:0 4px 0 rgba(0,0,0,.35)}
 .cf.enemy .body{border-color:#b24a52;background:radial-gradient(circle at 50% 35%,#5a2a2e,#2a1214 75%)}
 .cf.epic .body{border:3px solid #ffb23e;box-shadow:0 0 22px 4px rgba(255,90,40,.45)}
 .cf.t3 .body{border-color:#ffd84a}
 .cf img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none}
 .cf .st{position:absolute;top:2px;left:4px;z-index:2;font-size:10px;color:#ffd84a;letter-spacing:-1px;text-shadow:0 0 3px #000}
-.cf .hpb{position:absolute;left:6%;right:6%;top:-8px;height:5px;border-radius:3px;background:rgba(0,0,0,.7);overflow:hidden;box-shadow:0 0 0 1px rgba(0,0,0,.5)}
+/* 체력·마나 바: 그림 위 아래쪽에 덮어 그림 (다른 타일에 가려지지 않게). 마나 바는 마나 어빌리티가 있으면 전투 시작부터 빈 채로 보임 */
+.cf .bars{position:absolute;left:5%;right:5%;bottom:5%;z-index:4;display:flex;flex-direction:column;gap:2px;pointer-events:none}
+.cf .hpb{position:relative;height:7px;border-radius:3px;background:rgba(0,0,0,.78);overflow:hidden;box-shadow:0 0 0 1px rgba(0,0,0,.6)}
 .cf .hpb i{display:block;height:100%;width:100%;background:linear-gradient(90deg,#4fe07a,#2fb85a);transform-origin:0 50%;transition:transform .12s}
 .cf.enemy .hpb i{background:linear-gradient(90deg,#ff5d5d,#e23a3a)}
-.cf.epic .hpb{height:7px;top:-11px}
+.cf.epic .hpb{height:10px}
 .cf.burn .body{box-shadow:inset 0 0 18px 4px rgba(255,120,30,.75)}
 .cf.slow .body{filter:saturate(.6) hue-rotate(160deg) brightness(.9)}
 .cf.dead{opacity:0}
 /* 마나 바 (마나 어빌리티가 있을 때만) · 가득 차면 반짝 */
-.cf .mpb{position:absolute;left:6%;right:6%;top:-3px;height:3px;border-radius:2px;background:rgba(0,0,0,.7);overflow:hidden}
+.cf .mpb{position:relative;height:5px;border-radius:2px;background:rgba(0,0,0,.78);overflow:hidden;box-shadow:0 0 0 1px rgba(0,0,0,.6)}
 .cf .mpb i{display:block;height:100%;width:100%;background:linear-gradient(90deg,#3d8bff,#7cc4ff);transform-origin:0 50%;transform:scaleX(0)}
-.cf.epic .mpb{top:-4px}
+.cf.epic .mpb{height:6px}
+.cf .st.awk{color:#ffb347;font-weight:900;text-shadow:0 0 6px #ff5a00,0 0 2px #000}
+.waveBanner{position:absolute;left:50%;top:30%;transform:translate(-50%,-50%);z-index:9;pointer-events:none;font-weight:900;font-size:52px;letter-spacing:2px;color:#9fd0ff;white-space:nowrap;
+  text-shadow:0 0 18px #2f7dff,0 4px 0 #061226;animation:waveIn 1.5s cubic-bezier(.2,1.4,.4,1) forwards}
+.waveBanner small{display:block;font-size:22px;color:#e8ecf2;letter-spacing:1px}
+ waveIn{0%{opacity:0;transform:translate(-50%,-50%) scale(1.8)}15%{opacity:1;transform:translate(-50%,-50%) scale(1)}80%{opacity:1}100%{opacity:0;transform:translate(-50%,-70%)}}
 .cf.full .mpb i{background:#cfe8ff;box-shadow:0 0 6px #7cc4ff}
 /* 소환수 타일 */
 .cf.summon .body{border-color:var(--sc,#c58cff);background:radial-gradient(circle at 50% 40%,color-mix(in srgb,var(--sc,#c58cff) 45%,#1f2733),#14101c 75%);display:flex;align-items:center;justify-content:center;font-size:30px;box-shadow:0 0 14px 2px color-mix(in srgb,var(--sc,#c58cff) 55%,transparent)}
@@ -69,7 +76,8 @@
     if(f.ref.summon) return `<div class="body">${f.ref.ico||"✦"}</div>`; // 소환수: 데이터의 표시 글자
     if(f.side==='ally'){
       const src=App.portrait && App.portrait(f.ref.type, f.ref.job), T=App.board.TYPES[f.ref.type];
-      return `<div class="body">${src?`<img src="${src}" alt="">`:`<span style="display:flex;height:100%;align-items:center;justify-content:center;font-size:24px">${T.ico}</span>`}${f.ref.tier>1?`<span class="st">${f.ref.tier}차</span>`:''}</div>`;
+      const lab=f.ref.awk ? `<span class="st awk">각성${f.ref.awk>1?'Ⅱ':''}</span>` : f.ref.tier>1 ? `<span class="st">${f.ref.tier}차</span>` : '';
+      return `<div class="body">${src?`<img src="${src}" alt="">`:`<span style="display:flex;height:100%;align-items:center;justify-content:center;font-size:24px">${T.ico}</span>`}${lab}</div>`;
     }
     const e=App.units.enemy(f.ref.k);
     return `<div class="body">${App.img(e.src,{facing:e.facing, want:'left'})}</div>`;
@@ -83,25 +91,27 @@
   // 전투 타일 하나 (전투 시작 때 + 소환될 때)
   function addTile(f, spawned){
     const el=document.createElement('div');
-    el.className=`cf ${f.side}${f.ref.epic?' epic':''}${f.ref.tier?' t'+f.ref.tier:''}${f.ref.summon?' summon':''}${spawned?' spawn':''}`;
+    el.className=`cf ${f.side}${f.ref.epic?' epic':''}${f.ref.tier?' t'+f.ref.tier:''}${f.ref.awk?' awk'+f.ref.awk:''}${f.ref.summon?' summon':''}${spawned?' spawn':''}`; el.dataset.fid=f.id;
     if(f.ref.color) el.style.setProperty('--sc', f.ref.color);
-    el.innerHTML=tileHTML(f)+'<div class="hpb"><i></i></div>'+(f.maxMana>0?'<div class="mpb"><i></i></div>':'');
+    el.innerHTML=tileHTML(f)+'<div class="bars"><div class="hpb"><i></i></div>'+(f.maxMana>0?'<div class="mpb"><i></i></div>':'')+'</div>';
     layer.appendChild(el); els.set(f.id, el); place(f);
   }
   function manaBar(f){ const el=els.get(f.id); if(!el || !(f.maxMana>0)) return; const k=Math.min(1, f.mana/f.maxMana); el.querySelector('.mpb i').style.transform=`scaleX(${k})`; el.classList.toggle('full', k>=1); }
   function hpBar(f){ const el=els.get(f.id); if(el) el.querySelector('.hpb i').style.transform=`scaleX(${Math.max(0,f.hp/f.maxHp)})`; }
 
-  App.on('combat:start', ({fighters})=>{
+  App.on('combat:start', ({fighters, waves})=>{
     clearTimeout(restoreT);
     const g=grid(); g.classList.add('fighting'); geo=measure();
     layer=$('combatLayer'); if(!layer){ layer=document.createElement('div'); layer.id='combatLayer'; g.appendChild(layer); }
     layer.innerHTML=''; els.clear();
     for(const f of fighters) addTile(f);
-    App.say('⚔ 전투 중…'); syncBtn();
+    App.say(`⚔ 전투 중…${waves>1?` · 웨이브 ${waves}`:''}`); syncBtn();
   });
   App.on('combat:tick', ()=>{ for(const f of App.combat.fighters()) if(f.alive){ place(f); manaBar(f); const el=els.get(f.id); if(el) el.classList.toggle('walk', !!(f.entering||f.mv)); } });
   // 소환: 새 타일 · 어빌리티 발동: 머리 위에 이름
-  App.on('combat:spawn', ({f})=>{ if(layer) addTile(f, true); });
+  App.on('combat:spawn', ({f})=>{ if(layer) addTile(f, !!f.ref.summon); });
+  // 웨이브 알림
+  App.on('combat:wave', ({n, total})=>{ const b=$('battle'); if(!b) return; const e=document.createElement('div'); e.className='waveBanner'; e.innerHTML=`🌊 웨이브 ${n}<small>${n} / ${total}${n===total?' · 마지막 웨이브':''}</small>`; b.appendChild(e); setTimeout(()=>e.remove(), 1550); });
   App.on('combat:ability', ({src, ability})=>{ const el=els.get(src.id); if(!el) return; el.querySelectorAll('.abil').forEach(x=>x.remove());
     const t=document.createElement('div'); t.className='abil'; t.textContent=`${ability.icon} ${ability.name}`; el.appendChild(t); setTimeout(()=>t.remove(), 1150); });
   App.on('combat:hit', ({dst})=>{
@@ -116,9 +126,9 @@
   });
   App.on('combat:status', ({dst, key, on})=>{ const el=els.get(dst.id); if(el) el.classList.toggle(key, on); });
   App.on('combat:death', ({f})=>{ hpBar(f); const el=els.get(f.id); if(el) el.classList.add('dead'); });
-  App.on('combat:end', ({win, time})=>{
+  App.on('combat:end', ({win, time, timeout})=>{
     const left=App.combat.fighters().filter(f=>f.alive && f.side==='ally').length;
-    App.say(win ? `🏆 <b>승리!</b> ${time.toFixed(1)}초 · 살아남은 아군 ${left}` : `💀 <b>패배</b> ${time>=App.combat.cfg.timeLimit?'(시간 초과)':''} ${time.toFixed(1)}초`);
+    App.say(win ? `🏆 <b>승리!</b> ${time.toFixed(1)}초 · 살아남은 아군 ${left}` : `💀 <b>패배</b> ${timeout?'(시간 초과)':''} ${time.toFixed(1)}초`);
     if(win) App.shake($('battle'), 5, 0.35);
     restoreT=setTimeout(restore, RESTORE_MS);
   });

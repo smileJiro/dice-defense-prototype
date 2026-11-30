@@ -7,7 +7,9 @@
  *    이동은 상하좌우 이웃 칸으로 한 칸씩 (이동할 칸은 출발 때 미리 차지), 길은 빈칸만 따라 찾음(BFS)
  *    화면용 좌표 x,y(칸 가운데, 이동 중엔 두 칸 사이를 보간)는 연출 모듈이 씀
  *  · 사거리 = 칸 거리 (가로·세로 중 큰 쪽, 대각선 이웃도 1칸). 사거리 1 = 바로 옆 칸
- *  · 적은 배치 자리(칸)를 처음부터 차지해 두고, 오른쪽 화면 밖에서 대형 그대로 부드럽게 걸어 들어옴 (칸 단위 아님)
+ *  · 적은 웨이브로 들어옴: 웨이브마다 적이 설 칸(지정 칸이 비었으면 그 칸, 아니면 가장 가까운 빈칸 — 그리드 어디든)을 먼저 차지하고, 오른쪽 화면 밖에서 걸어 들어옴
+ *    다음 웨이브 = 필드의 적이 모두 쓰러지거나 waveGap초가 지나면. 빈칸이 없으면 자리가 날 때까지 대기. 웨이브 수 제한 없음
+ *    마지막 웨이브까지 모두 쓰러뜨리면 승리. 제한 시간 = timeLimit + waveTime × (웨이브 수 − 1)
  *    (그동안 적은 공격 안 함, 화면 밖이면 표적도 안 됨, 아군은 진형을 지킨 채 사거리 안의 적만 공격)
  *  · 매 행동: 상태 이상 → 표적 고르기 → 사거리 밖이면 한 칸 이동 → 사거리 안이면 쿨다운마다 기본 공격
  *  · 공격 방식·능력치·어빌리티는 데이터(data/units.js · data/abilities.js) — 공격: 근접 / 투사체 / 회복 + 광역·치명타·둔화·화상·다중·관통 옵션
@@ -23,11 +25,11 @@
  *      guard = 수호자가 대신 받은 몫(guardFor = 원래 맞을 아군) · buffParts = [[버프 시전자, 그 버프 덕에 늘어난 피해]] (공격력 버프만)
  *   combat:heal {src, dst, amt, want, overheal, atk, ability} · combat:status {dst, key, on, src, dur, mul}
  *   combat:buff {dst, buff} · combat:cast {f, t, ability} (마나 어빌리티 사용) · combat:death {f, by} · combat:revive {f, by}
- *   combat:spawn {f, src} · combat:purge {dst} · combat:arrive {f} · combat:end {win, time, timeout, alive, seed}
+ *   combat:spawn {f, src, wave?} (소환수 · 다음 웨이브 적) · combat:wave {n, total} · combat:purge {dst} · combat:arrive {f} · combat:end {win, time, timeout, alive, pending(아직 안 나온 적 수), wavesLeft(시작 안 한 웨이브 수), seed}
  *   (abilities.js) combat:ability {src, ability} · combat:skillfx {…}
  *  제공: App.combat = { start(setup?), stop(), running(), fighters(), speed(), cfg, _step(dt), occupied(c,r), seed(),
  *                       create({emit}) → 엔진 인스턴스 { start(setup), step(dt), stop(), running(), fighters(), state() }, liveSetup() }
- *   setup = { dims:{cols, rows, ally}, allies:[{type, job, tier, enh, slot | c,r, abilities?, uid?}], enemies:[{k, col, row, w, scale, hpMul?, atkMul?, stats?, noEnter?, abilities?}], seed? }
+ *   setup = { dims:{cols, rows, ally}, allies:[{type, job, tier, enh, slot | c,r, abilities?, uid?}], enemies:[{k, col?, row?, w, scale, hpMul?, atkMul?, stats?, noEnter?, abilities?}] (1 웨이브), waves?:[[…같은 형식…], …] (2 웨이브부터), waveGap?, seed? }
  *           (enemies의 stats·noEnter는 실험용 — 허수아비 같은 고정 상대)
  *           (생략하면 지금 게임 화면의 진형·적 배치 = liveSetup())
  *  필요: App.stats(능력치) · App.units(직업·적 정의) · App.Rng(rng.js) / 있으면 사용: App.battle · App.enemies.placed() · App.abilities(어빌리티) */
@@ -36,14 +38,15 @@
   // 조정 값 (한곳에 모음)
   //  cellTime: 한 칸 이동 시간(초, 에픽은 bigMul배) · enterSpeed: 입장 걷기 속도(칸/초) · enterGap: 그리드 오른쪽 끝에서 몇 칸 바깥에서 출발
   //  manaLock: 스킬을 쓴 뒤 마나가 다시 차지 않는 시간(초) — 서로 마나를 채워 주는 스킬끼리 무한 반복 방지
-  const cfg={ cellTime:0.5, bigMul:1.5, enterSpeed:2.2, enterGap:3, retarget:0.5, timeLimit:90, meleeDelay:0.12, startStagger:0.4, splashMul:0.6, projSpeed:9, armorK:60, manaLock:1, manaPerHit:5, manaPerSec:1 };
+  const cfg={ cellTime:0.5, bigMul:1.5, enterSpeed:2.2, enterGap:3, retarget:0.5, timeLimit:90, waveTime:30, waveGap:14, meleeDelay:0.12, startStagger:0.4, splashMul:0.6, projSpeed:9, armorK:60, manaLock:1, manaPerHit:5, manaPerSec:1 };
   const DT=1/60;
   const rule=k=>{ const R=App.units && App.units.rules(); return R && R[k]!=null ? R[k] : cfg[k]; }; // 데이터(엑셀 Rules) 값 → 없으면 cfg
   const armorK=()=>rule('armorK');
 
   // 지금 게임 화면의 진형·적 배치 → setup
   function liveSetup(){
-    return { dims:App.battle.dims(), allies:App.battle.units(), enemies:App.enemies && App.enemies.placed ? App.enemies.placed() : [] };
+    const E=App.enemies;
+    return { dims:App.battle.dims(), allies:App.battle.units(), enemies:E && E.placed ? E.placed() : [], waves:E && E.laterWaves ? E.laterWaves() : [], waveGap:E && E.waveGap ? E.waveGap() : undefined };
   }
 
   // ================= 엔진 인스턴스 =================
@@ -86,17 +89,42 @@
         const s=u.statsOverride ? {...s0, ...u.statsOverride} : s0; // 실험용 능력치 덮어쓰기 (예: 최대 마나 측정)
         const cell = u.slot!=null ? {c:u.slot%d.ally, r:Math.floor(u.slot/d.ally), w:1} : {c:u.c, r:u.r, w:1};
         const ids = u.abilityIds ? u.abilityIds() : (u.abilities || J.abilities);
-        fs.push(new Fighter('ally', s, cell, {u, uid:u.uid, type:u.type, job:u.job, tier:u.tier||1, name:J.name}, J, ids));
+        fs.push(new Fighter('ally', s, cell, {u, uid:u.uid, type:u.type, job:u.job, tier:u.tier||1, awk:u.awk||0, name:J.name}, J, ids));
       }
-      // 적: 배치 자리(목표 칸)는 처음부터 차지해 두고, 화면 오른쪽 밖에서 대형 그대로 부드럽게 걸어 들어옴 (칸 단위 아님)
-      const shift=(d.cols-d.ally)+cfg.enterGap;
-      for(const p of (setup.enemies||[])){
-        const E=App.units.enemy(p.k), s0=p.stats ? {...p.stats} : App.stats.enemy(p.k); if(!s0 || !E) continue; // p.stats: 실험용 능력치 덮어쓰기 (예: 허수아비)
-        const sc=p.scale||1, s={...s0, hp:s0.hp*sc*(p.hpMul||1), atk:s0.atk*sc*(p.atkMul||1)}; // 스테이지 배율 (enemies.js LEVELS의 scale)
-        const f=new Fighter('enemy', s, {c:p.col, r:p.row, w:p.w||E.w}, {k:p.k, name:E.name, epic:E.epic}, E, p.abilities);
-        if(p.noEnter) fs.push(f); else { f.entering=true; f.enterX=f.x; f.x+=shift; fs.push(f); } // noEnter: 처음부터 자리에 (실험용)
+      return fs; // 적(1 웨이브)은 start에서 아군 칸을 차지한 뒤 빈칸에 놓음 (spawnEnemy)
+    }
+    // ---- 적 놓기 (웨이브) ----
+    //  지정 칸(col,row)이 비었으면 그 칸, 아니면 지정 칸에서 가장 가까운 빈칸 (지정이 없으면 오른쪽 열·가운데 줄부터) — 그리드 어디든
+    function findCell(w, pc, pr){
+      let best=null, bs=1e9; const hasP=pc!=null && pr!=null;
+      for(let r=0;r+w<=S.rows;r++) for(let c=0;c+w<=S.cols;c++){
+        let ok=true; for(const [x,y] of cellsOf(c,r,w)) if(S.occ.has(key(x,y))){ ok=false; break; } if(!ok) continue;
+        const sc = hasP ? Math.max(Math.abs(c-pc), Math.abs(r-pr))*10 - c*0.1 : (S.cols-1-c)*10 + Math.abs(r+w/2-S.rows/2);
+        if(sc<bs){ bs=sc; best={c, r}; } }
+      return best;
+    }
+    function spawnEnemy(p, wave){
+      const E=App.units.enemy(p.k), s0=p.stats ? {...p.stats} : App.stats.enemy(p.k); if(!s0 || !E) return true; // (없는 적은 건너뜀) p.stats: 실험용 능력치 덮어쓰기 (예: 허수아비)
+      const w=p.w||E.w, cell=findCell(w, p.col, p.row); if(!cell) return false; // 빈칸 없음 → 대기열
+      const sc=p.scale||1, s={...s0, hp:s0.hp*sc*(p.hpMul||1), atk:s0.atk*sc*(p.atkMul||1)}; // 스테이지 배율 (enemies.js LEVELS의 scale · hpMul · atkMul)
+      const f=new Fighter('enemy', s, {c:cell.c, r:cell.r, w}, {k:p.k, name:E.name, epic:E.epic, wave}, E, p.abilities);
+      occupy(f, f.c, f.r); f.wave=wave;
+      if(!p.noEnter){ f.entering=true; f.enterX=f.x; f.x=S.cols+cfg.enterGap+w/2+(f.r%2)*0.6; } // noEnter: 처음부터 자리에 (실험용)
+      S.fs.push(f);
+      if(wave>1){ emit('combat:spawn', {f, src:null, wave}); skill(f, 'always'); skill(f, 'battleStart'); }
+      return true;
+    }
+    const pendingCount=()=>S.queue.length+S.waves.reduce((a,w)=>a+w.length,0);
+    function tickWaves(){
+      // 대기열(빈칸이 없어 못 나온 적) 다시 시도
+      for(let i=0;i<S.queue.length;){ if(spawnEnemy(S.queue[i].p, S.queue[i].wave)) S.queue.splice(i,1); else i++; }
+      if(!S.waves.length) return;
+      const onField=S.fs.some(o=>o.alive && o.side==='enemy' && !o.ref.summon);
+      if((!onField && !S.queue.length) || S.t-S.waveT>=S.gap){
+        const list=S.waves.shift(); S.waveN++; S.waveT=S.t;
+        emit('combat:wave', {n:S.waveN, total:S.waveTotal});
+        for(const p of list) if(!spawnEnemy(p, S.waveN)) S.queue.push({p, wave:S.waveN});
       }
-      return fs;
     }
 
     // ---- 칸 점유 ----
@@ -119,7 +147,10 @@
     // ---- 거리 (칸) ----
     const span=(a0,aw,b0,bw)=>Math.max(0, b0-(a0+aw-1), a0-(b0+bw-1)); // 두 구간 사이 칸 수 (맞닿으면 1)
     const cellDistAt=(c,r,w,b)=>Math.max(span(c,w,b.c,b.w), span(r,w,b.r,b.w));
-    const cellDist=(a,b)=>cellDistAt(a.c,a.r,a.w,b);
+    // 걸어 들어오는 적은 도착할 칸을 미리 차지하고 있으므로, 거리는 그 칸이 아니라 지금 보이는 위치(x)로 잼
+    //  (도착 칸으로 재면 사거리 1칸 근접 유닛이 아직 몇 칸 밖에서 걸어오는 적을 때리던 문제)
+    const cellOf=o=>o.entering ? {c:Math.round(o.x-o.w/2), r:o.r, w:o.w} : o;
+    const cellDist=(a,b)=>cellDistAt(a.c,a.r,a.w,cellOf(b));
     const inRange=(a,b,range)=>cellDist(a,b) <= (range ?? a.range);
     const dist=(a,b)=>Math.hypot(a.x-b.x, a.y-b.y); // 화면 좌표 거리 (투사체 시간·광역 범위)
     const half=f=>f.w/2;
@@ -272,7 +303,7 @@
           const dst=hurt.reduce((a,b)=>b.hp/b.maxHp<a.hp/a.maxHp?b:a), amt=f.heal||f.atk;
           emit('combat:attack', {src:f, dst, atk});
           heal(f, dst, atk, amt); gainMana(f, rule('manaPerHit')); // 회복도 '공격 성공'
-          if(atk.splash) for(const o of friends(f)) if(o!==dst && dist(o,dst)<=atk.splash+0.01) heal(f, o, atk, amt*0.6);
+          if(atk.splash) for(const o of friends(f)) if(o!==dst && dist(o,dst)<=atk.splash+0.01) heal(f, o, atk, amt*(atk.splashHeal ?? 0.6)); // 광역 회복: 주변 아군은 splashHeal 배 (기본 0.6)
           return;
         }
         atk=atk.fallback || {kind:'shot', proj:'holy', impact:'holy'};
@@ -316,7 +347,8 @@
       if(!S || S.ended) return;
       S.t+=dt;
       for(let i=S.later.length-1;i>=0;i--) if(S.later[i].t<=S.t){ const l=S.later.splice(i,1)[0]; l.fn(); }
-      const enemiesEntering=S.fs.some(o=>o.alive && o.entering);
+      tickWaves();
+      const enemiesEntering=S.waveN===1 && S.fs.some(o=>o.alive && o.entering); // 첫 웨이브가 다 들어올 때까지만 아군이 진형을 지킴
       for(const f of S.fs){
         if(!f.alive) continue;
         tickStatus(f, dt); if(!f.alive) continue;
@@ -340,25 +372,29 @@
         if(nx) startMove(f, nx.c, nx.r, cfg.cellTime*(f.w>1?cfg.bigMul:1));
       }
       emit('combat:tick', {t:S.t});
-      const a=S.fs.some(f=>f.alive && f.side==='ally'), e=S.fs.some(f=>f.alive && f.side==='enemy');
-      if(!a || !e || S.t>=cfg.timeLimit) end(a && !e, a && e);
+      const a=S.fs.some(f=>f.alive && f.side==='ally'), e=S.fs.some(f=>f.alive && f.side==='enemy') || pendingCount()>0;
+      if(!a || !e || S.t>=S.limit) end(a && !e, a && e);
     }
     function end(win, timeout){
       S.ended=true; S.win=!!win; S.timeout=!!timeout;
-      emit('combat:end', {win:!!win, time:S.t, timeout:!!timeout, alive:S.fs.filter(f=>f.alive), seed:S.seed});
+      emit('combat:end', {win:!!win, time:S.t, timeout:!!timeout, alive:S.fs.filter(f=>f.alive), pending:pendingCount(), wavesLeft:S.waves.length, seed:S.seed});
     }
     // setup 생략 → 게임 화면의 진형·적 배치. seed 생략 → 무작위 시드 (쓴 시드는 seed()·combat:start·combat:end에 남음)
     function start(setup){
       if(S && !S.ended) return false;
       setup=setup || liveSetup();
       const d=setup.dims, seed=setup.seed!=null ? setup.seed>>>0 : App.Rng.randomSeed();
-      S={t:0, fs:[], later:[], cols:d.cols, rows:d.rows, ended:false, occ:new Map(), seed, rng:App.Rng.create(seed)};
+      const waves=(setup.waves||[]).filter(w=>w && w.length);
+      S={t:0, fs:[], later:[], cols:d.cols, rows:d.rows, ended:false, occ:new Map(), seed, rng:App.Rng.create(seed),
+        waves:waves.map(w=>w.slice()), queue:[], waveN:1, waveT:0, waveTotal:1+waves.length, gap:setup.waveGap||cfg.waveGap};
+      S.limit=cfg.timeLimit+cfg.waveTime*(S.waveTotal-1);
       fid=1;
       const fs=build(setup);
-      if(!fs.some(f=>f.side==='ally') || !fs.some(f=>f.side==='enemy')){ S=null; return false; }
       S.fs=fs; fs.forEach(f=>occupy(f, f.c, f.r));
-      fs.forEach(f=>{ skill(f, 'always'); skill(f, 'battleStart'); });
-      emit('combat:start', {fighters:fs, seed});
+      for(const p of (setup.enemies||[])) if(!spawnEnemy(p, 1)) S.queue.push({p, wave:1});
+      if(!fs.some(f=>f.side==='ally') || !S.fs.some(f=>f.side==='enemy')){ S=null; return false; }
+      S.fs.forEach(f=>{ skill(f, 'always'); skill(f, 'battleStart'); });
+      emit('combat:start', {fighters:S.fs, seed, waves:S.waveTotal});
       return true;
     }
     function stop(){ if(S && !S.ended) end(false, false); }

@@ -55,9 +55,10 @@
 | 캐릭터 | `data/attributes.js` · `data/units.js` · `units.js` | 능력치(엑셀에서 생성) · 캐릭터 정의 · 둘을 합쳐 읽는 클래스(Job·EnemyDef·Unit)와 편집 변경분 저장 |
 | | `data/abilities.js` · `abilities.js` | 어빌리티 정의 · 어빌리티 시스템(Ability · AbilitySpec · AbilitySystem) |
 | | `balance-editor.js` | 밸런스 편집기(설정 → 밸런스, Shift+E) |
-| 진형 | `battle.js` · `promote.js` · `portraits.js` | 진형·합성 · 승급 창(직업 트리는 데이터) · 초상화 |
-| | `enemies.js` · `stats.js` · `tooltip.js` | 적 배치 · 능력치 계산 · 툴팁 |
-| 전투 | `combat.js` | 자동 전투 엔진 (계산만, 화면 없음) · 전투원(Fighter) · 엔진 팩토리(`create`) — 게임용 인스턴스 + 헤드리스 시뮬레이션 인스턴스 |
+| 진형 | `battle.js` · `promote.js` · `portraits.js` | 진형·합성(3차 다음 각성) · 승급 창(직업 트리는 데이터) · 초상화 |
+| | `awaken.js` | 각성 능력치 배율 · 불꽃 테두리 · 각성 순간 연출 |
+| | `enemies.js` · `stats.js` · `tooltip.js` | 레벨·웨이브 표 · 능력치 계산 · 툴팁(전투 중에도 — 지금 체력·마나) |
+| 전투 | `combat.js` | 자동 전투 엔진 (계산만, 화면 없음) · 웨이브(수 제한 없음, 빈칸 어디든 배치) · 전투원(Fighter) · 엔진 팩토리(`create`) — 게임용 인스턴스 + 헤드리스 시뮬레이션 인스턴스 |
 | | `rng.js` · `sim.js` · `sim-bot.js` | 시드 난수(재현성) · 밸런싱 시뮬레이션(헤드리스 실행·지표 수집·보존 법칙 검사·통계 — docs/balance) · 덱빌딩 봇(한 판을 덱 규칙 그대로 흉내 — 보상 전략 none·imprint·focus, 레벨 배율 맞춤) |
 | | `combat-view.js` | 전투 장면 표시, 시작·결과·진형 복귀 |
 | | `vfx-temp.js` | 임시 이펙트 (스프라이트를 받으면 교체) |

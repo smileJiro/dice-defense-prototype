@@ -61,25 +61,27 @@
   }
   function spawn(units, type, tier, enh, rng, max){
     if(units.length>=max) return false;
-    let job=null; if(tier>=2) job=chooseJob(units, type, null, 2, rng); if(tier>=3) job=chooseJob(units, type, job, 3, rng);
-    units.push({type, job, tier, enh:[...enh]}); merge(units, rng); return true;
+    let job=null;
+    const awk=Math.max(0, tier-3); tier=Math.min(3, tier); // (단계 4·5 = 3차 각성)
+    if(tier>=2) job=chooseJob(units, type, null, 2, rng); if(tier>=3) job=chooseJob(units, type, job, 3, rng);
+    units.push({type, job, tier, awk, enh:[...enh]}); merge(units, rng); return true;
   }
   function merge(units, rng){
     for(let again=true; again;){
       again=false; const g={};
-      for(const u of units){ if(u.tier>=3) continue; const k=u.type+'|'+(u.job||'')+'|'+u.tier; (g[k]=g[k]||[]).push(u); }
+      for(const u of units){ if(u.tier>=3 && (u.awk||0)>=2) continue; const k=u.type+'|'+(u.job||'')+'|'+u.tier+'|'+(u.awk||0); (g[k]=g[k]||[]).push(u); }
       for(const k in g){ const a=g[k]; if(a.length<3) continue;
         const [keep, ...rest]=a.slice(0,3); for(const r of rest) units.splice(units.indexOf(r),1);
         keep.enh=[...new Set([...keep.enh, ...rest.flatMap(r=>r.enh)])];
-        keep.tier++; keep.job=chooseJob(units, keep.type, keep.job, keep.tier, rng);
+        if(keep.tier>=3) keep.awk=(keep.awk||0)+1; else { keep.tier++; keep.job=chooseJob(units, keep.type, keep.job, keep.tier, rng); }
         again=true; break; }
     }
   }
   function place(units, dims){
     const rows=[...Array(dims.rows).keys()].sort((a,b)=>Math.abs(a-(dims.rows-1)/2)-Math.abs(b-(dims.rows-1)/2));
     const slots=[]; for(let c=dims.ally-1;c>=0;c--) for(const r of rows) slots.push(r*dims.ally+c);
-    const sorted=[...units].sort((a,b)=>ORDER.indexOf(a.type)-ORDER.indexOf(b.type) || b.tier-a.tier);
-    return sorted.map((u,i)=>({job:u.job||u.type, tier:u.tier, enh:u.enh, slot:slots[i]}));
+    const sorted=[...units].sort((a,b)=>ORDER.indexOf(a.type)-ORDER.indexOf(b.type) || b.tier-a.tier || (b.awk||0)-(a.awk||0));
+    return sorted.map((u,i)=>({job:u.job||u.type, tier:u.tier, awk:u.awk||0, enh:u.enh, slot:slots[i]}));
   }
 
   // ---- 보상 (3장 중 1장) ----
@@ -154,7 +156,7 @@
         const r=App.sim.run(App.sim.setup({allies:tm[i][s], level:i}), base+i*1000+s);
         const L=lv[i]; L.n++; L.time+=r.time; if(r.timeout) L.timeout++;
         if(r.win) L.win++;
-        else { const left=r.units.filter(u=>u.side==='enemy' && !u.summon && u.endHp>0).length; if(alive[s]){ hp[s]-=Math.max(1,left); if(hp[s]<=0) alive[s]=false; } }
+        else { const left=r.units.filter(u=>u.side==='enemy' && !u.summon && u.endHp>0).length+(r.wavesLeft||0); if(alive[s]){ hp[s]-=(App.game && App.game.lossDamage ? App.game.lossDamage(left) : Math.max(1,left)); if(hp[s]<=0) alive[s]=false; } }
       }
     }
     return { runs, stats:T.stats, levels:lv.map((L,i)=>({lv:i, win:+(L.win/L.n).toFixed(3), time:+(L.time/L.n).toFixed(1), timeout:+(L.timeout/L.n).toFixed(3)})),

@@ -9,7 +9,7 @@
  *  흐름: [준비] 소환·강화·배치·판매 → '전투 시작' → [전투] → [결과] → [보상](App.game.after로 등록한 단계 — draft.js) → 다음 스테이지
  *        상점 스테이지: [상점] (shop.js가 화면 — 소환·강화·판매도 가능) → '다음 스테이지' → …
  *   · 전투(일반·보스)가 끝나면 이기든 지든 골드 +STAGE_GOLD. 상점은 보상 없음
- *   · 패배: 기지 체력 −(살아남은 적 수) 후 다음 스테이지. 기지 체력 0 → 게임 오버
+ *   · 패배: 기지 체력 −(남은 적 3마리마다 1 — lossDamage) 후 다음 스테이지. 기지 체력 0 → 게임 오버
  *   · 마지막 라운드의 보스까지 마치고 기지가 남아 있으면 게임 클리어
  *   · 새 판을 시작하면 소환 보드도 새로 섞음 (판마다 보드가 진행 상태의 일부)
  *  경제: 소환(행·열 한 쌍) COST.summon · 강화 주사위 COST.enhance 골드 (core.js App.gate로 허가·차감), 얻는 골드는 'gold:gain' 훅 통과
@@ -22,6 +22,8 @@
   const $=App.$;
   const START_GOLD=10, STAGE_GOLD=10, BASE_HP=20, RESULT_MS=2200, ROUNDS=3;
   const ROUND_LAYOUT=['battle','battle','battle','shop','battle','battle','boss'];
+  // 패배 피해: 남은 적 3마리마다 1 (올림, 최소 1) — 웨이브로 적이 많아져 남은 적 수를 그대로 빼면 두 번 지면 판이 끝남 (봇 측정 — targets.md 13장)
+  const lossDamage=left=>Math.max(1, Math.ceil(left/3));
   const COST={ summon:4, enhance:3 }; // 굴림 4G: 체인 가치로 한 번에 여러 기가 나오므로 (3G면 2라운드에 진형 25칸이 가득 — 봇으로 확인)
   const ICON={ battle:'⚔', shop:'🛒', boss:'👑' };
   const NAME={ battle:'전투', shop:'상점', boss:'보스' };
@@ -48,7 +50,7 @@
 
   let run=new Run();
   App.game={ state:()=>({stage:run.idx+1, id:run.current.id, round:run.current.round, type:run.current.type, gold:run.gold, hp:run.hp, phase:run.phase, total:run.stages.length}),
-    run:()=>run, COST, restart, next:()=>advance(), Stage, Run, ROUND_LAYOUT, ROUNDS, after:(fn, order)=>after(fn, order), STAGE_GOLD,
+    run:()=>run, COST, lossDamage, restart, next:()=>advance(), Stage, Run, ROUND_LAYOUT, ROUNDS, after:(fn, order)=>after(fn, order), STAGE_GOLD,
     // 골드 쓰기 (상점 구매 등): 모자라면 false + 골드 흔들림 / refund: 환불 (보상 훅을 거치지 않음)
     spend:(n, reason)=>{ if(run.gold<n){ short(); return false; } addGold(-n, reason||'spend'); return true; },
     refund:(n, reason)=>{ run.gold+=n; render('gold'); App.emit('gold:changed', {gold:run.gold, delta:n, reason:reason||'refund'}); App.emit('gate:changed'); } };
@@ -142,13 +144,13 @@
     run.next(); enterStage();
   }
   App.on('combat:start', ()=>setPhase('battle'));
-  App.on('combat:end', ({win, alive})=>{
+  App.on('combat:end', ({win, alive, wavesLeft})=>{
     if(run.phase!=='battle') return;
     setPhase('result');
-    const s=run.current, left=(alive||[]).filter(f=>f.side==='enemy').length;
+    const s=run.current, left=(alive||[]).filter(f=>f.side==='enemy' && !f.ref.summon).length+(wavesLeft||0), dmg=lossDamage(left); // 남은 적 = 필드에 남은 적 + 시작 안 한 웨이브마다 1
     addGold(STAGE_GOLD, 'stage'); // 이기든 지든 기본 지급
     if(win) banner(`${s.type==='boss'?'👑 보스 격파!':'스테이지 '+s.id+' 클리어!'}<small>💰 +${STAGE_GOLD}골드</small>`, 'win');
-    else { run.hp=Math.max(0, run.hp-Math.max(1,left)); render('hp'); banner(`패배<small>기지 체력 −${Math.max(1,left)} (남은 적 ${left}) · 💰 +${STAGE_GOLD}골드</small>`, 'lose'); App.shake($('battle'), 10, 0.45); }
+    else { run.hp=Math.max(0, run.hp-dmg); render('hp'); banner(`패배<small>기지 체력 −${dmg} (남은 적 ${left}) · 💰 +${STAGE_GOLD}골드</small>`, 'lose'); App.shake($('battle'), 10, 0.45); }
     const mine=run; setTimeout(()=>afterBattle({stage:s, win, run:mine}).then(()=>{ if(run===mine) advance(); }), RESULT_MS);
   });
   // 전투 뒤 단계: 다른 모듈(보상 고르기 등)이 App.game.after(async fn, order)로 등록 → 차례로 기다린 뒤 다음 스테이지
