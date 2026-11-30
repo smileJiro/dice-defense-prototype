@@ -46,12 +46,12 @@
   //  allies: [{job, tier, slot | c,r, enh, abilities}] (job만 써도 됨 — 직군은 데이터에서 찾음)
   //  enemies: [{k, col, row, w, scale}] 또는 level: 레벨 번호 (enemies.js LEVELS의 배치·배율 그대로)
   function setup(o){
-    const dims=o.dims || (App.battle ? App.battle.dims() : {cols:8, rows:5, ally:5});
+    const dims=o.dims || (App.battle ? App.battle.dims() : {cols:11, rows:5, ally:11});
     const allies=(o.allies||[]).map((a,i)=>{ const J=App.units.job(a.job || a.type); if(!J) throw new Error('없는 직업: '+(a.job||a.type));
       return { type:J.type, job:J.isBase?null:J.id, tier:a.tier||J.tier, awk:a.awk||0, /* 단계 = 전직 차수 (생략하면 직업의 차수) */ enh:a.enh||[], slot:a.slot, c:a.c, r:a.r, abilities:a.abilities, statsOverride:a.statsOverride, uid:a.uid ?? (9000+i) }; });
     let enemies=o.enemies, waves=o.waves, waveGap=o.waveGap;
     if(!enemies && o.level!=null){ const L=App.enemies.LEVELS[o.level]; if(!L) throw new Error('없는 레벨: '+o.level);
-      const W=App.enemies.wavesOf(o.level, {ally:dims.ally, scale:o.scale}); enemies=W[0]; waves=W.slice(1); waveGap=L.gap; } // 레벨의 웨이브 그대로 (enemies.js)
+      const W=App.enemies.wavesOf(o.level, {cols:dims.cols, scale:o.scale}); enemies=W[0]; waves=W.slice(1); waveGap=L.gap; } // 레벨의 웨이브 그대로 (enemies.js)
     return { dims, allies, enemies:enemies||[], waves:waves||[], waveGap, seed:o.seed };
   }
 
@@ -137,9 +137,9 @@
   //  유닛 하나를 앞줄에 두고 바로 앞 칸에 죽지 않고 공격도 안 하는 허수아비 → T초 동안 혼자 칠 때의 순수 성능
   //  (화면 밖 입장 없음 · 이동 없음 → 전투 길이·진형과 상관없이 직업끼리 같은 조건)
   function dummySetup(job, o={}){
-    const dims=o.dims || (App.battle ? App.battle.dims() : {cols:8, rows:5, ally:5}), r=Math.floor(dims.rows/2);
-    return setup({ dims, allies:[{job, tier:o.tier, c:dims.ally-1, r, statsOverride:o.statsOverride}], /* tier 생략 = 직업의 단계 */
-      enemies:[{ k:'goblin', col:dims.ally, row:r, w:1, noEnter:true, abilities:[], stats:{hp:1e9, atk:0, def:o.def||0, aspd:0.0001, range:1, mana:0} }] });
+    const dims=o.dims || (App.battle ? App.battle.dims() : {cols:11, rows:5, ally:11}), r=Math.floor(dims.rows/2), c=Math.min(dims.ally, 5)-1; // 시전자는 왼쪽 5열째, 허수아비는 바로 오른쪽 칸
+    return setup({ dims, allies:[{job, tier:o.tier, c, r, statsOverride:o.statsOverride}], /* tier 생략 = 직업의 단계 */
+      enemies:[{ k:'goblin', col:c+1, row:r, w:1, noEnter:true, abilities:[], stats:{hp:1e9, atk:0, def:o.def||0, aspd:0.0001, range:1, mana:0} }] });
   }
   function dummyRun(job, o={}){ const T=o.T||30; return run(dummySetup(job, o), o.seed??1, {maxTime:T, inspect:o.inspect}); }
   // 마나 획득 속도 (초당): 마나를 다 못 채우게(최대 마나 아주 큼) T초 동안 친 뒤 모인 마나 / T — 시드 여러 개 평균 (시작 공격 지연이 무작위)
