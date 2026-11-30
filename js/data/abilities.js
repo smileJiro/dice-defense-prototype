@@ -34,8 +34,8 @@ App.data.abilities={
     on:'always', effects:[{effect:'scale', target:'self', stat:'aspd', max:1.0}] },
   lifesteal:{ name:'흡혈', icon:'🦇', tags:['passive'], desc:'기본 공격으로 준 피해의 12%만큼 회복',
     on:'hit', effects:[{effect:'heal', target:'self', dmgRatio:0.12}] },
-  holy_light:{ name:'수호의 빛', icon:'✚', tags:['active','heal'], mana:60, desc:'주변 8칸 안(자신 포함)에서 체력이 낮은 아군 2명을 회복 (회복량 ×3)',
-    on:'cast', effects:[{effect:'heal', target:'alliesNear', radius:1, includeSelf:true, sort:'lowestHp', count:2, healMul:3, fx:'holyheal'}] },
+  holy_light:{ name:'수호의 빛', icon:'✚', tags:['active','heal'], mana:60, desc:'주변 8칸 안(자신 포함)에서 체력이 낮은 아군 2명을 회복 (회복량 ×2.4)',
+    on:'cast', effects:[{effect:'heal', target:'alliesNear', radius:1, includeSelf:true, sort:'lowestHp', count:2, healMul:2.4, fx:'holyheal'}] }, // (×3 → ×2.4: 탱커가 회복의 19%를 맡던 것 — 2026-11-30)
   triple_slash:{ name:'삼연참', icon:'⚔', tags:['passive','aoe'], desc:'기본 공격 3번마다 앞쪽 3칸을 한꺼번에 벰 (공격력 ×1.5)',
     on:'attack', every:3, effects:[{effect:'damage', target:'front', radius:1, mul:1.5, fx:'slash3'}] },
   war_cry:{ name:'전장의 함성', icon:'📯', tags:['active','buff'], mana:70, desc:'주변 2칸 아군(자신 포함) 사기 진작 — 공격력 +25% · 공격 속도 +20% (6초)',
@@ -90,12 +90,14 @@ App.data.abilities={
   armor_piercer:{ name:'철갑 볼트', icon:'🔩', tags:['active','cc'], mana:70, desc:'표적에게 무거운 볼트 — 공격력 ×2.5 + 2초 동안 50% 둔화',
     on:'cast', effects:[{effect:'damage', target:'target', mul:2.5, fx:'chain'}, {effect:'status', target:'target', status:'slow', mul:0.5, dur:2}] },
   // ---- 성직자 계열 ----
-  small_prayer:{ name:'작은 기도', icon:'🙏', tags:['active','heal'], mana:60, desc:'체력 비율이 가장 낮은 아군을 회복 (회복량 ×2)',
-    on:'cast', effects:[{effect:'heal', target:'allyLowest', healMul:2, fx:'holyheal'}] },
-  healing_wave:{ name:'치유의 물결', icon:'💧', tags:['active','heal'], mana:70, desc:'체력 비율이 낮은 아군 3명을 회복 (회복량 ×2)',
-    on:'cast', effects:[{effect:'heal', target:'allies', includeSelf:true, sort:'lowestHp', count:3, healMul:2, fx:'holyheal'}] },
-  sanctuary:{ name:'성역', icon:'⛪', tags:['active','heal'], mana:90, desc:'모든 아군을 최대 체력의 25%만큼 회복',
-    on:'cast', effects:[{effect:'heal', target:'allies', includeSelf:true, ratio:0.25, fx:'holyheal'}] },
+  small_prayer:{ name:'작은 기도', icon:'🙏', tags:['active','heal'], mana:60, desc:'체력 비율이 가장 낮은 아군을 회복 (회복량 ×3)',
+    on:'cast', effects:[{effect:'heal', target:'allyLowest', healMul:3, fx:'holyheal'}] },
+  healing_wave:{ name:'치유의 물결', icon:'💧', tags:['active','heal'], mana:70, desc:'체력 비율이 낮은 아군 3명을 회복 (회복량 ×1.9)',
+    on:'cast', effects:[{effect:'heal', target:'allies', includeSelf:true, sort:'lowestHp', count:3, healMul:1.9, fx:'holyheal'}] }, // (회복을 스킬로만 하면서 ×1.9 · 자주 — 2026-11-30)
+  sanctuary:{ name:'성역', icon:'⛪', tags:['active','heal'], mana:90, desc:'모든 아군을 최대 체력의 14%만큼 회복',
+    on:'cast', effects:[{effect:'heal', target:'allies', includeSelf:true, ratio:0.14, fx:'holyheal'}] }, // (25% → 14%, 한 방 → 평균 — 회복을 스킬로만, 2026-11-30)
+  life_spring:{ name:'생명의 샘', icon:'🌿', tags:['active','heal'], mana:80, desc:'체력 비율이 낮은 아군 2명을 회복 (회복량 ×2.4)',
+    on:'cast', effects:[{effect:'heal', target:'allies', includeSelf:true, sort:'lowestHp', count:2, healMul:2.4, fx:'holyheal'}] },
   resurrection:{ name:'부활', icon:'✿', tags:['passive','support'], desc:'아군이 처음 쓰러지려 할 때 체력 40%로 되살림 (전투당 한 번)',
     on:'allyDying', once:true, effects:[{effect:'revive', target:'target', hpRatio:0.4, fx:'holyheal'}] },
   holy_brand:{ name:'신성 낙인', icon:'✝', tags:['passive','cc'], desc:'기본 공격 4번마다 표적을 0.8초 기절시키고 공격력 ×1 신성 피해',

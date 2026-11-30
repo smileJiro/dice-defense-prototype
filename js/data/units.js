@@ -50,6 +50,7 @@
  *   manaPerHit · manaPerSec  마나 획득량 (엑셀 Rules 시트)
  */
 (()=>{
+  // 성직자 계열(성직자 · 치유사 · 대주교 · 생명술사)의 기본 공격 — 회복은 마나 스킬로만 (기본 공격 회복은 1.25초마다 끊임없이 들어와 힐러 둘이 서로 받치면 안 죽던 문제, 2026-11-30)
   const holyBolt={name:'신성 빛', kind:'shot', proj:'holy', impact:'holy', mul:0.8};
   App.data=App.data||{};
   App.data.units={
@@ -108,15 +109,15 @@
 
       // ✙ 성직자 계열 — 회복 또는 신성 공격
       cler:       {type:'cler', parent:null, name:'성직자', ico:'☥', img:'art/cler_base.png', role:'지원 · 회복', desc:'다친 아군을 회복',
-                   castType:'many', attack:{name:'치유의 빛', kind:'heal', impact:'heal', fallback:holyBolt}, abilities:['small_prayer']},
+                   castType:'many', attack:holyBolt, abilities:['small_prayer']},
       healer:     {type:'cler', parent:'cler', name:'치유사', ico:'✙', img:'art/cler_healer.png', role:'지원 · 회복', desc:'아군 회복',
-                   castType:'many', attack:{name:'치유', kind:'heal', impact:'heal', fallback:holyBolt}, abilities:['healing_wave']},
+                   castType:'many', attack:holyBolt, abilities:['healing_wave']},
       judge:      {type:'cler', parent:'cler', name:'심판관', ico:'⚖', img:'art/cler_judge.png', role:'지원 · 기절', desc:'적을 사슬로 묶어 기절시킴',
                    castType:'normal', attack:{name:'심판의 빛', kind:'shot', proj:'holy', impact:'holy', pick:'lowest'}, abilities:['judgement_chain']},
       archbishop: {type:'cler', parent:'healer', name:'대주교', ico:'✟', img:'art/cler_archbishop.png', role:'지원 · 광역 회복', desc:'넓은 범위 회복',
-                   castType:'burst', attack:{name:'광역 치유', kind:'heal', impact:'heal', splash:1.3, fallback:holyBolt}, abilities:['sanctuary']},
+                   castType:'normal', attack:holyBolt, abilities:['sanctuary']},
       lifebinder: {type:'cler', parent:'healer', name:'생명술사', ico:'✿', img:'art/cler_lifebinder.png', role:'지원 · 부활', desc:'쓰러진 아군 1회 부활',
-                   attack:{name:'생명의 빛', kind:'heal', impact:'heal', fallback:holyBolt}, abilities:['resurrection']},
+                   castType:'normal', attack:holyBolt, abilities:['life_spring','resurrection']},
       crusader:   {type:'cler', parent:'judge', name:'성전사', ico:'⛨', img:'art/cler_crusader.png', role:'근접 · 신성 공격', desc:'근접 + 신성 공격',
                    attack:{name:'신성 강타', kind:'melee', fx:'smite', impact:'holy'}, abilities:['holy_brand']},
       exorcist:   {type:'cler', parent:'judge', name:'퇴마사', ico:'❂', img:'art/cler_exorcist.png', role:'지원 · 강화 해제', desc:'적의 강화를 지움',

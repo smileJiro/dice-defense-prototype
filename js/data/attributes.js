@@ -4,7 +4,7 @@
  *  units.js가 읽어서 data/units.js의 직업·소환수(단계별 1·2·3차)·적 정의에 능력치(stats)와 공통 규칙(방어 상수·마나)을 채움 */
 App.data=App.data||{};
 App.data.attributes={
-  source:'data/CharacterAttributeSet.xlsx', generated:'2026-11-28 14:36',
+  source:'data/CharacterAttributeSet.xlsx', generated:'2026-11-30 15:22',
   rules:{ armorK:60, manaPerHit:10, manaPerSec:1 },
   // 최종 스탯 = tiers[단계] + classes[직군][단계] + jobs[직업] (최대 마나는 jobs 값 그대로)
   tiers:{
@@ -16,7 +16,7 @@ App.data.attributes={
     war: { 1:{hp:500, atk:-5, def:10, aspd:0, range:0, heal:0}, 2:{hp:1300, atk:1, def:15, aspd:0.05, range:0, heal:0}, 3:{hp:3150, atk:2, def:25, aspd:0.15, range:0, heal:60} },
     mage: { 1:{hp:-200, atk:20, def:-4, aspd:-0.3, range:2, heal:0}, 2:{hp:-350, atk:55, def:-4, aspd:-0.3, range:2, heal:0}, 3:{hp:-650, atk:153.5, def:-4, aspd:-0.25, range:2, heal:0} },
     arch: { 1:{hp:-50, atk:5, def:-2, aspd:0.2, range:3, heal:0}, 2:{hp:-100, atk:29, def:-2, aspd:0.4, range:4, heal:0}, 3:{hp:-150, atk:108.5, def:-2, aspd:0.45, range:4, heal:0} },
-    cler: { 1:{hp:50, atk:-25, def:2, aspd:-0.2, range:2, heal:100}, 2:{hp:100, atk:-27, def:2, aspd:-0.2, range:2, heal:235}, 3:{hp:575, atk:-48, def:5, aspd:-0.2, range:2, heal:472.5} },
+    cler: { 1:{hp:50, atk:-25, def:2, aspd:-0.2, range:2, heal:65}, 2:{hp:100, atk:-27, def:2, aspd:-0.2, range:2, heal:150}, 3:{hp:575, atk:-48, def:5, aspd:-0.2, range:2, heal:300} },
   },
   jobs:{
     war: {hp:0, atk:0, def:0, aspd:0, range:0, heal:0, mana:0},
@@ -43,8 +43,8 @@ App.data.attributes={
     cler: {hp:0, atk:0, def:0, aspd:0, range:0, heal:0, mana:45},
     healer: {hp:-10, atk:-18, def:0, aspd:0, range:0, heal:53, mana:45},
     judge: {hp:-10, atk:18, def:0, aspd:0, range:0, heal:-55, mana:80},
-    archbishop: {hp:-415, atk:-32, def:-3, aspd:0, range:1, heal:231.5, mana:170},
-    lifebinder: {hp:-415, atk:-32, def:-3, aspd:0, range:0, heal:71.5, mana:0},
+    archbishop: {hp:-415, atk:-32, def:-3, aspd:0, range:1, heal:50, mana:80},
+    lifebinder: {hp:-415, atk:-32, def:-3, aspd:0, range:0, heal:71.5, mana:80},
     crusader: {hp:1265, atk:48, def:9, aspd:0, range:-2, heal:-152.5, mana:0},
     exorcist: {hp:-415, atk:16, def:-3, aspd:0, range:0, heal:-152.5, mana:80},
   },
