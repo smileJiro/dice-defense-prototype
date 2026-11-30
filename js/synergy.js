@@ -18,7 +18,7 @@
   };
   const NAME={hp:'체력', atk:'공격력', aspd:'공격 속도', heal:'회복량'};
   const steps=()=> App.relics && App.relics.has('banner') ? LEVELS.map(x=>x-1) : LEVELS;
-  function counts(team){ const n={}; for(const u of (team || (App.battle ? App.battle.units() : []))){ if(!u || u.summon) continue; n[u.type]=(n[u.type]||0)+1; } return n; }
+  function counts(team){ const n={}; for(const u of (team || (App.battle ? (App.battle.fieldUnits ? App.battle.fieldUnits() : App.battle.units()) : []))) /* 대기석은 결속에 안 셈 */{ if(!u || u.summon) continue; n[u.type]=(n[u.type]||0)+1; } return n; }
   function levelOf(k){ const L=steps(); let lv=0; for(const x of L) if(k>=x) lv++; return lv; }
   const level=(type, team)=>levelOf(counts(team)[type]||0);
   const desc=(type, lv)=>{ const b=BONUS[type][lv-1]; return Object.entries(b).map(([k,v])=>`${NAME[k]} +${Math.round(v*100)}%`).join(' · '); };
@@ -54,7 +54,7 @@
         <span class="dots">${L.map((x,i)=>`<i class="${i<lv?'on':''}"></i>`).join('')}</span><span class="nx">${next?`${next}기에 다음`:'최대'}</span></div>`; }).join('');
     last=Object.fromEntries(Object.keys(BONUS).map(t=>[t, levelOf(n[t]||0)]));
   }
-  ['unit:added','unit:merged','unit:removed','unit:cleared','relic:added','game:run'].forEach(e=>App.on(e, ()=>setTimeout(render, 0)));
+  ['unit:added','unit:merged','unit:removed','unit:cleared','unit:moved','relic:added','game:run'].forEach(e=>App.on(e, ()=>setTimeout(render, 0)));
   App.onBoot(render);
   App.synergy={ LEVELS, BONUS, counts, level, levels:steps };
 })();

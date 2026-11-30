@@ -144,7 +144,7 @@
   // ---- 시작 버튼 ----
   function syncBtn(){
     const b=$('bFight'); if(!b) return;
-    const can=!App.combat.running() && !(grid() && grid().classList.contains('fighting')) && App.battle.units().length>0 && App.can('battle');
+    const can=!App.combat.running() && !(grid() && grid().classList.contains('fighting')) && (App.battle.fieldUnits ? App.battle.fieldUnits() : App.battle.units()).length>0 && App.can('battle');
     b.disabled=!can; b.classList.toggle('on', can);
   }
   App.onBoot(()=>{
@@ -154,7 +154,7 @@
     addEventListener('resize', ()=>{ if(layer && els.size){ geo=measure(); for(const f of App.combat.fighters()) if(f.alive) place(f); } });
     syncBtn();
   });
-  ['unit:added','unit:merged','unit:removed','unit:cleared','level:changed','gate:changed'].forEach(ev=>App.on(ev, syncBtn));
+  ['unit:added','unit:merged','unit:removed','unit:cleared','unit:moved','level:changed','gate:changed'].forEach(ev=>App.on(ev, syncBtn));
 
   App.combatView={ px, cellPx, el:f=>els.get(f.id), layer:()=>layer };
 })();

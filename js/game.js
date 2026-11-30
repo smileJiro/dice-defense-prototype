@@ -24,6 +24,9 @@
   const ROUND_LAYOUT=['battle','battle','battle','shop','battle','battle','boss'];
   // 패배 피해: 남은 적 3마리마다 1 (올림, 최소 1) — 웨이브로 적이 많아져 남은 적 수를 그대로 빼면 두 번 지면 판이 끝남 (봇 측정 — targets.md 13장)
   const lossDamage=left=>Math.max(1, Math.ceil(left/3));
+  // 필드 출전 인원 상한 (라운드별) — 나머지는 대기석 (docs/design/09-bench-cap.md). battle.js가 'field:cap' 훅을 거쳐 씀
+  const FIELD_CAP=[6, 8, 10];
+  const fieldCap=()=>FIELD_CAP[Math.min(FIELD_CAP.length, run.current.round)-1];
   const COST={ summon:4, enhance:3 }; // 굴림 4G: 체인 가치로 한 번에 여러 기가 나오므로 (3G면 2라운드에 진형 25칸이 가득 — 봇으로 확인)
   const ICON={ battle:'⚔', shop:'🛒', boss:'👑' };
   const NAME={ battle:'전투', shop:'상점', boss:'보스' };
@@ -50,7 +53,7 @@
 
   let run=new Run();
   App.game={ state:()=>({stage:run.idx+1, id:run.current.id, round:run.current.round, type:run.current.type, gold:run.gold, hp:run.hp, phase:run.phase, total:run.stages.length}),
-    run:()=>run, COST, lossDamage, restart, next:()=>advance(), Stage, Run, ROUND_LAYOUT, ROUNDS, after:(fn, order)=>after(fn, order), STAGE_GOLD,
+    run:()=>run, COST, lossDamage, fieldCap:()=>fieldCap(), FIELD_CAP, restart, next:()=>advance(), Stage, Run, ROUND_LAYOUT, ROUNDS, after:(fn, order)=>after(fn, order), STAGE_GOLD,
     // 골드 쓰기 (상점 구매 등): 모자라면 false + 골드 흔들림 / refund: 환불 (보상 훅을 거치지 않음)
     spend:(n, reason)=>{ if(run.gold<n){ short(); return false; } addGold(-n, reason||'spend'); return true; },
     refund:(n, reason)=>{ run.gold+=n; render('gold'); App.emit('gold:changed', {gold:run.gold, delta:n, reason:reason||'refund'}); App.emit('gate:changed'); } };

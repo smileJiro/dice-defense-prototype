@@ -55,7 +55,7 @@
 | 캐릭터 | `data/attributes.js` · `data/units.js` · `units.js` | 능력치(엑셀에서 생성) · 캐릭터 정의 · 둘을 합쳐 읽는 클래스(Job·EnemyDef·Unit)와 편집 변경분 저장 |
 | | `data/abilities.js` · `abilities.js` | 어빌리티 정의 · 어빌리티 시스템(Ability · AbilitySpec · AbilitySystem) |
 | | `balance-editor.js` | 밸런스 편집기(설정 → 밸런스, Shift+E) |
-| 진형 | `battle.js` · `promote.js` · `portraits.js` | 진형·합성(3차 다음 각성) · 승급 창(직업 트리는 데이터) · 초상화 |
+| 진형 | `battle.js` · `promote.js` · `portraits.js` | 진형·대기석(출전 인원 상한 — 09장)·합성(3차 다음 각성, 대기석 포함) · 승급 창(직업 트리는 데이터) · 초상화 |
 | | `awaken.js` | 각성 능력치 배율 · 불꽃 테두리 · 각성 순간 연출 |
 | | `enemies.js` · `stats.js` · `tooltip.js` | 레벨·웨이브 표 · 능력치 계산 · 툴팁(전투 중에도 — 지금 체력·마나) |
 | 전투 | `combat.js` | 자동 전투 엔진 (계산만, 화면 없음) · 웨이브(수 제한 없음, 빈칸 어디든 배치) · 전투원(Fighter) · 엔진 팩토리(`create`) — 게임용 인스턴스 + 헤드리스 시뮬레이션 인스턴스 |

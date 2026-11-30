@@ -39,7 +39,7 @@ body.awkFlash::after{content:'';position:fixed;inset:0;z-index:90;pointer-events
 
   // 각성 순간: 그 타일에서 불꽃 기둥 + 불씨 폭발 + 화면 번쩍임
   App.on('unit:awakened', ({u})=>{
-    const wrap=$('battle'), tile=document.querySelector(`#allyGrid .bu[data-uid="${u.uid}"]`); if(!wrap || !tile) return;
+    const wrap=$('battle'), tile=document.querySelector(`#allyGrid .bu[data-uid="${u.uid}"], #bench .bu[data-uid="${u.uid}"]`); if(!wrap || !tile) return;
     const wb=wrap.getBoundingClientRect(), tb=tile.getBoundingClientRect(), L=v=>App.local(v);
     const cx=L(tb.left-wb.left+tb.width/2), bottom=L(tb.bottom-wb.top), w=L(tb.width), v2=(u.awk||0)>1;
     const p=document.createElement('div'); p.className='awkPillar'+(v2?' v2':''); Object.assign(p.style, {left:cx+'px', top:bottom+'px', width:(w*0.9)+'px'}); p.style.setProperty('--h', (w*3.2)+'px');

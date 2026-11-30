@@ -46,7 +46,7 @@
   // 지금 게임 화면의 진형·적 배치 → setup
   function liveSetup(){
     const E=App.enemies;
-    return { dims:App.battle.dims(), allies:App.battle.units(), enemies:E && E.placed ? E.placed() : [], waves:E && E.laterWaves ? E.laterWaves() : [], waveGap:E && E.waveGap ? E.waveGap() : undefined };
+    return { dims:App.battle.dims(), allies:App.battle.fieldUnits ? App.battle.fieldUnits() : App.battle.units(), /* 대기석 유닛은 전투에 안 나감 */ enemies:E && E.placed ? E.placed() : [], waves:E && E.laterWaves ? E.laterWaves() : [], waveGap:E && E.waveGap ? E.waveGap() : undefined };
   }
 
   // ================= 엔진 인스턴스 =================

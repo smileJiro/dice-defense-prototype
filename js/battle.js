@@ -40,6 +40,16 @@
 #allyGrid.dragging .slot{background:rgba(140,190,255,.16);border-color:rgba(170,205,255,.5)}
 #allyGrid.dragging .ecell{opacity:.45}
 #allyGrid .slot.over{background:rgba(234,242,255,.28);box-shadow:inset 0 0 0 2px #eaf2ff}
+/* 대기석: 전투 화면 아래 한 줄 (전투에 안 나감 · 합성에는 낌) */
+#bench{position:absolute;left:17%;right:13%;bottom:2%;height:11%;display:flex;align-items:center;gap:12px;padding:6px 10px;border-radius:12px;background:rgba(10,14,20,.72);border:1px solid #3a4658;container-type:size}
+#bench .bInfo{display:flex;flex-direction:column;align-items:flex-start;gap:2px;white-space:nowrap;font-size:18px;color:#aeb8c6}
+#bench .bInfo b{font-size:20px;color:#e8ecf2}
+#bench .bInfo b.full{color:#ffb23e}
+#bench .bSlots{flex:1;height:100%;display:flex;gap:5px;justify-content:center;align-items:center;container-type:size}
+#bench .slot{height:min(100cqh, calc((100cqw - 60px) / 12));aspect-ratio:1;flex-shrink:0;border-radius:8px;background:rgba(255,255,255,.05);border:1px dashed rgba(255,255,255,.18);transition:background .12s,box-shadow .12s}
+#bench.dragging .slot{background:rgba(255,200,120,.12);border-color:rgba(255,210,150,.5)}
+#bench .slot.over{background:rgba(255,230,190,.28);box-shadow:inset 0 0 0 2px #ffe0b0}
+#bench .bu small{display:none}
 .bu{position:relative;width:100%;height:100%;border-radius:9px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:clamp(14px,calc(2.2vh / var(--uiz,1)),26px);line-height:1;background:linear-gradient(#2a3442,#1f2733);color:#d5dde8;border:1px solid #3f4b5c;box-shadow:0 4px 0 rgba(0,0,0,.35);animation:buLand .45s cubic-bezier(.2,1.6,.4,1);cursor:grab}
 .bu small{font-size:clamp(8px,calc(1.1vh / var(--uiz,1)),11px);margin-top:3px;color:#9aa6b6;white-space:nowrap}
 .bu.t2{background:linear-gradient(#34405a,#252e44);border-color:#8fb4ff}
@@ -70,7 +80,13 @@
 
   const grid=()=>$('allyGrid');
   // 아군 칸 목록 (그리드 안 .slot을 줄 순서대로 = 번호 r*ALLY + c). 적군 칸(.ecell)은 배치 불가
-  const slots=()=>[...grid().querySelectorAll('.slot')];
+  // 칸 번호: 0 ~ MAX-1 = 필드(아군 배치 칸), MAX ~ MAX+BENCH-1 = 대기석 (docs/design/09-bench-cap.md)
+  const slots=()=>[...grid().querySelectorAll('.slot'), ...document.querySelectorAll('#bench .slot')];
+  const BENCH=12; // 8칸이면 자동 판매가 소환 유닛의 9% (기준 5%) · 각성 −21% → 12칸에서 4.6% · 각성 그대로 (봇 측정, 09장 9.6)
+  const onField=u=>u.slot<MAX;
+  const fieldUnits=()=>units.filter(onField);
+  // 필드 인원 상한: 게임 진행(game.js fieldCap — 라운드별) → 'field:cap' 훅(유물 등). 게임 진행 모듈이 없으면 칸 수만큼
+  const fieldCap=()=>Math.min(MAX, Math.max(1, Math.round(App.hooks.run('field:cap', App.game && App.game.fieldCap ? App.game.fieldCap() : MAX, {}))));
   const slotEl=i=>slots()[i];
   const keyOf=u=>`${u.type}|${u.job||''}|${u.tier}|${u.awk||0}`;
   const canMerge=u=>u.tier<MAX_TIER || (u.tier===MAX_TIER && !!u.job && (u.awk||0)<MAX_AWK); // 3차는 직업이 정해진 뒤에만 각성 재료
@@ -91,15 +107,22 @@
 
   // 진형: 앞(적과 맞닿은 오른쪽 열)부터, 같은 열에서는 가운데 줄부터 채움 (부팅 때 칸 수에 맞춰 계산)
   let slotOrder=[];
-  function buildOrder(){
-    const rows=[...Array(ROWS).keys()].sort((a,b)=>Math.abs(a-(ROWS-1)/2)-Math.abs(b-(ROWS-1)/2) || a-b);
-    slotOrder=[]; for(let c=ALLY-1;c>=0;c--) for(const r of rows) slotOrder.push(r*ALLY+c);
-  }
-  function freeSlot(){ const used=new Set(units.map(u=>u.slot)); return slotOrder.find(i=>!used.has(i)); }
+  // 자동 배치 순서: 왼쪽 DEPLOY열 안에서 앞쪽(오른쪽 열)·가운데 줄부터 → 그다음 그 오른쪽 열들 (판 전체가 아군·적 공유라도 예전 위치에 먼저 섬)
+  const DEPLOY=5;
+  function deployOrder(d){ const rows=[...Array(d.rows).keys()].sort((a,b)=>Math.abs(a-(d.rows-1)/2)-Math.abs(b-(d.rows-1)/2) || a-b), front=Math.min(d.ally, DEPLOY)-1, cols=[];
+    for(let c=front;c>=0;c--) cols.push(c); for(let c=front+1;c<d.ally;c++) cols.push(c);
+    const o=[]; for(const c of cols) for(const r of rows) o.push(r*d.ally+c); return o; }
+  function buildOrder(){ slotOrder=deployOrder({rows:ROWS, ally:ALLY}); }
+  // 빈 자리: 필드 인원이 상한보다 적으면 필드(앞열·가운데부터), 아니면 대기석 앞칸부터. 둘 다 없으면 undefined
+  function freeSlot(){ const used=new Set(units.map(u=>u.slot));
+    if(fieldUnits().length<fieldCap()){ const f=slotOrder.find(i=>!used.has(i)); if(f!=null) return f; }
+    for(let i=MAX;i<MAX+BENCH;i++) if(!used.has(i)) return i; }
   function add(u, from){
     u=App.units.make(u); // 아군 유닛 객체 (units.js Unit)
     // 진형이 가득 차면 소환하지 않음 (예전에는 진형을 통째로 비웠음 — 유닛이 모두 사라지는 버그)
-    if(freeSlot()==null){ App.say('⚠ 진형이 가득 차서 유닛을 배치하지 못했어요 — 합성하거나 전투를 진행하세요'); App.emit('unit:rejected', {u}); return; }
+    // 필드도 대기석도 가득: 자동 판매 (소환 결과를 미리 알 수 없어 굴림을 막을 수 없으므로 — 판매 가격만큼 골드)
+    if(freeSlot()==null){ const price=App.sell ? App.sell.priceOf(u) : 1; App.emit('gold:add', {n:price, reason:'autosell'});
+      App.sayMore(` <b style="color:#ffb23e">⚠ 대기석이 가득 — ${look(u).name}${u.awk?' 각성':u.tier>1?' '+u.tier+'차':''} 자동 판매 +${price}G</b>`); App.emit('unit:rejected', {u, sold:price}); return; }
     const want=u.slot; // 원하는 칸이 있으면(디버그 소환 등) 그 칸이 비었을 때 거기로
     u.uid=uid++; u.tier=Math.min(MAX_TIER, u.tier||1);
     { const J=u.job && App.units.job(u.job); if(J && J.tier) u.tier=J.tier; } // 단계 = 전직 차수: 직업이 있으면 그 직업의 차수로 고정 (3차 직업이 1차로 들어오는 일이 없게)
@@ -124,7 +147,8 @@
     const groups={}; for(const u of units){ if(!canMerge(u) || waiting(u) || u.landed===false) continue; (groups[keyOf(u)]=groups[keyOf(u)]||[]).push(u); }
     const g=Object.values(groups).find(x=>x.length>=3); if(!g) return;
     // 남는 유닛 = 가장 앞(slotOrder 기준 먼저) 자리, 나머지 둘은 그 자리로 날아와 합쳐짐
-    const trio=g.slice(0,3).sort((a,b)=>slotOrder.indexOf(a.slot)-slotOrder.indexOf(b.slot)), keep=trio[0], rest=trio.slice(1);
+    const rank=u=>onField(u) ? slotOrder.indexOf(u.slot) : 1000+u.slot; // 남는 유닛 = 필드 쪽 우선(앞열부터), 그다음 대기석 앞칸
+    const trio=g.slice(0,3).sort((a,b)=>rank(a)-rank(b)), keep=trio[0], rest=trio.slice(1);
     busy=true;
     const kb=slotEl(keep.slot).getBoundingClientRect();
     rest.forEach(r=>{
@@ -155,24 +179,24 @@
   function remove(id){ const u=units.find(x=>x.uid===id); if(!u) return null; units=units.filter(x=>x!==u); const s=slotEl(u.slot); if(s) s.innerHTML=''; App.emit('unit:removed', {u}); return u; }
   // 전부 비우기 (새 게임)
   function clear(){ units=[]; redrawAll(); App.emit('unit:cleared'); }
-  App.battle={ units:()=>units, setJob, MAX_TIER, MAX_AWK, checkMerge, remove, clear, split, dims:()=>({cols:COLS, rows:ROWS, ally:ALLY}), grid:()=>grid(),
+  App.battle={ units:()=>units, deployOrder, fieldUnits, fieldCap, BENCH, onField, setJob, MAX_TIER, MAX_AWK, checkMerge, remove, clear, split, dims:()=>({cols:COLS, rows:ROWS, ally:ALLY}), grid:()=>grid(),
     spawn:(u, slot)=>add({...u, slot}), // 바로 그 칸에 유닛 놓기 (디버그 소환 — 칸이 차 있으면 빈칸 아무 데나)
     slotOf:el=>slots().indexOf(el), isEmpty:i=>!units.some(x=>x.slot===i) };
 
   // ---- 드래그로 재배치 ----
   let drag=null;
   function onDown(e){
-    const s=e.target.closest('#allyGrid .slot'); if(!s || !s.firstChild || busy || grid().classList.contains('fighting')) return; // 전투 중에는 진형 잠금
+    const s=e.target.closest('#allyGrid .slot, #bench .slot'); if(!s || !s.firstChild || busy || grid().classList.contains('fighting')) return; // 전투 중에는 진형·대기석 잠금
     const i=slots().indexOf(s), u=units.find(x=>x.slot===i); if(!u) return;
     e.preventDefault(); drag={u, el:s.firstChild, sx:e.clientX, sy:e.clientY, active:false, over:null};
     addEventListener('pointermove', onMove); addEventListener('pointerup', onUp); addEventListener('pointercancel', onUp);
   }
-  function slotAt(x,y){ const el=document.elementFromPoint(x,y); const s=el && el.closest && el.closest('#allyGrid .slot'); return s ? slots().indexOf(s) : -1; }
+  function slotAt(x,y){ const el=document.elementFromPoint(x,y); const s=el && el.closest && el.closest('#allyGrid .slot, #bench .slot'); return s ? slots().indexOf(s) : -1; }
   function dropZoneAt(x,y){ const el=document.elementFromPoint(x,y); return (el && el.closest && el.closest('[data-drop]')) || null; }
   function onMove(e){
     const d=drag; if(!d) return;
     if(!d.active){ if(Math.hypot(e.clientX-d.sx, e.clientY-d.sy)<5) return; d.active=true;
-      const r=d.el.getBoundingClientRect(); d.ghost=d.el.cloneNode(true); d.ghost.classList.add('buGhost'); Object.assign(d.ghost.style,{width:App.local(r.width)+'px', height:App.local(r.height)+'px'}); document.body.appendChild(d.ghost); d.el.classList.add('dragging'); grid().classList.add('dragging'); document.body.classList.add('unitDragging'); App.emit('unit:dragstart', {u:d.u}); }
+      const r=d.el.getBoundingClientRect(); d.ghost=d.el.cloneNode(true); d.ghost.classList.add('buGhost'); Object.assign(d.ghost.style,{width:App.local(r.width)+'px', height:App.local(r.height)+'px'}); document.body.appendChild(d.ghost); d.el.classList.add('dragging'); grid().classList.add('dragging'); if($('bench')) $('bench').classList.add('dragging'); document.body.classList.add('unitDragging'); App.emit('unit:dragstart', {u:d.u}); }
     d.ghost.style.left=App.local(e.clientX)+'px'; d.ghost.style.top=App.local(e.clientY)+'px';
     const z=dropZoneAt(e.clientX,e.clientY); if(z!==d.zone){ if(d.zone) d.zone.classList.remove('over'); d.zone=z; if(z) z.classList.add('over'); }
     const j=slotAt(e.clientX,e.clientY); if(j!==d.over){ if(d.over>=0 && slotEl(d.over)) slotEl(d.over).classList.remove('over'); d.over=j; if(j>=0) slotEl(j).classList.add('over'); }
@@ -183,13 +207,16 @@
     if(d.ghost) d.ghost.remove(); if(d.over>=0 && slotEl(d.over)) slotEl(d.over).classList.remove('over');
     // 놓기 칸(data-drop, 예: 판매 칸)은 끄는 동안에만 보이므로, 숨기기 전에 먼저 확인
     const z=d.active ? dropZoneAt(e.clientX,e.clientY) : null;
-    d.el.classList.remove('dragging'); grid().classList.remove('dragging'); document.body.classList.remove('unitDragging'); if(d.zone) d.zone.classList.remove('over'); if(!d.active) return;
+    d.el.classList.remove('dragging'); grid().classList.remove('dragging'); if($('bench')) $('bench').classList.remove('dragging'); document.body.classList.remove('unitDragging'); if(d.zone) d.zone.classList.remove('over'); if(!d.active) return;
     App.emit('unit:dragend', {u:d.u});
     if(z){ App.emit('unit:drop', {u:d.u, zone:z.dataset.drop}); return; } // 다른 모듈이 처리 (판매 등)
     const j=slotAt(e.clientX,e.clientY); if(j<0 || j===d.u.slot) return;
     const other=units.find(x=>x.slot===j), from=d.u.slot;
+    // 필드 인원 상한: 대기석 → 필드 빈칸은 상한 미만일 때만 (필드 유닛 위에 놓아 교체는 언제나 됨)
+    if(j<MAX && from>=MAX && !other && fieldUnits().length>=fieldCap()){ App.say(`⚠ 출전 인원이 가득 (${fieldCap()}기) — 필드 유닛 위에 놓으면 서로 바뀌어요`); return; }
     d.u.slot=j; if(other) other.slot=from; // 빈칸이면 이동, 유닛이 있으면 자리 교체
     slotEl(from).innerHTML=''; draw(d.u,false); if(other) draw(other,false);
+    if((from<MAX)!==(j<MAX)) App.emit('unit:moved', {u:d.u, other}); // 필드 ↔ 대기석 (결속 · 출전 수 다시 그리기)
   }
 
   // ---- 결과 → (보드 연출이 모두 끝나면) 출전 ----
@@ -217,13 +244,20 @@
   App.onBoot(()=>{
     const b=$('battle'); if(!b) return;
     const ds=b.dataset, num=(v,d)=>{ const n=parseInt(v); return n>0 ? n : d; };
-    COLS=num(ds.cols,COLS); ROWS=num(ds.rows,ROWS); ALLY=Math.min(COLS-1, num(ds.ally,ALLY)); MAX=ALLY*ROWS; buildOrder();
+    COLS=num(ds.cols,COLS); ROWS=num(ds.rows,ROWS); ALLY=Math.min(COLS, num(ds.ally,ALLY)); // (ally = cols면 판 전체가 아군·적 공유) MAX=ALLY*ROWS; buildOrder();
     let cells=''; for(let r=0;r<ROWS;r++) for(let c=0;c<COLS;c++) cells += c<ALLY ? '<div class="slot"></div>' : '<div class="ecell"></div>';
     b.innerHTML=`<div id="battleHud"><span class="zlabel" style="position:static">⚔ 전투 화면 <span style="opacity:.6">(유닛을 끌어서 진형 배치 · 같은 유닛 3개 = 전직 · F = 전투 시작)</span></span><span class="zlabel" style="position:static" id="battleCount"></span></div>
       <div class="stage"><div class="field">
         <button id="bFight" disabled>⚔ 전투 시작</button>
         <div id="allyGrid" style="--cols:${COLS};--rows:${ROWS}">${cells}</div>
-      </div></div>`;
-    grid().addEventListener('pointerdown', onDown);
+      </div>
+      <div id="bench"><div class="bInfo"><b>대기석</b><span id="fieldCount"></span></div><div class="bSlots">${'<div class="slot"></div>'.repeat(BENCH)}</div></div></div>`;
+    grid().addEventListener('pointerdown', onDown); $('bench').addEventListener('pointerdown', onDown);
+    benchInfo();
   });
+  // 출전 수 표시: "출전 5 / 6" (상한이면 강조) — 대기석 왼쪽
+  function benchInfo(){ const el=$('fieldCount'); if(!el) return; const n=fieldUnits().length, cap=fieldCap(); el.innerHTML=`출전 <b class="${n>=cap?'full':''}">${n} / ${cap}</b>`; el.title=`전투에 나가는 유닛 수 / 이번 라운드 출전 상한. 대기석 유닛은 전투에 나가지 않지만 합성에는 들어가요`; }
+  ['unit:added','unit:merged','unit:removed','unit:cleared','unit:moved','game:round','game:run','game:stage'].forEach(ev=>App.on(ev, ()=>setTimeout(benchInfo, 0)));
+  // 출전 인원이 상한보다 많으면 전투 시작을 막음 (개발용 소환 등으로 넘친 경우)
+  App.gate(action=>{ if(action!=='battle') return undefined; const n=fieldUnits().length; if(n>fieldCap()){ App.say(`⚠ 출전 인원이 상한(${fieldCap()}기)보다 많아요 — 대기석으로 옮기세요`); return false; } if(!n){ return false; } return undefined; });
 })();
