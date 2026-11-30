@@ -14,6 +14,7 @@
  *   shuffle() · setGrid(grid, source) · restore(snapshot, source) — 보드 전체 교체 → board:changed (회차·연출 초기화)
  *   set(r,c,typeKey) — 예전 호환 (setCell의 직군만 바꾸기)
  *  읽는 방법: type(r,c) · cell(r,c) · linked(a, b)(두 칸이 체인으로 이어지나 — 'chain:link' 훅 통과) · counts() · N
+ *            group(r,c) 체인 묶음 [{r,c,d,from}] ('chain:link' + 'chain:node' 훅 — Board.group을 지금 보드에)
  *  화면: el(r,c) · center(r,c) · geo · resetCells() (칸에 남은 연출 클래스·색 지우기 — 행·열 굴림 시작 때 자동)
  *  배치는 브라우저에 저장 (게임 진행 모듈은 새 게임마다 shuffle로 새로 시작)
  *  보냄: board:changed {source} · board:cell {r, c, before, after, source}     받음: roll:start
@@ -57,11 +58,26 @@
     snapshot(){ return this.cells.map(row=>row.map(cl=>cl && cl.toJSON())); }
     restore(snap){ snap.forEach((row,r)=>row.forEach((v,c)=>this.set(r,c,v))); }
     valid(){ let ok=true; this.forEach(cl=>{ if(!cl || !TYPES[cl.type]) ok=false; }); return ok; }
+    // 체인 묶음: (r0,c0)에서 상하좌우로 퍼지며 '시작 칸 직군'과 이어지는 칸들 (BFS — d = 깊이, from = 이어 준 칸)
+    //  link(base, cell) = 두 칸이 이어지나 · ok(r, c, cell) = 이 칸이 체인에 낄 수 있나 (소진 노드 제외 등)
+    //  비교 기준은 속성 없는 시작 칸 직군 → 조커 시작 칸이 보드 전체를 묶지 않음. 화면·덱 순환·봇이 같이 씀
+    group(r0, c0, link, ok){
+      const n=this.n, start=this.get(r0,c0); if(!start) return [];
+      const base=new Cell(start.type), seen=new Set([r0*n+c0]), out=[{r:r0, c:c0, d:0, from:null}], q=[out[0]];
+      while(q.length){ const p=q.shift();
+        for(const [r,c] of this.neighbors(p.r,p.c)){ if(seen.has(r*n+c)) continue; const cl=this.get(r,c);
+          if(!link(base, cl) || (ok && !ok(r,c,cl))) continue;
+          seen.add(r*n+c); const x={r, c, d:p.d+1, from:p}; out.push(x); q.push(x); } }
+      return out;
+    }
   }
 
   let board=new Board();
   // 두 칸이 체인으로 이어지나: 기본은 같은 직군. 'chain:link' 훅으로 속성(와일드 등)이 규칙을 바꿀 수 있음
   function linked(a, b){ if(!a || !b) return false; return !!App.hooks.run('chain:link', a.type===b.type, {a, b}); }
+  // 지금 보드에서 (r,c)의 체인 묶음. 'chain:node' 훅이 칸을 뺄 수 있음 (덱 순환: 소진 노드는 체인에 안 낌)
+  const nodeOk=(r,c,cell)=>!!App.hooks.run('chain:node', true, {r, c, cell});
+  function group(r, c){ return board.group(r, c, linked, nodeOk); }
 
   // ---------------- 화면 ----------------
   // 보드 좌표계: OX/OY = #boardWrap 안에서 첫 칸의 왼쪽 위 (padding과 같아야 함)
@@ -96,7 +112,12 @@
     el.classList.toggle('hasMod', ms.length>0); if(ms.length) el.style.setProperty('--mc', ms[0].color||'#ffd84a'); else el.style.removeProperty('--mc');
     el.title=ms.length ? `${t.name} — ${ms.map(m=>`${m.name}: ${m.desc||''}`).join(' / ')}` : '';
   }
-  function legend(){ const n=board.counts(); if($('legend')) $('legend').innerHTML=Object.entries(TYPES).map(([k,t])=>`<span><b>${t.ico}</b>${t.name} ${n[k]}칸</span>`).join(''); }
+  // 범례 = 덱 구성: 직군별 칸 수 + 붙어 있는 각인 수
+  function legend(){
+    const n=board.counts(), m={}; board.forEach(cl=>{ if(cl) for(const k of cl.mods) m[k]=(m[k]||0)+1; });
+    const mods=Object.entries(m).filter(([k])=>MODS[k]).map(([k,v])=>`<span title="${MODS[k].name}: ${MODS[k].desc||''}"><b style="color:${MODS[k].color||'#ffd84a'}">${MODS[k].ico}</b>${v}</span>`).join('');
+    if($('legend')) $('legend').innerHTML=Object.entries(TYPES).map(([k,t])=>`<span><b>${t.ico}</b>${t.name} ${n[k]}칸</span>`).join('')+(mods?`<span style="color:#5a6577">|</span>${mods}`:'');
+  }
   function render(){
     const b=$('board'); if(!b) return; b.innerHTML='';
     for(let r=0;r<N;r++) for(let c=0;c<N;c++){ const d=document.createElement('div'); d.className='cell'; d.id=`c${r}_${c}`; b.appendChild(d); paintCell(r,c); }
@@ -141,7 +162,7 @@
 
   App.board={
     N, TYPES, MODS, Cell, Board, geo,
-    shuffle, setGrid, restore, setCell, transform, set, defineMod, resetCells, linked,
+    shuffle, setGrid, restore, setCell, transform, set, defineMod, resetCells, linked, group,
     snapshot:()=>board.snapshot(), model:()=>board, counts:()=>board.counts(),
     cell:(r,c)=>board.get(r,c), type:(r,c)=>{ const cl=board.get(r,c); return cl && cl.type; },
     el:elOf, center:(r,c)=>({x:geo.OX+c*geo.PITCH+geo.CELL/2, y:geo.OY+r*geo.PITCH+geo.CELL/2}),

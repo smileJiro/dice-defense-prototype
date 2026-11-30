@@ -5,7 +5,8 @@
  *  · 진형은 드래그로 재배치: 빈칸으로 옮기거나, 다른 유닛 위에 놓으면 자리 교체 (아군 칸에만)
  *  · 같은 유닛(직군·직업·단계가 같음) 3개가 모이면 자동 합성 → 다음 차수로 전직 (최대 3차). 합성되면 unit:merged를 보냄
  *    (promote.js가 있으면 승급 창에서 다음 직업을 고름 → App.battle.setJob)
- *  · 강화 '승급'은 단계 +1 (2차로 소환 → 전직 창), '복제'는 같은 유닛 하나 더, 나머지 강화는 표시
+ *  · 소환 가치(체인 가치 — chain-worth.js가 'summon:spawn' 훅으로 정함)를 합성 규칙대로 나눠 소환: 9마다 3차 · 3마다 2차 · 나머지 1차
+ *  · 강화 '승급'은 가장 높은 유닛 단계 +1 (전직 창), '복제'는 같은 유닛 하나 더, 나머지 강화는 표시
  *  · 진형이 가득 차면(빈 아군 칸 없음) 새 유닛은 배치하지 않고 안내만 함
  *  · 끌어서 다른 모듈의 놓기 칸(data-drop 속성, 예: 판매 칸) 위에 놓으면 unit:drop {u, zone}을 보냄 (그 모듈이 처리)
  *  받음: result · chain · enh:apply · fx:done
@@ -151,7 +152,7 @@
   function remove(id){ const u=units.find(x=>x.uid===id); if(!u) return null; units=units.filter(x=>x!==u); const s=slotEl(u.slot); if(s) s.innerHTML=''; App.emit('unit:removed', {u}); return u; }
   // 전부 비우기 (새 게임)
   function clear(){ units=[]; redrawAll(); App.emit('unit:cleared'); }
-  App.battle={ units:()=>units, setJob, MAX_TIER, checkMerge, remove, clear, dims:()=>({cols:COLS, rows:ROWS, ally:ALLY}), grid:()=>grid(),
+  App.battle={ units:()=>units, setJob, MAX_TIER, checkMerge, remove, clear, split, dims:()=>({cols:COLS, rows:ROWS, ally:ALLY}), grid:()=>grid(),
     spawn:(u, slot)=>add({...u, slot}), // 바로 그 칸에 유닛 놓기 (디버그 소환 — 칸이 차 있으면 빈칸 아무 데나)
     slotOf:el=>slots().indexOf(el), isEmpty:i=>!units.some(x=>x.slot===i) };
 
@@ -189,22 +190,26 @@
   }
 
   // ---- 결과 → (보드 연출이 모두 끝나면) 출전 ----
-  let pending=null;
+  let pending=null, arriving=0; // arriving: 아직 진형에 오지 않은 소환 유닛 수 — 다 올 때까지 전투 시작을 막음
+  App.gate(action=> action==='battle' && arriving>0 ? false : undefined);
   App.on('units:changed', ()=>redrawAll()); // 밸런스 편집기에서 이름·아이콘이 바뀌면 진형 다시 그리기
   App.on('result', ({r,c,type})=>{ pending={type, n:1, enh:[], r, c}; });
   App.on('chain', ({n})=>{ if(pending) pending.n=n; });
   App.on('enh:apply', ({keys})=>{ if(pending) pending.enh.push(...keys); });
   App.on('fx:done', ()=>{
     const p=pending; pending=null; if(!p) return;
-    const from=App.board.el(p.r-1,p.c-1), tier=1+p.enh.filter(k=>k==='promote').length;
-    // 'summon:spawn' 훅: 칸 속성·유물이 소환될 유닛과 복제 수를 바꿀 수 있음 (예: 쌍둥이 칸 = 복제 +1)
-    const sp=App.hooks.run('summon:spawn', {unit:{type:p.type, n:p.n, enh:p.enh.filter(k=>k!=='clone' && k!=='promote'), tier}, copies:p.enh.filter(k=>k==='clone').length},
-      {r:p.r, c:p.c, cell:App.board.cell(p.r-1,p.c-1), enh:p.enh});
-    const base=sp.unit;
-    add({...base}, from);
-    // 복제: 같은 유닛(강화 포함)이 원본 옆에 하나 더 → 합성 재료가 됨
-    for(let i=0;i<sp.copies;i++) setTimeout(()=>add({...base, enh:[...base.enh]}, from), 160*(i+1)); // 복제는 원본과 완전히 같은 유닛 (화면 표시도 같음)
+    const from=App.board.el(p.r-1,p.c-1), promote=p.enh.filter(k=>k==='promote').length;
+    // 'summon:spawn' 훅: 체인 가치(worth)·칸 속성·유물이 소환될 유닛·가치·복제 수를 바꿀 수 있음 (가치 모듈이 없으면 가치 1 = 유닛 하나)
+    const sp=App.hooks.run('summon:spawn', {unit:{type:p.type, n:p.n, enh:p.enh.filter(k=>k!=='clone' && k!=='promote'), tier:1}, copies:p.enh.filter(k=>k==='clone').length, worth:1},
+      {r:p.r, c:p.c, cell:App.board.cell(p.r-1,p.c-1), enh:p.enh, n:p.n});
+    // 가치 → 같은 유닛 합성 규칙 그대로: 9마다 3차, 3마다 2차, 나머지 1차 (높은 차수부터). 강화 '승급'은 가장 높은 유닛 +1차
+    const tiers=split(sp.worth); if(promote) tiers[0]=Math.min(MAX_TIER, tiers[0]+promote);
+    const base=sp.unit, made=tiers.map(t=>({...base, tier:t, enh:[...base.enh]}));
+    for(let i=0;i<sp.copies;i++) made.push({...made[0], enh:[...made[0].enh]}); // 복제: 가장 높은 유닛과 완전히 같은 유닛 하나 더 → 합성 재료
+    made.forEach((u,i)=>{ if(!i) return add(u, from); arriving++; setTimeout(()=>{ arriving--; add(u, from); App.emit('gate:changed'); }, 160*i); });
+    App.emit('summon:made', {tiers:made.map(u=>u.tier), type:base.type, worth:sp.worth});
   });
+  function split(w){ w=Math.max(1, Math.round(w||1)); const t=[]; for(let i=0;i<Math.floor(w/9);i++) t.push(3); w%=9; for(let i=0;i<Math.floor(w/3);i++) t.push(2); w%=3; for(let i=0;i<w;i++) t.push(1); return t; }
   App.onBoot(()=>{
     const b=$('battle'); if(!b) return;
     const ds=b.dataset, num=(v,d)=>{ const n=parseInt(v); return n>0 ? n : d; };

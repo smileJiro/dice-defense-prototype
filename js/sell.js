@@ -1,14 +1,14 @@
 'use strict';
 /* sell.js — 기물 판매: 전투 화면 유닛을 끌어서 '판매' 칸에 놓으면 팔고 골드를 받음
- *  판매 가격: 1성 1G · 2성 4G · 3성 12G (아래 PRICE 표)
+ *  판매 가격: 1차 1G · 2차 2G · 3차 3G (아래 PRICE 표 — 'sell:price' 훅으로 유물이 바꿀 수 있음)
  *  판매 칸은 유닛을 끄는 동안에만 나타남 (전투 화면 왼쪽 아래). 끄는 유닛의 판매 가격을 미리 보여줌
  *  전투 중에는 끌 수 없으므로 판매도 안 됨 (battle.js 드래그 잠금)
  *  받음: unit:dragstart · unit:dragend · unit:drop     보냄: unit:sold {u, price} · gold:add {n, reason}
  *  필요: App.battle(battle.js) / 골드 처리는 game.js가 gold:add를 받아서 (없으면 판매만 됨) */
 (()=>{
   const $=App.$;
-  const PRICE={1:1, 2:4, 3:12};
-  const priceOf=u=>PRICE[u.tier]||1;
+  const PRICE={1:1, 2:2, 3:3}; // 체인 가치로 2·3차가 싸게 나오므로 판매는 자리 정리용 (소환 비용 3G를 넘지 않음)
+  const priceOf=u=>Math.round(App.hooks.run('sell:price', PRICE[u.tier]||1, {u})); // 'sell:price' 훅: 유물 등이 판매 가격을 바꿈
   App.sell={ PRICE, priceOf };
   App.injectCSS(`
 #sellZone{position:absolute;left:14px;bottom:14px;z-index:7;width:150px;height:96px;border-radius:14px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;

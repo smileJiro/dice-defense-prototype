@@ -88,7 +88,7 @@
     return `<td><input class="n${chg?' chg':''}" type="number" step="${step}" data-p="${path}" value="${v??0}" title="${chg?`원본 ${d} — 더블클릭하면 되돌림`:''}"></td>`; }
   // 미리보기: 그 직업 단계의 최종 체력 · 초당 피해(회복형은 초당 회복)
   function preview(jobId){
-    const J=U().job(jobId), s=App.stats.ally({type:J.type, job:J.isBase?null:jobId, tier:J.tier, enh:[]});
+    const J=U().job(jobId), s=App.stats.ally({type:J.type, job:J.isBase?null:jobId, tier:J.tier, enh:[]}, {team:[], raw:true});
     const healer=J.attack.kind==='heal';
     return `<td class="pv">${fmt(s.hp)}</td><td class="pv">${fmt(s.atk)}</td><td class="pv">${fmt(healer ? s.heal*s.aspd : s.dps)}${healer?' <small>회복</small>':''}</td>`;
   }

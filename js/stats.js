@@ -15,14 +15,14 @@
     s.role=J.role;
     return s;
   }
-  function ally(u){
+  function ally(u, ctx){
     const s=base(u); if(!s) return null;
     const R=App.units.rules();
     for(const k of (u.enh||[])){ const e=R.enh[k]; if(!e) continue;
       if(e.mul) for(const m in e.mul) if(m in s) s[m]*=e.mul[m];
       if(e.add) for(const a in e.add) if(a in s) s[a]+=e.add[a]; }
     s.range=Math.max(1,s.range); s.def=Math.max(0,s.def);
-    const h=App.hooks ? App.hooks.run('unit:stats', s, {u}) : s; // 유물 등이 능력치를 바꾸는 자리 (훅)
+    const h=App.hooks ? App.hooks.run('unit:stats', s, {u, team:ctx && ctx.team, raw:!!(ctx && ctx.raw)}) : s; // 유물 등이 능력치를 바꾸는 자리 (훅)
     h.dps=h.atk*h.aspd;
     return h;
   }

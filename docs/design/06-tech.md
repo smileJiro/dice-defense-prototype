@@ -10,13 +10,14 @@
 | 클래스 / 장치 | 위치 | 역할 |
 |---|---|---|
 | `Cell` | board.js | 칸 하나: 직군 + 칸 속성 목록. 값 객체(바꿀 땐 `with()`로 새 칸) |
-| `Board` | board.js | 6×6 칸: 읽기·쓰기·이웃·개수·스냅숏/되돌리기 |
+| `Board` | board.js | 6×6 칸: 읽기·쓰기·이웃·개수·스냅숏/되돌리기 · `group(r,c,link,ok)` 체인 묶음 (화면·덱 순환·봇이 같이 씀) |
 | `App.board.setCell` / `transform` | board.js | 칸 단위 변경 → `board:cell` 이벤트 (그 칸만 다시 그림, 굴림 회차 유지). 보드 통째 교체는 `board:changed` |
 | `App.board.defineMod` | board.js · cell-mods.js | 칸 속성 등록 (아이콘·이름·색). 효과는 훅으로 구현 |
-| `App.hooks` | core.js | 계산 중간에 끼어드는 자리: `chain:link`(체인 연결) · `unit:stats`(능력치) · `gold:gain`(얻는 골드) · `summon:spawn`(소환 유닛·복제 수) |
+| `App.hooks` | core.js | 계산 중간에 끼어드는 자리: `chain:link`(체인 연결) · `chain:node`(체인에 낄 수 있는 칸 — 소진 노드 제외) · `dice:target`(주사위 칸 옮기기 — 미끄러짐·유물) · `chain:worth`(소환 가치) · `chain:enh`(소환 유닛 강화) · `chain:combo`(피니시 문구) · `deck:spend`(소진할 노드) · `deck:keep`(순환 때 제자리) · `unit:stats`(능력치, ctx.team = 진형) · `gold:gain`(얻는 골드) · `sell:price`(판매 가격) · `summon:spawn`(소환 유닛·가치·복제 수) |
 | `App.gate` / `request` / `can` | core.js · game.js | 비용이 드는 행동 허가 (소환·강화·전투 시작) |
 | `Stage` · `Run` | game.js | 스테이지(라운드·순번·종류·레벨) · 한 판(스테이지 목록·골드·기지 체력) |
-| `Item` · `NodeItem` | items.js | 아이템 공통(가격·구매 가능 여부·`acquire()`) · 노드 아이템(얻는 즉시 노드를 골라 `apply(r,c)`). 유물·액티브는 같은 방식으로 상속해 추가 |
+| `App.game.after(fn)` | game.js | 전투 뒤 단계 등록 (async — 보상 고르기). 차례로 기다린 뒤 다음 스테이지 |
+| `Item` · `NodeItem` · `RelicItem` | items.js | 아이템 공통(가격·희귀도·`acquire()`) · 노드 아이템(얻는 즉시 노드를 골라 `apply(r,c)`) · 유물(얻으면 `App.relics.add`). 보상과 상점이 같은 풀을 씀 |
 | `App.nodeTarget.pick()` | node-target.js | 마우스로 노드 하나 고르기 (Promise) |
 | `Job` · `EnemyDef` · `Unit` | units.js | 직업 정의 · 적 정의 (데이터 읽기 전용 보기) · 진형 유닛 하나(`def`·`name`·`stats()`) |
 | `Fighter` | combat.js | 전투원 하나: 기본 능력치 × 버프 × 비례 증가 · 기본 공격 · 마나 · 어빌리티 시스템 |
@@ -43,21 +44,25 @@
 | | `settings.js` · `drawer.js` | 설정 항목(묶음·설명·값 입력) · 설정 패널(탭·열기·닫기) |
 | | `uiscale.js` | 화면 전체 배율 (창 크기에 맞춰 자동) |
 | 소환 | `board.js` · `board-edit.js` | 소환 보드(칸 모델 Cell·Board) · 보드 편집(개발용, 칸 속성 붓) |
-| | `cell-mods.js` · `deck-nodes.js` | 노드 속성 (조커·골드·쌍둥이) · 덱압축 노드(동화·전파)와 노드 변환 아이템 |
+| | `cell-mods.js` · `deck-nodes.js` | 각인 (조커·골드·쌍둥이·무장·수호·고정·재생·증폭 — 체인 안에서 칸마다 발동) · 덱압축 각인(동화·전파)과 변환 아이템 |
+| | `node-cards.js` | 덱 변형 카드 (집중·대집중·각인 — 보상·상점 공용 아이템) |
 | | `items.js` · `node-target.js` | 아이템 구조(Item·NodeItem) · 노드 고르기 |
 | | `dice3d.js` · `round.js` · `cursor.js` | 3D 주사위 · 굴리기 순서 · 커서 |
-| | `chain.js` · `chain-view.js` · `enhance.js` | 체이닝 · 체인 묶음 표시 · 강화 주사위 |
+| | `chain.js` · `chain-view.js` · `enhance.js` | 체이닝 연출 · 체인 묶음 표시 · 강화 주사위 |
+| 덱빌딩 | `deck.js` | 덱 순환 (노드 소진 · 미끄러짐 · 절반 아래면 순환 — 08장) |
+| | `chain-worth.js` · `chain-preview.js` | 체인 = 소환 가치 (계산·가치 표시·단계 문턱) · 행 주사위 뒤 체인 예고 배지 |
+| | `relics.js` · `draft.js` · `synergy.js` | 유물 10종 · 전투 보상(덱 변형 3장 중 1장, 보스는 유물) · 직군 결속(2·4·6기) |
 | 캐릭터 | `data/attributes.js` · `data/units.js` · `units.js` | 능력치(엑셀에서 생성) · 캐릭터 정의 · 둘을 합쳐 읽는 클래스(Job·EnemyDef·Unit)와 편집 변경분 저장 |
 | | `data/abilities.js` · `abilities.js` | 어빌리티 정의 · 어빌리티 시스템(Ability · AbilitySpec · AbilitySystem) |
 | | `balance-editor.js` | 밸런스 편집기(설정 → 밸런스, Shift+E) |
 | 진형 | `battle.js` · `promote.js` · `portraits.js` | 진형·합성 · 승급 창(직업 트리는 데이터) · 초상화 |
 | | `enemies.js` · `stats.js` · `tooltip.js` | 적 배치 · 능력치 계산 · 툴팁 |
 | 전투 | `combat.js` | 자동 전투 엔진 (계산만, 화면 없음) · 전투원(Fighter) · 엔진 팩토리(`create`) — 게임용 인스턴스 + 헤드리스 시뮬레이션 인스턴스 |
-| | `rng.js` · `sim.js` · `sim-bot.js` | 시드 난수(재현성) · 밸런싱 시뮬레이션(헤드리스 실행·지표 수집·보존 법칙 검사·통계 — docs/balance) · S10 소환만 하는 봇(한 판 흐름 흉내 — 레벨 배율 맞춤) |
+| | `rng.js` · `sim.js` · `sim-bot.js` | 시드 난수(재현성) · 밸런싱 시뮬레이션(헤드리스 실행·지표 수집·보존 법칙 검사·통계 — docs/balance) · 덱빌딩 봇(한 판을 덱 규칙 그대로 흉내 — 보상 전략 none·imprint·focus, 레벨 배율 맞춤) |
 | | `combat-view.js` | 전투 장면 표시, 시작·결과·진형 복귀 |
 | | `vfx-temp.js` | 임시 이펙트 (스프라이트를 받으면 교체) |
 | 진행 | `game.js` | 라운드·스테이지 흐름(Run·Stage) · 골드 · 기지 체력 · 결과·게임 오버 (빼면 무료·무한 모드) |
-| | `shop.js` | 상점 스테이지 (진열 3개 · 구매 · 품절 · 취소 시 환불) |
+| | `shop.js` | 상점 스테이지 (덱 변형 카드 3장 + 유물 1개 · 다시 진열 2G · 품절 · 취소 시 환불) |
 | | `sell.js` | 유닛 판매 (끌어서 판매 칸에) |
 | | `dps-meter.js` | 유닛 딜량 지표 (가한·받은 피해, 회복량) |
 | | `battle-bar.js` | 전투 현황 바 (아군·적군 체력 합 비율) |

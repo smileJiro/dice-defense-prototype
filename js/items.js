@@ -5,7 +5,9 @@
  *            canBuy(gold) · async acquire() — 얻었을 때 처리 (종류별로 덮어씀). 성공하면 true, 취소하면 false
  *  NodeItem  노드(소환 보드 칸) 아이템 — 얻는 즉시 사용: 마우스로 노드 하나를 고르면 apply(r, c) 실행
  *            def: { target:'노드를 고르세요 문구', filter(cell, r, c) → 고를 수 있나, apply(r, c) }
- *  (나중에) RelicItem 상시 효과 유물 · ActiveItem 1회용 — 같은 방식으로 Item을 상속해 추가
+ *  RelicItem 유물 — 얻으면 App.relics.add(relic) (relics.js가 정의·효과). 이미 가진 유물은 못 삼
+ *  def에 acquire(async 함수)를 직접 넣으면 그대로 씀 (node-cards.js의 여러 노드 고르기 카드)
+ *  (나중에) ActiveItem 1회용 — 같은 방식으로 Item을 상속해 추가
  *
  *  App.items = { Item, NodeItem, define(def) → 아이템, get(id), all(), byKind(kind) }
  *  보냄: item:acquired {item, target}
@@ -29,7 +31,13 @@
       return true;
     }
   }
-  const CLASS={ node:NodeItem };
+  // 유물: 얻으면 App.relics(relics.js)에 등록 — 판이 끝날 때까지 상시 효과
+  class RelicItem extends Item {
+    constructor(def){ super({kind:'relic', ...def}); }
+    canBuy(gold){ return gold>=this.price && !(App.relics && App.relics.has(this.relic)); }
+    async acquire(){ if(!App.relics) return false; App.relics.add(this.relic); App.emit('item:acquired', {item:this}); return true; }
+  }
+  const CLASS={ node:NodeItem, relic:RelicItem };
   function define(def){ const it=new (CLASS[def.kind]||Item)(def); REG.set(it.id, it); return it; }
-  App.items={ Item, NodeItem, define, get:id=>REG.get(id), all:()=>[...REG.values()], byKind:k=>[...REG.values()].filter(i=>i.kind===k) };
+  App.items={ Item, NodeItem, RelicItem, define, get:id=>REG.get(id), all:()=>[...REG.values()], byKind:k=>[...REG.values()].filter(i=>i.kind===k) };
 })();

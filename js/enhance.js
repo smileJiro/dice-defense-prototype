@@ -19,7 +19,7 @@
     {key:'spd',     ico:'⚡︎', name:'신속',   desc:'공격속도 +30%',   color:'#4fd1ff'},
     {key:'armor',   ico:'⛨',       name:'철갑',   desc:'방어력 +5',       color:'#a9bcd6'},
     {key:'clone',   ico:'⧉',       name:'복제',   desc:'같은 유닛 1기 추가', color:'#c58cff'},
-    {key:'promote', ico:'⬆',       name:'승급',   desc:'별 +1',           color:'#ffd84a'},
+    {key:'promote', ico:'⬆',       name:'승급',   desc:'차수 +1',          color:'#ffd84a'},
   ];
   const byKey=k=>FACES.find(f=>f.key===k);
   App.enh={ FACES, byKey, reset:()=>{ charges=[]; renderCharges(); } }; // reset: 새 게임 때 충전 비우기

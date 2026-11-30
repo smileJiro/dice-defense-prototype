@@ -69,9 +69,11 @@ button.primary.both{background:linear-gradient(90deg,#f4f1e8 0%,#d8d2c2 49.5%,#2
     if(i>1){ update(); return; }
     S.done[i]=val; S.rolling[i]=false; update();
     if(bothDone() && !anyRolling()){
-      const r=S.done[0], c=S.done[1], type=App.board.type(r-1,c-1), t=App.board.TYPES[type];
-      App.say(`⚪ 행 <b>${r}</b> × ⚫ 열 <b>${c}</b> → <b style="color:#ffd84a">${t.ico} ${t.name}</b> 생성!`);
-      App.emit('result', {r, c, type});
+      // 'dice:target' 훅: 주사위 칸을 다른 칸으로 옮길 수 있음 (덱 순환: 소진 노드면 가장 가까운 대기 노드로 미끄러짐 · 유물 등)
+      const dr=S.done[0], dc=S.done[1], at=App.hooks.run('dice:target', {r:dr, c:dc, why:null}, {r:dr, c:dc});
+      const r=at.r, c=at.c, type=App.board.type(r-1,c-1), t=App.board.TYPES[type];
+      App.say(`⚪ 행 <b>${dr}</b> × ⚫ 열 <b>${dc}</b>${at.why ? ` <span style="color:#8fb4ff">→ ${at.why} (${r}, ${c})</span>` : ''} → <b style="color:#ffd84a">${t.ico} ${t.name}</b> 생성!`);
+      App.emit('result', {r, c, type, dice:{r:dr, c:dc}});
     } else if(anyRolling()) App.say(`${NAME[i]} <b>${val}</b> 확정 — ${NAME[1-i]} 주사위 굴러가는 중...`);
     else App.say(`${NAME[i]} <b>${val}</b> 확정 — 이제 ${NAME[1-i]} 주사위를 굴리세요`);
   });

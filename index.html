@@ -182,7 +182,7 @@ button:disabled{opacity:.4;cursor:not-allowed}
     <section data-pane="help">
       <div class="dCard"><h4>조작</h4>
         <table class="keys">
-          <tr><td><kbd>Space</kbd></td><td>행 → 열 주사위 굴리기 (같이 던지기 모드면 동시에) · 소환 3G</td></tr>
+          <tr><td><kbd>Space</kbd></td><td>행 → 열 주사위 굴리기 (같이 던지기 모드면 동시에) · 소환 4G</td></tr>
           <tr><td><kbd>E</kbd></td><td>강화 주사위 — 다음 소환 유닛에 적용 · 3G</td></tr>
           <tr><td><kbd>F</kbd></td><td>전투 시작 (자동 전투, 끝나면 진형으로 돌아옴)</td></tr>
           <tr><td><kbd>1</kbd> <kbd>2</kbd></td><td>승급 창에서 직업 선택</td></tr>
@@ -197,9 +197,16 @@ button:disabled{opacity:.4;cursor:not-allowed}
       </div>
       <div class="dCard"><h4>규칙 요약</h4>
         <ul class="dList">
-          <li>보드 연출(선택·체인·강화)이 모두 끝나면 유닛이 전투 화면으로 나가요</li>
+          <li><b>소환 보드 = 덱</b>: 주사위로 고른 칸과 이어진 같은 직군 노드가 체인으로 터지고, <b>체인 칸 수 = 소환 가치</b></li>
+          <li>소환 가치 9마다 3차 · 3마다 2차 · 나머지 1차로 소환 (예: 🔗3 → 2차 1기, 🔗9 → 3차 1기)</li>
+          <li>행 주사위가 멈추면 그 줄 칸마다 예상 소환 가치가 보여요</li>
+          <li>체인에 들어간 노드는 <b>소진</b>(어둡게) — 소진 노드가 나오면 같은 행의 가장 가까운 대기 노드로 미끄러져요</li>
+          <li>대기 노드가 절반 아래면 <b>덱 순환</b>: 배치가 섞이고 모두 다시 대기 (구성은 그대로, 📍고정 노드는 제자리)</li>
+          <li><b>각인</b>은 체인 안에 있으면 칸마다 발동 (◆골드 +2G · ⧉쌍둥이 가치 +1 · ⚡증폭 ×1.5 …)</li>
+          <li>전투가 끝날 때마다 <b>덱 변형 카드 3장 중 1장</b> (집중 = 노드를 한 직군으로 · 각인 = 노드에 효과) — 건너뛰면 +3G. 보스를 이기면 <b>유물</b> 3개 중 1개</li>
+          <li><b>직군 결속</b>: 진형에 같은 직군이 2·4·6기면 그 직군 전체가 강해져요 (전투 화면 왼쪽)</li>
           <li>같은 유닛 3개 → 자동으로 다음 차수로 전직 (1차 → 2차 → 3차) → 전직 창에서 다음 직업 선택</li>
-          <li>판매: 1성 1G · 2성 4G · 3성 12G</li>
+          <li>판매: 1차 1G · 2차 2G · 3차 3G (자리 정리용)</li>
           <li>스테이지가 끝날 때마다 +10G (이기든 지든) · 패배하면 기지 체력 −(남은 적 수)</li>
         </ul>
       </div>
@@ -222,11 +229,16 @@ button:disabled{opacity:.4;cursor:not-allowed}
 <script src="js/items.js"></script>
 <script src="js/node-target.js"></script>
 <script src="js/deck-nodes.js"></script>
+<script src="js/node-cards.js"></script>
 <script src="js/board-edit.js"></script>
 <script src="js/dice3d.js"></script>
 <script src="js/round.js"></script>
 <script src="js/cursor.js"></script>
 <script src="js/chain.js"></script>
+<!-- 덱빌딩: 덱 순환(소진·순환) · 체인 = 소환 가치 · 체인 예고 -->
+<script src="js/deck.js"></script>
+<script src="js/chain-worth.js"></script>
+<script src="js/chain-preview.js"></script>
 <script src="js/chain-view.js"></script>
 <script src="js/enhance.js"></script>
 <script src="js/portraits.js"></script>
@@ -247,6 +259,10 @@ button:disabled{opacity:.4;cursor:not-allowed}
 <script src="js/sell.js"></script>
 <script src="js/game.js"></script>
 <script src="js/shop.js"></script>
+<!-- 덱빌딩: 유물 · 전투 보상(덱 변형 3장 중 1장) · 직군 결속 -->
+<script src="js/relics.js"></script>
+<script src="js/draft.js"></script>
+<script src="js/synergy.js"></script>
 <!-- 소리: 사운드 매니저(레이어·겹침 처리) → 주사위·보드 효과음 / 전투 효과음 / 배경음 -->
 <script src="js/audio.js"></script>
 <script src="js/sfx.js"></script>

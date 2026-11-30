@@ -37,14 +37,8 @@
   // 결과 칸에서 상하좌우로 이어진 같은 직군 칸 (BFS 깊이 d = 연출 순서, from = 연결선 시작 칸)
   // 연결 규칙은 칸 모델이 정함: App.board.linked(a, b) — 기본은 같은 직군, 'chain:link' 훅으로 속성(와일드 등)이 바꿀 수 있음
   //  묶음 = 결과 칸에서 상하좌우로 퍼지며 '결과 칸의 직군'과 이어지는 칸들 (비교 기준은 속성 없는 결과 칸 직군 → 와일드 결과 칸이 보드 전체를 묶지 않음)
-  function group(r0,c0){
-    const B=App.board, M=B.model(), N=B.N, base=new B.Cell(B.type(r0,c0)), seen=new Set([r0*N+c0]), out=[{r:r0,c:c0,d:0,from:null}], q=[out[0]];
-    while(q.length){ const p=q.shift();
-      for(const [r,c] of M.neighbors(p.r,p.c)){ if(seen.has(r*N+c)) continue; const nc=B.cell(r,c);
-        if(!B.linked(base, nc)) continue; // 결과 칸 직군과 이어지는 칸만 (같은 직군 · 와일드 등)
-        seen.add(r*N+c); const n={r,c,d:p.d+1,from:p}; out.push(n); q.push(n); } }
-    return out;
-  }
+  //  (계산은 보드 모델 Board.group — 덱 순환의 'chain:node' 훅이 소진 노드를 뺌)
+  const group=(r0,c0)=>App.board.group(r0,c0);
   const add=(cls, style, life)=>{ const e=document.createElement('div'); e.className=cls; Object.entries(style).forEach(([k,v])=>k.startsWith('--')?e.style.setProperty(k,v):e.style[k]=v); $('boardWrap').appendChild(e); setTimeout(()=>e.remove(),life); return e; };
   const restart=(el,cls)=>{ el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); };
   function ring(p, sz, t, bw, c){ add('chRing', {left:p.x+'px', top:p.y+'px', '--sz':sz+'px', '--t':t+'s', '--bw':bw+'px', '--c':c||GOLD}, t*1000+80); }
@@ -73,7 +67,7 @@
   App.on('result', ({r,c})=>{
     const B=App.board, grp=group(r-1,c-1), n=grp.length;
     // 다른 모듈(강화 등)이 연결 연출 뒤에 이어서 터질 수 있도록 일정을 먼저 알림
-    App.emit('chain:plan', {n, cells:grp.map(g=>({r:g.r, c:g.c})), finishAt: n>1 ? stepAt(grp[n-1].d)+finMs() : 0, doneAt: n>1 ? stepAt(grp[n-1].d)+finMs()+App.fxT(450) : 0});
+    App.emit('chain:plan', {n, cells:grp.map(g=>({r:g.r, c:g.c, d:g.d})), finishAt: n>1 ? stepAt(grp[n-1].d)+finMs() : 0, doneAt: n>1 ? stepAt(grp[n-1].d)+finMs()+App.fxT(450) : 0});
     if(n<=1) return;
     App.fxHold(stepAt(grp[n-1].d)+finMs()+App.fxT(500)); // 피니시 폭발이 가라앉을 때까지 = 보드 연출 진행 중
     App.sayMore(` <b style="color:${GOLD}">🔗 ${n}칸 연결</b>`);
@@ -97,7 +91,8 @@
       bits({x:cx,y:cy}, 10+power*4, 90+power*18, 0.45);
       shake(4+power*2, 0.32+power*0.04);
       const cb=document.createElement('div'); cb.className='combo'; cb.style.top=(geo.OY+2.0*geo.PITCH)+'px'; cb.style.fontSize=(30+power*5)+'px';
-      cb.innerHTML=`${COMBO_NAME(n)}<small>🔗 ${n} CHAIN</small>`; $('boardWrap').appendChild(cb); setTimeout(()=>cb.remove(),1450);
+      const t=App.hooks.run('chain:combo', {title:COMBO_NAME(n), sub:`🔗 ${n} CHAIN`, power}, {n, r, c}); // 다른 모듈(소환 가치)이 문구·크기를 바꿀 수 있음
+      cb.style.fontSize=(30+t.power*5)+'px'; cb.innerHTML=`${t.title}<small>${t.sub}</small>`; $('boardWrap').appendChild(cb); setTimeout(()=>cb.remove(),1450);
       App.emit('chain', {n, r, c});
     }, stepAt(maxD)+finMs());
   });
