@@ -8,7 +8,8 @@
 (()=>{
   const $=App.$;
   const PRICE={1:1, 2:2, 3:3}; // 체인 가치로 2·3차가 싸게 나오므로 판매는 자리 정리용 (소환 비용 3G를 넘지 않음)
-  const priceOf=u=>Math.round(App.hooks.run('sell:price', PRICE[u.tier]||1, {u})); // 'sell:price' 훅: 유물 등이 판매 가격을 바꿈
+  const AWK_PRICE=[0, 6, 15]; // 각성 Ⅰ · Ⅱ
+  const priceOf=u=>Math.round(App.hooks.run('sell:price', u.awk ? AWK_PRICE[u.awk] : (PRICE[u.tier]||1), {u})); // 'sell:price' 훅: 유물 등이 판매 가격을 바꿈
   App.sell={ PRICE, priceOf };
   App.injectCSS(`
 #sellZone{position:absolute;left:14px;bottom:14px;z-index:7;width:150px;height:96px;border-radius:14px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;

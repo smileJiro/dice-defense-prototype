@@ -3,7 +3,8 @@
  *  · 결과의 보드 연출(선택·체이닝·강화)이 모두 끝나면(fx:done) 유닛이 보드 칸에서 날아와 내 진영(왼쪽)에 섬
  *  · 판은 하나의 그리드 (가로 COLS × 세로 ROWS, 왼쪽 ALLY열 = 아군 배치 칸 / 나머지 = 적군 칸. 색은 하나 — 유닛을 끄는 동안에만 배치 칸을 밝게)
  *  · 진형은 드래그로 재배치: 빈칸으로 옮기거나, 다른 유닛 위에 놓으면 자리 교체 (아군 칸에만)
- *  · 같은 유닛(직군·직업·단계가 같음) 3개가 모이면 자동 합성 → 다음 차수로 전직 (최대 3차). 합성되면 unit:merged를 보냄
+ *  · 같은 유닛(직군·직업·단계·각성이 같음) 3개가 모이면 자동 합성 → 다음 차수로 전직 (최대 3차). 합성되면 unit:merged를 보냄
+ *  · 3차 다음은 각성: 같은 3차 직업 3기 → 각성 Ⅰ, 각성 Ⅰ 3기 → 각성 Ⅱ (MAX_AWK) — 직업은 그대로, 능력치는 awaken.js가 올림. unit:awakened {u}
  *    (promote.js가 있으면 승급 창에서 다음 직업을 고름 → App.battle.setJob)
  *  · 소환 가치(체인 가치 — chain-worth.js가 'summon:spawn' 훅으로 정함)를 합성 규칙대로 나눠 소환: 9마다 3차 · 3마다 2차 · 나머지 1차
  *  · 강화 '승급'은 가장 높은 유닛 단계 +1 (전직 창), '복제'는 같은 유닛 하나 더, 나머지 강화는 표시
@@ -15,7 +16,7 @@
  *  필요: App.board(board.js), #battle (없으면 아무것도 안 함) — 직업 이름·아이콘은 App.units(units.js)
  *        캐릭터 그림은 App.portrait(portraits.js)가 있으면 초상화, 없으면 아이콘 */
 (()=>{
-  const $=App.$, MAX_TIER=3, FLY_MS=560;
+  const $=App.$, MAX_TIER=3, MAX_AWK=2, FLY_MS=560;
   // 그리드: 하나의 판 = 가로 COLS × 세로 ROWS. 왼쪽 ALLY열 = 아군 배치 칸, 나머지 = 적군 칸 (색은 하나, 끄는 동안에만 배치 칸 표시)
   //  페이지가 <div id="battle" data-cols="8" data-rows="5" data-ally="5">처럼 정할 수 있음 (기본 10×6, 아군 6열)
   let COLS=10, ROWS=6, ALLY=6, MAX=ALLY*ROWS;
@@ -71,19 +72,20 @@
   // 아군 칸 목록 (그리드 안 .slot을 줄 순서대로 = 번호 r*ALLY + c). 적군 칸(.ecell)은 배치 불가
   const slots=()=>[...grid().querySelectorAll('.slot')];
   const slotEl=i=>slots()[i];
-  const keyOf=u=>`${u.type}|${u.job||''}|${u.tier}`;
+  const keyOf=u=>`${u.type}|${u.job||''}|${u.tier}|${u.awk||0}`;
+  const canMerge=u=>u.tier<MAX_TIER || (u.tier===MAX_TIER && !!u.job && (u.awk||0)<MAX_AWK); // 3차는 직업이 정해진 뒤에만 각성 재료
   // 이름·아이콘: 직업 데이터 (직업이 없으면 기본 직군 — App.units)
   function look(u){ const j=App.units.job(u.job || u.type), t=App.board.TYPES[u.type]; return j ? {ico:j.ico, name:j.name} : {ico:t.ico, name:t.name}; }
   function unitHTML(u){
     const E=App.enh, L=look(u), enh=(u.enh||[]).filter(k=>k!=='clone' && k!=='promote');
     const src=App.portrait ? App.portrait(u.type, u.job) : null; // portraits.js가 있으면 초상화, 없으면 아이콘
     const face = src ? `<img class="pt" src="${src}" alt="" draggable="false">` : L.ico;
-    return `${face}<small>${L.name}</small>`+(u.tier>1?`<span class="st">${u.tier}차</span>`:'')+(u.n>1?`<span class="x">🔗${u.n}</span>`:'')
+    return `${face}<small>${L.name}</small>`+(u.awk?`<span class="st awk">각성${u.awk>1?'Ⅱ':''}</span>`:u.tier>1?`<span class="st">${u.tier}차</span>`:'')+(u.n>1?`<span class="x">🔗${u.n}</span>`:'')
       +(E && enh.length?`<span class="e">${enh.map(k=>`<i style="color:${E.byKey(k).color}">${E.byKey(k).ico}</i>`).join('')}</span>`:'');
   }
   function draw(u, isNew){
     const s=slotEl(u.slot); if(!s) return;
-    s.innerHTML=`<div class="bu t${u.tier}${isNew?' new':''}${App.portrait?' hasPt':''}" data-uid="${u.uid}"${App.tooltip?'':` title="${look(u).name} ${u.tier}차"`}>${unitHTML(u)}</div>`;
+    s.innerHTML=`<div class="bu t${u.tier}${u.awk?' awk'+u.awk:''}${isNew?' new':''}${App.portrait?' hasPt':''}" data-uid="${u.uid}"${App.tooltip?'':` title="${look(u).name} ${u.tier}차"`}>${unitHTML(u)}</div>`;
   }
   function redrawAll(){ slots().forEach(s=>s.innerHTML=''); units.forEach(u=>draw(u,false)); }
 
@@ -119,7 +121,7 @@
     if(busy) return;
     // (승급 모듈이 있으면 직업을 고르는 중인 유닛 — 2성 이상인데 직업 없음 — 은 합성 대상에서 잠시 제외)
     const waiting=u=>App.jobs && u.tier>=2 && !u.job;
-    const groups={}; for(const u of units){ if(u.tier>=MAX_TIER || waiting(u) || u.landed===false) continue; (groups[keyOf(u)]=groups[keyOf(u)]||[]).push(u); }
+    const groups={}; for(const u of units){ if(!canMerge(u) || waiting(u) || u.landed===false) continue; (groups[keyOf(u)]=groups[keyOf(u)]||[]).push(u); }
     const g=Object.values(groups).find(x=>x.length>=3); if(!g) return;
     // 남는 유닛 = 가장 앞(slotOrder 기준 먼저) 자리, 나머지 둘은 그 자리로 날아와 합쳐짐
     const trio=g.slice(0,3).sort((a,b)=>slotOrder.indexOf(a.slot)-slotOrder.indexOf(b.slot)), keep=trio[0], rest=trio.slice(1);
@@ -135,15 +137,16 @@
     });
     setTimeout(()=>{
       units=units.filter(u=>!rest.includes(u));
-      keep.tier=Math.min(MAX_TIER, keep.tier+1); keep.n=Math.max(keep.n||1, ...rest.map(r=>r.n||1));
+      const awaken=keep.tier>=MAX_TIER; // 3차끼리면 각성, 아니면 다음 차수
+      if(awaken) keep.awk=Math.min(MAX_AWK, (keep.awk||0)+1); else keep.tier=Math.min(MAX_TIER, keep.tier+1); keep.n=Math.max(keep.n||1, ...rest.map(r=>r.n||1));
       keep.enh=[...new Set([...(keep.enh||[]), ...rest.flatMap(r=>r.enh||[])])].filter(k=>k!=='clone' && k!=='promote');
       draw(keep,true); const el=slotEl(keep.slot).firstChild; el.classList.add('mergeHit');
       const wrap=$('battle'), wb=wrap.getBoundingClientRect(), st=document.createElement('div');
-      st.className='mergeStar'; st.textContent=keep.tier+'차 전직!'; st.style.left=App.local(kb.left-wb.left+kb.width/2)+'px'; st.style.top=App.local(kb.top-wb.top)+'px';
+      st.className='mergeStar'+(awaken?' awk':''); st.textContent=awaken ? (keep.awk>1?'🔥 각성 Ⅱ!':'🔥 각성!') : keep.tier+'차 전직!'; st.style.left=App.local(kb.left-wb.left+kb.width/2)+'px'; st.style.top=App.local(kb.top-wb.top)+'px';
       wrap.appendChild(st); setTimeout(()=>st.remove(),1000);
-      App.shake(wrap, 6, 0.3);
+      App.shake(wrap, awaken?12:6, awaken?0.5:0.3);
       busy=false;
-      App.emit('unit:merged', {u:keep});
+      App.emit('unit:merged', {u:keep}); if(awaken) App.emit('unit:awakened', {u:keep});
       checkMerge(); // 다른 3개 묶음이 또 있으면 이어서 합성 (직업을 고르는 중인 유닛은 고른 뒤 setJob에서 다시 확인)
     }, 400);
   }
@@ -152,7 +155,7 @@
   function remove(id){ const u=units.find(x=>x.uid===id); if(!u) return null; units=units.filter(x=>x!==u); const s=slotEl(u.slot); if(s) s.innerHTML=''; App.emit('unit:removed', {u}); return u; }
   // 전부 비우기 (새 게임)
   function clear(){ units=[]; redrawAll(); App.emit('unit:cleared'); }
-  App.battle={ units:()=>units, setJob, MAX_TIER, checkMerge, remove, clear, split, dims:()=>({cols:COLS, rows:ROWS, ally:ALLY}), grid:()=>grid(),
+  App.battle={ units:()=>units, setJob, MAX_TIER, MAX_AWK, checkMerge, remove, clear, split, dims:()=>({cols:COLS, rows:ROWS, ally:ALLY}), grid:()=>grid(),
     spawn:(u, slot)=>add({...u, slot}), // 바로 그 칸에 유닛 놓기 (디버그 소환 — 칸이 차 있으면 빈칸 아무 데나)
     slotOf:el=>slots().indexOf(el), isEmpty:i=>!units.some(x=>x.slot===i) };
 
@@ -202,14 +205,15 @@
     // 'summon:spawn' 훅: 체인 가치(worth)·칸 속성·유물이 소환될 유닛·가치·복제 수를 바꿀 수 있음 (가치 모듈이 없으면 가치 1 = 유닛 하나)
     const sp=App.hooks.run('summon:spawn', {unit:{type:p.type, n:p.n, enh:p.enh.filter(k=>k!=='clone' && k!=='promote'), tier:1}, copies:p.enh.filter(k=>k==='clone').length, worth:1},
       {r:p.r, c:p.c, cell:App.board.cell(p.r-1,p.c-1), enh:p.enh, n:p.n});
-    // 가치 → 같은 유닛 합성 규칙 그대로: 9마다 3차, 3마다 2차, 나머지 1차 (높은 차수부터). 강화 '승급'은 가장 높은 유닛 +1차
-    const tiers=split(sp.worth); if(promote) tiers[0]=Math.min(MAX_TIER, tiers[0]+promote);
-    const base=sp.unit, made=tiers.map(t=>({...base, tier:t, enh:[...base.enh]}));
+    // 가치 → 같은 유닛 합성 규칙 그대로: 81마다 각성 Ⅱ, 27마다 각성 Ⅰ, 9마다 3차, 3마다 2차, 나머지 1차 (높은 단계부터). 강화 '승급'은 가장 높은 유닛 +1단계
+    const lv=split(sp.worth); if(promote) lv[0]=Math.min(MAX_TIER+MAX_AWK, lv[0]+promote);
+    const base=sp.unit, made=lv.map(l=>({...base, tier:Math.min(MAX_TIER, l), awk:Math.max(0, l-MAX_TIER), enh:[...base.enh]}));
     for(let i=0;i<sp.copies;i++) made.push({...made[0], enh:[...made[0].enh]}); // 복제: 가장 높은 유닛과 완전히 같은 유닛 하나 더 → 합성 재료
     made.forEach((u,i)=>{ if(!i) return add(u, from); arriving++; setTimeout(()=>{ arriving--; add(u, from); App.emit('gate:changed'); }, 160*i); });
-    App.emit('summon:made', {tiers:made.map(u=>u.tier), type:base.type, worth:sp.worth});
+    App.emit('summon:made', {levels:lv, type:base.type, worth:sp.worth});
   });
-  function split(w){ w=Math.max(1, Math.round(w||1)); const t=[]; for(let i=0;i<Math.floor(w/9);i++) t.push(3); w%=9; for(let i=0;i<Math.floor(w/3);i++) t.push(2); w%=3; for(let i=0;i<w;i++) t.push(1); return t; }
+  // 가치 → 단계 목록 (1·2·3 = 차수, 4 = 3차 각성 Ⅰ, 5 = 각성 Ⅱ) — 높은 단계부터
+  function split(w){ w=Math.max(1, Math.round(w||1)); const t=[]; for(let lv=5; lv>=1; lv--){ const c=Math.pow(3, lv-1); while(w>=c){ t.push(lv); w-=c; } } return t; }
   App.onBoot(()=>{
     const b=$('battle'); if(!b) return;
     const ds=b.dataset, num=(v,d)=>{ const n=parseInt(v); return n>0 ? n : d; };

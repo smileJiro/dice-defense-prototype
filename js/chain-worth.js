@@ -14,6 +14,7 @@
   const $=App.$, B=App.board; if(!B) return;
   // 단계: 가치 기준 (8.4 표)
   const TIERS=[
+    {min:27, name:'각성 강림', title:'🔥 각성 강림!!!!!', power:8, color:'#ff5a00'},
     {min:12, name:'전설', title:'전설!!!!', power:7, color:'#ff7ad9'},
     {min:9,  name:'강림', title:'강림!!!',  power:6, color:'#ffd84a'},
     {min:6,  name:'대연결', title:'대연결!!', power:5, color:'#ffb23e'},
@@ -57,7 +58,8 @@ body.chainFlash::after{content:'';position:fixed;inset:0;z-index:90;pointer-even
   function gate(t){ const e=document.createElement('div'); e.className='wGate'; e.style.setProperty('--tc', t.color); e.textContent=t.title; wrap().appendChild(e); setTimeout(()=>e.remove(), 1150); }
   function ticksFor(p){ for(const k of p.cell.mods){ const M=B.MODS[k]; if(M && M.tick) tick(p.r, p.c, M.tick, M.color); } }
   function clear(){ cur=null; const b=$('worthBox'); if(b) b.classList.remove('show'); document.querySelectorAll('.wTick,.wGate').forEach(e=>e.remove()); }
-  const summary=tiers=>{ const n={3:0,2:0,1:0}; tiers.forEach(t=>n[t]++); return [3,2,1].filter(t=>n[t]).map(t=>`${t}차${n[t]>1?' ×'+n[t]:''}`).join(' + '); };
+  const LNAME={5:'각성Ⅱ', 4:'각성', 3:'3차', 2:'2차', 1:'1차'}; // 단계 (battle.js split — 4·5 = 3차 각성)
+  const summary=tiers=>{ const n={}; tiers.forEach(t=>n[t]=(n[t]||0)+1); return [5,4,3,2,1].filter(t=>n[t]).map(t=>`${LNAME[t]}${n[t]>1?' ×'+n[t]:''}`).join(' + '); };
 
   App.on('chain:plan', ({n, cells})=>{
     const ctx={type:null, n, cells:cells.map((p,i)=>({r:p.r, c:p.c, d:p.d ?? (i?1:0), cell:B.cell(p.r,p.c)}))};
