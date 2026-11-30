@@ -158,10 +158,9 @@
   api.rollMany=rollMany;
   let last=performance.now();
   function frame(now){
+    requestAnimationFrame(frame); // 먼저 다음 프레임을 예약 — 한 프레임에서 오류가 나도 주사위가 멈춘 채로 굳지 않게
     const dt=Math.min(0.05,(now-last)/1000); last=now;
-    if(api.rolling) step(dt);
-    G.renderer.render(G.scene,G.cam);
-    requestAnimationFrame(frame);
+    try{ if(api.rolling) step(dt); G.renderer.render(G.scene,G.cam); }catch(e){ console.error('[dice3d frame]', e); }
   }
   api._step=dt=>{ if(api.rolling) step(dt); }; // (디버그·자동 테스트용: 화면이 숨겨져 프레임이 안 돌 때 수동 진행)
 
