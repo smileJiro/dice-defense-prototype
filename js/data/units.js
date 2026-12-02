@@ -70,8 +70,8 @@
                    castType:'many', attack:{name:'신성 베기', kind:'melee', fx:'smite', impact:'holy'}, abilities:['holy_light']},
       guardian:   {type:'war', parent:'knight', name:'수호기사', ico:'♖', img:'art/war_guardian.png', role:'탱커 · 보호', desc:'옆 아군의 피해를 대신 받음',
                    attack:{name:'방패 강타', kind:'melee', fx:'slash_heavy', impact:'hit', slow:{mul:.7, dur:1}}, abilities:['protector']},
-      swordsaint: {type:'war', parent:'berserker', name:'검성', ico:'✢', img:'art/war_swordsaint.png', role:'근접 딜러', desc:'연속 베기 · 공격 속도 증가',
-                   attack:{name:'연속 베기', kind:'melee', fx:'slash', impact:'hit', crit:{chance:.3, mul:2}}, abilities:['triple_slash']},
+      swordsaint: {type:'war', parent:'berserker', name:'검성', ico:'✢', img:'art/war_swordsaint.png', role:'근접 딜러 · 돌진', desc:'회오리바람으로 적을 띄우고 가장 먼 적에게 돌진',
+                   attack:{name:'연속 베기', kind:'melee', fx:'slash', impact:'hit', crit:{chance:.3, mul:2}}, abilities:['whirlwind']},
       warlord:    {type:'war', parent:'berserker', name:'전쟁군주', ico:'♚', img:'art/war_warlord.png', role:'근접 · 아군 강화', desc:'주변 아군 공격력 증가',
                    castType:'normal', attack:{name:'휩쓸기', kind:'melee', fx:'slash_heavy', impact:'hit', splash:1.1, splashMul:.5}, abilities:['war_cry']},
 

@@ -4,7 +4,7 @@
  *  · 타일: 위치(바깥 div)와 몸짓(.body — 돌진·피격 번쩍임)을 나눠서 서로 덮어쓰지 않게 함
  *  · 끝나면 결과 문구 → 잠시 뒤 진형으로 복귀 (아군은 그대로 남고, 적은 다시 배치)
  *  받음: combat:start · combat:tick · combat:attack · combat:hit · combat:heal · combat:status · combat:death · combat:end
- *        combat:spawn (소환수 타일) · combat:ability (머리 위 어빌리티 이름) — 마나 바는 마나 어빌리티가 있는 전투원만
+ *        combat:spawn (소환수 타일) · combat:ability (머리 위 어빌리티 이름) · combat:dash (돌진 — 순간 이동 뒤 공격 동작) · 에어본(status airborne)은 공중에 뜨는 몸짓 — 마나 바는 마나 어빌리티가 있는 전투원만
  *        unit:added · unit:merged (시작 버튼 켜기)
  *  제공: App.combatView = { px(x,y), cellPx(), el(f), layer() } — 이펙트 모듈이 칸 좌표 → 화면 좌표 변환에 씀
  *  필요: App.combat · App.battle (#allyGrid, #bFight) */
@@ -44,6 +44,9 @@
 .cf.summon .body{border-color:var(--sc,#c58cff);background:radial-gradient(circle at 50% 40%,color-mix(in srgb,var(--sc,#c58cff) 45%,#1f2733),#14101c 75%);display:flex;align-items:center;justify-content:center;font-size:30px;box-shadow:0 0 14px 2px color-mix(in srgb,var(--sc,#c58cff) 55%,transparent)}
 .cf.summon.spawn .body{animation:cfSpawn .45s cubic-bezier(.2,1.6,.4,1)}
 @keyframes cfSpawn{0%{transform:scale(.2);opacity:0}100%{transform:scale(1);opacity:1}}
+/* 에어본: 공중에 떠서 흔들림 (그림만 위로 — 체력 바는 그대로) */
+.cf.airborne .body{animation:cfAir 1s ease-out}
+@keyframes cfAir{0%{transform:none}25%{transform:translateY(-42%) rotate(-8deg)}60%{transform:translateY(-36%) rotate(6deg)}100%{transform:none}}
 /* 기절 */
 .cf.guard .body{box-shadow:0 0 0 2px #7cc4ff,0 0 10px rgba(124,196,255,.55)} /* 수호기사가 지켜 주는 중 */
 .cf.stun .body{filter:grayscale(.7) brightness(.8)}
@@ -125,6 +128,8 @@
     el.querySelector('.body').animate([{transform:'none'},{transform:`translate(${dx/L*k}px,${dy/L*k}px)`},{transform:'none'}], {duration:220/App.combat.speed(), easing:'ease-out'});
   });
   App.on('combat:status', ({dst, key, on})=>{ const el=els.get(dst.id); if(el) el.classList.toggle(key, on); });
+  // 돌진: 순간 이동한 자리에서 공격 동작
+  App.on('combat:dash', ({f})=>{ const el=els.get(f.id); if(!el) return; place(f); if(el._spr) App.sprites.play(el._spr, 'attack', App.combat.speed()); });
   App.on('combat:death', ({f})=>{ hpBar(f); const el=els.get(f.id); if(el) el.classList.add('dead'); });
   App.on('combat:end', ({win, time, timeout})=>{
     const left=App.combat.fighters().filter(f=>f.alive && f.side==='ally').length;
