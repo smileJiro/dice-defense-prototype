@@ -234,6 +234,23 @@ def meteor():
         out.append(c.img())
     return out
 
+def tornado(n=4):
+    """회오리바람 (24×32, 반복 4프레임): 위로 갈수록 넓어지는 고리를 층층이 쌓고, 층마다 좌우로 흔들림 + 앞쪽 반원은 밝게."""
+    out = []; W, Hh = 24, 32; WIND = ["#5a7a8a", "#9ab8c4", "#d8ecf2", "#ffffff"]
+    for k in range(n):
+        c = C(W, Hh)
+        for i, y in enumerate(range(28, 3, -3)):
+            t = (28 - y) / 24; rx = 1.5 + t * 7; cx = W / 2 + math.sin(i * 0.9 + k * 1.57) * (0.6 + t)
+            for s_ in range(0, 36):
+                a = s_ / 36 * 2 * math.pi; x = cx + math.cos(a) * rx; yy = y + math.sin(a) * 1.4
+                front = math.sin(a) > 0
+                hl = (s_ + k * 9 + i * 5) % 36 < 6
+                c.px(x, yy, WIND[3] if (front and hl) else WIND[2] if front else WIND[1])
+        for j in range(4):
+            a = j * 1.6 + k * 0.8; c.px(W / 2 + math.cos(a) * 11, 29 - (j % 2), WIND[0])
+        out.append(c.img())
+    return out
+
 FX = {   # 이름: (프레임들)  — 프레임 크기는 그림 크기, 재생 시간은 js/vfx-pixel.js
     "slash": slash(), "slash_heavy": slash(32, 6, (WHITE, "#ffd2a0", "#d8401a"), 4.5, 170), "slash_holy": slash(24, 5, (WHITE, HOLY[2], HOLY[1])),
     "pillar_holy": pillar(), "pillar_heal": pillar(ramp=HEAL),
@@ -243,7 +260,7 @@ FX = {   # 이름: (프레임들)  — 프레임 크기는 그림 크기, 재생
     "p_arrow": proj("arrow"), "p_bolt": proj("bolt"), "p_fire": proj("fire"), "p_frost": proj("frost"), "p_holy": proj("holy"),
     "p_dark": proj("dark"), "p_time": proj("time"), "p_meteor": meteor(),
     "explosion": explosion(), "frostburst": frostburst(), "ring_gold": ringfx(HOLY), "ring_time": ringfx(TIME, ticks=True),
-    "ring_dark": ringfx(DARK, gaps=8), "bubble": bubble(), "chain": chainfx(), "portal": portal(),
+    "ring_dark": ringfx(DARK, gaps=8), "bubble": bubble(), "chain": chainfx(), "portal": portal(), "tornado": tornado(),
 }
 
 def main():

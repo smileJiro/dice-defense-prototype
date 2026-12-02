@@ -21,7 +21,7 @@
  *  · 피해 = 공격력 × 배율 × armorK / (armorK + 방어)   (armorK = data rules.armorK, 기본 60)
  *  · 한쪽이 전멸하면 끝. 제한 시간이 지나면 패배
  *  보냄 (밸런싱 측정용 필드 포함 — docs/balance 7.2 전투 이벤트 계약):
- *   combat:start {fighters, seed} · combat:tick {t} · combat:attack {src, dst, atk} · combat:shot {src, dst, from, to, dur, atk}
+ *   combat:dash {f, from, to, target, ability} (돌진 — 순간 이동) · combat:start {fighters, seed} · combat:tick {t} · combat:attack {src, dst, atk} · combat:shot {src, dst, from, to, dur, atk}
  *   combat:hit {src, dst, dmg, lost, overkill, raw, mitigated, crit, atk, ability, splash, dot, guard, guardFor, buffParts}
  *      dmg = 계산된 피해(화면 숫자) · lost = 실제로 깎인 체력(넘친 피해 제외) · overkill = 넘친 피해 · raw = 방어 전 피해 · mitigated = 방어로 줄인 양
  *      guard = 수호자가 대신 받은 몫(guardFor = 원래 맞을 아군) · buffParts = [[버프 시전자, 그 버프 덕에 늘어난 피해]] (공격력 버프만)
@@ -234,7 +234,7 @@
       if(dst.hp<=0) kill(dst, src);
     }
     // ---- 마나 ----
-    function gainMana(f, n){ if(!f || !f.alive || f.maxMana<=0 || f.manaLock>0 || f.st.stun) return; f.mana=Math.min(f.maxMana, f.mana+n); }
+    function gainMana(f, n){ if(!f || !f.alive || f.maxMana<=0 || f.manaLock>0 || f.st.stun || f.st.airborne) return; f.mana=Math.min(f.maxMana, f.mana+n); }
     function cast(f){ const ms=f.asc && f.asc.manaSpec; f.mana=0; f.manaLock=cfg.manaLock; emit('combat:cast', {f, t:S.t, ability:ms ? ms.ability.id : null}); skill(f, 'cast', {target:f.target}); }
     // ---- 소환: 시전자 가까운 빈칸에 같은 편 전투원을 만듦 ----
     function summon(src, id, max){
@@ -257,6 +257,14 @@
       later:(t, fn)=>later(t, fn),
       mana:(f, n)=>{ if(f.maxMana>0 && f.alive && f.manaLock<=0) f.mana=Math.min(f.maxMana, f.mana+n); }, // 막 스킬을 쓴 대상은 안 참
       summon:(src, id, max)=>summon(src, id, max),
+      // 돌진: 대상 바로 옆(시전자 쪽 우선)의 빈 칸으로 순간 이동 — 빈 칸이 없으면 그 자리 그대로
+      dash:(f, to, ability)=>{ if(!f.alive || !to || !to.alive) return; let best=null, bd=1e9;
+        for(let r=0;r+f.w<=S.rows;r++) for(let c=0;c+f.w<=S.cols;c++){ if(cellDistAt(c,r,f.w,to)!==1 || !free(f,c,r,false)) continue;
+          const d=Math.hypot(c+f.w/2-f.x, r+f.w/2-f.y); if(d<bd){ bd=d; best={c,r}; } }
+        if(!best) return; const from={x:f.x, y:f.y};
+        if(f.mv){ release(f, f.mv.c0, f.mv.r0); f.mv=null; } release(f, f.c, f.r); f.c=best.c; f.r=best.r; occupy(f, f.c, f.r); syncXY(f);
+        f.target=to; f.retarget=cfg.retarget; f.cd=Math.min(f.cd, 0.15); f.face=to.x>=f.x?1:-1;
+        emit('combat:dash', {f, from, to:{x:f.x, y:f.y}, target:to, ability:ability||null}); },
       scale:(f, x)=>{ if(x.stat) f.scales.push(x); },
       purge:f=>{ if(f.buffs.length){ f.buffs=[]; emit('combat:purge', {dst:f}); } },
       damage:(src, dst, atk)=>damage(src, dst, atk, 1, true),
@@ -373,7 +381,7 @@
       for(const f of S.fs){
         if(!f.alive) continue;
         tickStatus(f, dt); if(!f.alive) continue;
-        if(f.st.stun) continue;                        // 기절: 이동·공격·마나 회복 멈춤
+        if(f.st.stun || f.st.airborne) continue;      // 기절·에어본: 이동·공격·마나 회복 멈춤
         tickBuffs(f, dt); if(f.asc && !f.asc.empty) f.asc.tick(dt, api);
         if(f.maxMana>0){ if(f.manaLock>0) f.manaLock-=dt; else gainMana(f, rule('manaPerSec')*dt);
           if(f.mana>=f.maxMana && !f.entering && foes(f).length) cast(f); if(!f.alive) continue; } // 마나가 차면 스킬 자동 사용
