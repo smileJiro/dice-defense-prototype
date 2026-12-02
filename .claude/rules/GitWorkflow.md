@@ -36,6 +36,21 @@ git push origin --delete feature/coordinate-dice   # 원격에 올렸던 경우�
 
 변경을 따로 기록해 두고 싶을 때(큰 기능, 기획 실험 채택 등)는 GitHub에서 PR을 만들어 머지해도 됩니다.
 
+### 밸런스 수치 바꾸기 (`balance` 브랜치)
+
+```bash
+# 1. 밸런스 브랜치에서 수치만 고치고 커밋 (balance(...) 타입)
+git checkout balance
+#    엑셀 수정 → tools\sync-attributes.cmd → 확인
+git commit -m "balance(war): 검성 최대 마나 50"
+
+# 2. 진행 중인 실험 브랜치마다 받아 가기 (merge)
+git checkout exp/bench-cap && git merge balance
+git checkout exp/free-field && git merge balance
+#    엑셀 · attributes.js 충돌은 balance 쪽: git checkout --theirs <파일>
+```
+자세한 규칙(어떤 파일이 밸런스 파일인지)은 `gitbranch-rules.md`의 '밸런스 브랜치'.
+
 ### 실험 브랜치(exp/*) 정리
 
 ```bash
