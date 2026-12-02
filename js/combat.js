@@ -19,7 +19,7 @@
  *  · 피해 = 공격력 × 배율 × armorK / (armorK + 방어)   (armorK = data rules.armorK, 기본 60)
  *  · 한쪽이 전멸하면 끝. 제한 시간이 지나면 패배
  *  보냄 (밸런싱 측정용 필드 포함 — docs/balance 7.2 전투 이벤트 계약):
- *   combat:dash {f, from, to, target, ability} (돌진 — 순간 이동) · combat:start {fighters, seed} · combat:tick {t} · combat:attack {src, dst, atk} · combat:shot {src, dst, from, to, dur, atk}
+ *   combat:dash {f, from, to, target, ability} (돌진 — 순간 이동) · combat:start {fighters, seed} · combat:tick {t} · combat:attack {src, dst, atk, splashTargets} · combat:shot {src, dst, from, to, dur, atk, splashTargets} (splashTargets = 미리 정한 광역 피격 대상)
  *   combat:hit {src, dst, dmg, lost, overkill, raw, mitigated, crit, atk, ability, splash, dot, guard, guardFor, buffParts}
  *      dmg = 계산된 피해(화면 숫자) · lost = 실제로 깎인 체력(넘친 피해 제외) · overkill = 넘친 피해 · raw = 방어 전 피해 · mitigated = 방어로 줄인 양
  *      guard = 수호자가 대신 받은 몫(guardFor = 원래 맞을 아군) · buffParts = [[버프 시전자, 그 버프 덕에 늘어난 피해]] (공격력 버프만)
@@ -267,11 +267,13 @@
     };
     function skill(f, on, ctx){ if(f && f.asc && !f.asc.empty) f.asc.handle(on, ctx, api); } // 어빌리티 시스템에 전투 시점 전달
     function tickBuffs(f, dt){ if(!f.buffs.length) return; for(const b of f.buffs) b.t-=dt; f.buffs=f.buffs.filter(b=>b.t>0); }
-    function hitArea(src, center, atk, mainDst){
+    // 광역 피격 대상: 쏘는(치는) 순간 미리 정함 → 화살표가 그 대상들에게 날아가고, 맞는 순간 그 대상들이 맞음 (보이는 것 = 판정)
+    function splashList(src, center, atk, mainDst){
+      return atk.splash ? foes(src).filter(o=>o!==mainDst && Math.hypot(o.x-center.x,o.y-center.y)-half(o) <= atk.splash) : [];
+    }
+    function hitArea(src, atk, mainDst, list){
       if(mainDst) damage(src, mainDst, atk, 1, false);
-      if(atk.splash){
-        for(const o of foes(src)) if(o!==mainDst && Math.hypot(o.x-center.x,o.y-center.y)-half(o) <= atk.splash) damage(src, o, atk, atk.splashMul ?? cfg.splashMul, true);
-      }
+      for(const o of list) if(o.alive) damage(src, o, atk, atk.splashMul ?? cfg.splashMul, true);
     }
     function heal(src, dst, atk, amt){
       if(!dst.alive) return; const want=Math.round(amt), a=Math.min(want, dst.maxHp-dst.hp); if(a<=0) return;
@@ -317,8 +319,9 @@
         atk=atk.fallback || {kind:'shot', proj:'holy', impact:'holy'};
       }
       if(atk.kind==='melee'){
-        emit('combat:attack', {src:f, dst:tgt, atk});
-        later(cfg.meleeDelay, ()=>{ if(f.alive) hitArea(f, {x:tgt.x, y:tgt.y}, atk, tgt.alive?tgt:null); });
+        const list=splashList(f, {x:tgt.x, y:tgt.y}, atk, tgt);
+        emit('combat:attack', {src:f, dst:tgt, atk, splashTargets:list});
+        later(cfg.meleeDelay, ()=>{ if(f.alive) hitArea(f, atk, tgt.alive?tgt:null, list); });
         return;
       }
       // 투사체
@@ -339,8 +342,9 @@
       emit('combat:attack', {src:f, dst:tgt, atk});
       for(const t of targets){
         const dur=Math.max(0.08, dist(f,t)/sp);
-        emit('combat:shot', {src:f, dst:t, from:{x:f.x,y:f.y}, to:{x:t.x,y:t.y}, dur, atk});
-        later(dur, ()=>hitArea(f, {x:t.x, y:t.y}, atk, t.alive?t:null)); // 쏜 뒤 시전자가 쓰러져도 날아간 투사체는 맞음
+        const list=splashList(f, {x:t.x, y:t.y}, atk, t);
+        emit('combat:shot', {src:f, dst:t, from:{x:f.x,y:f.y}, to:{x:t.x,y:t.y}, dur, atk, splashTargets:list});
+        later(dur, ()=>hitArea(f, atk, t.alive?t:null, list)); // 쏜 뒤 시전자가 쓰러져도 날아간 투사체는 맞음
       }
     }
 
