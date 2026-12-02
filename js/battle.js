@@ -244,7 +244,7 @@
   App.onBoot(()=>{
     const b=$('battle'); if(!b) return;
     const ds=b.dataset, num=(v,d)=>{ const n=parseInt(v); return n>0 ? n : d; };
-    COLS=num(ds.cols,COLS); ROWS=num(ds.rows,ROWS); ALLY=Math.min(COLS, num(ds.ally,ALLY)); // (ally = cols면 판 전체가 아군·적 공유) MAX=ALLY*ROWS; buildOrder();
+    COLS=num(ds.cols,COLS); ROWS=num(ds.rows,ROWS); ALLY=Math.min(COLS, num(ds.ally,ALLY)); MAX=ALLY*ROWS; buildOrder(); // (ally = cols면 판 전체가 아군·적 공유)
     let cells=''; for(let r=0;r<ROWS;r++) for(let c=0;c<COLS;c++) cells += c<ALLY ? '<div class="slot"></div>' : '<div class="ecell"></div>';
     b.innerHTML=`<div id="battleHud"><span class="zlabel" style="position:static">⚔ 전투 화면 <span style="opacity:.6">(유닛을 끌어서 진형 배치 · 같은 유닛 3개 = 전직 · F = 전투 시작)</span></span><span class="zlabel" style="position:static" id="battleCount"></span></div>
       <div class="stage"><div class="field">
