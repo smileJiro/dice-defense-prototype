@@ -158,7 +158,7 @@
     const t=$('tip');
     if(!(e.target instanceof Node)) return; // (요소가 아닌 대상 — 테스트 이벤트 등)
     if(cur && t.contains(e.target)){ clearTimeout(hideT); hidePending=false; return; } // 툴팁 안 (어빌리티 아이콘 보는 중)
-    let el=e.target.closest && e.target.closest('#allyGrid .bu, #bench .bu, #enemyLayer .en, #combatLayer .cf'); // (대기석 유닛 포함)
+    let el=e.target.closest && e.target.closest('#allyGrid .bu, #enemyLayer .en, #combatLayer .cf'); // (자유 필드 유닛 .fu도 .bu)
     if(document.querySelector('#allyGrid.fighting')) el=cfAt(e.clientX, e.clientY); // 전투 중: 그려진 그림이 아니라 실제 위치로
     show(el);
   }

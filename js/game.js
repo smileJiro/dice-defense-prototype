@@ -24,7 +24,7 @@
   const ROUND_LAYOUT=['battle','battle','battle','shop','battle','battle','boss'];
   // 패배 피해: 남은 적 3마리마다 1 (올림, 최소 1) — 웨이브로 적이 많아져 남은 적 수를 그대로 빼면 두 번 지면 판이 끝남 (봇 측정 — targets.md 13장)
   const lossDamage=left=>Math.max(1, Math.ceil(left/3));
-  // 필드 출전 인원 상한 (라운드별) — 나머지는 대기석 (docs/design/09-bench-cap.md). battle.js가 'field:cap' 훅을 거쳐 씀
+  // 필드 출전 인원 상한 (라운드별) — 나머지는 대기석 (docs/design/09-bench-cap.md). ※ 실험 exp/free-field에서는 battle.js가 쓰지 않음 (대기석 없음)
   const FIELD_CAP=[6, 8, 10];
   const fieldCap=()=>FIELD_CAP[Math.min(FIELD_CAP.length, run.current.round)-1];
   const COST={ summon:4, enhance:3 }; // 굴림 4G: 체인 가치로 한 번에 여러 기가 나오므로 (3G면 2라운드에 진형 25칸이 가득 — 봇으로 확인)

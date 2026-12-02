@@ -35,7 +35,7 @@ button:disabled{opacity:.4;cursor:not-allowed}
   border-radius:10px;box-shadow:0 0 40px 10px rgba(0,0,0,.55)}
 /* 그리드 영역 = 그림 속 광장 바닥: 위 성벽(~29%) 아래, 아래 양쪽 모서리 성벽(가로 ~18%·~87%, 세로 ~65% 아래)을 피함
    그리드(8×5, 칸 약 86px)는 이 영역 안에서 가운데 정렬. '전투 시작' 버튼은 그리드 위, 성문 앞 바닥 */
-#battleWrap #battle .stage .field{top:30%;bottom:16%;left:4%;right:4%} /* 전장 바닥 폭 전체 (11열 — 아군·적 공유, 09장 9.7) */
+#battleWrap #battle .stage .field{top:30%;bottom:8%;left:4%;right:4%} /* 전장 바닥 폭 전체 (11열 — 아군·적 공유, 09장 9.7) */
 #battleWrap #battle #bFight{top:-50px}
 /* 결과 문구: 전투 화면 아래쪽에 겹쳐 띄움 */
 #res{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);z-index:5;max-width:80%;padding:10px 22px;border-radius:14px;background:rgba(10,14,20,.86);border:1px solid var(--line);font-size:20px;text-align:center;backdrop-filter:blur(4px);pointer-events:none}
@@ -188,7 +188,7 @@ button:disabled{opacity:.4;cursor:not-allowed}
           <tr><td><kbd>1</kbd> <kbd>2</kbd></td><td>승급 창에서 직업 선택</td></tr>
           <tr><td><kbd>M</kbd></td><td>소리 켜기 / 끄기</td></tr>
           <tr><td><kbd>D</kbd></td><td>딜량 지표 펼치기 / 접기</td></tr>
-          <tr><td>끌어서 놓기</td><td>진형 자리 이동·교체 · 왼쪽 아래 💰 판매 칸에 놓으면 판매</td></tr>
+          <tr><td>끌어서 놓기</td><td>필드 어디든 자리 이동 · 왼쪽 아래 💰 판매 칸에 놓으면 판매</td></tr>
           <tr><td><kbd>Esc</kbd></td><td>설정 닫기</td></tr>
           <tr><td><kbd>Z</kbd>+빈칸 클릭</td><td>🛠 치트: 원하는 직업 유닛을 그 칸에 소환</td></tr>
           <tr><td><kbd>Shift</kbd>+<kbd>E</kbd></td><td>⚖ 밸런스 편집기 (직업·적 능력치 · 공격 · 패시브)</td></tr>
@@ -206,7 +206,7 @@ button:disabled{opacity:.4;cursor:not-allowed}
           <li>전투가 끝날 때마다 <b>덱 변형 카드 3장 중 1장</b> (집중 = 노드를 한 직군으로 · 각인 = 노드에 효과) — 건너뛰면 +3G. 보스를 이기면 <b>유물</b> 3개 중 1개</li>
           <li><b>직군 결속</b>: 진형에 같은 직군이 2·4·6기면 그 직군 전체가 강해져요 (전투 화면 왼쪽)</li>
           <li>같은 유닛 3개 → 자동으로 다음 차수로 전직 (1차 → 2차 → 3차) → 전직 창에서 다음 직업 선택. 같은 3차 직업 3기 → <b>🔥 각성</b> (각성 Ⅰ 3기 → 각성 Ⅱ)</li>
-          <li><b>출전 인원</b>은 라운드마다 6 · 8 · 10기 — 나머지는 전투 화면 아래 <b>대기석</b>(12칸, 전투에 안 나감 · 합성에는 들어감). 끌어서 바꿔 넣고, 대기석도 가득이면 새 유닛은 자동 판매</li>
+          <li><b>자유 배치 필드</b> (실험): 칸이 없는 바닥 — 소환된 유닛은 곧바로 필드에 서고(대기석 없음), 끌어서 어디든 놓을 수 있어요. 전투에서는 적에게 곧장 걸어가고 서로 밀어내요</li>
           <li>적은 <b>웨이브</b>로 들어와요 — 마지막 웨이브까지 쓰러뜨려야 승리</li>
           <li>전투 중에도 유닛에 마우스를 올리면 상세 정보 (지금 체력·마나)</li>
           <li>판매: 1차 1G · 2차 2G · 3차 3G (자리 정리용)</li>
@@ -245,6 +245,7 @@ button:disabled{opacity:.4;cursor:not-allowed}
 <script src="js/chain-view.js"></script>
 <script src="js/enhance.js"></script>
 <script src="js/portraits.js"></script>
+<script src="js/sprites.js"></script>
 <script src="js/battle.js"></script>
 <script src="js/awaken.js"></script>
 <script src="js/promote.js"></script>
@@ -257,7 +258,7 @@ button:disabled{opacity:.4;cursor:not-allowed}
 <script src="js/sim-bot.js"></script>
 <script src="js/combat-view.js"></script>
 <script src="js/battle-bar.js"></script>
-<script src="js/vfx-temp.js"></script>
+<script src="js/vfx-pixel.js"></script> <!-- 실험 exp/free-field: 픽셀아트 이펙트 (예전 CSS 이펙트 = js/vfx-temp.js) -->
 <script src="js/dps-meter.js"></script>
 <!-- 게임 진행: 판매 · 스테이지·골드·기지 (game.js를 빼면 예전처럼 무료·무한 모드) -->
 <script src="js/sell.js"></script>

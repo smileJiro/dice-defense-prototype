@@ -3,7 +3,9 @@
  *  · 엔진은 팩토리: App.combat.create({emit}) → 독립된 전투 인스턴스. 게임 화면용 인스턴스 하나(App.combat)는 게임 이벤트 버스로 내보내고,
  *    밸런싱 시뮬레이션(sim.js)은 자기 인스턴스를 만들어 화면·진행 모듈과 상관없이(헤드리스) 수천 판을 돌림
  *  · 재현성: 전투 안의 모든 무작위는 시드 난수(rng.js) 하나만 씀 → 같은 구성 + 같은 시드 = 같은 결과. 쓴 시드는 combat:start · 결과에 남음
- *  · 칸 기반: 모든 유닛은 그리드 칸을 차지함 (c,r = 왼쪽 위 칸, w = 크기 — 에픽 2×2는 w=2). 한 칸에는 한 유닛만
+ *  · [실험 exp/free-field] 자유 필드: 위치는 연속 좌표 x,y (단위 = 예전 칸 하나). 표적 쪽으로 곧장 걸어가고, 서로 겹치면 밀어 냄 (docs/design/10-free-field.md)
+ *    거리 = 몸 가장자리 사이 거리를 칸 단위로 올림 (맞닿음·대각선 이웃 = 1). 아래 '칸 기반' 설명은 예전 그리드 판 기준
+ *  · (예전) 칸 기반: 모든 유닛은 그리드 칸을 차지함 (c,r = 왼쪽 위 칸, w = 크기 — 에픽 2×2는 w=2). 한 칸에는 한 유닛만
  *    이동은 상하좌우 이웃 칸으로 한 칸씩 (이동할 칸은 출발 때 미리 차지), 길은 빈칸만 따라 찾음(BFS)
  *    화면용 좌표 x,y(칸 가운데, 이동 중엔 두 칸 사이를 보간)는 연출 모듈이 씀
  *  · 사거리 = 칸 거리 (가로·세로 중 큰 쪽, 대각선 이웃도 1칸). 사거리 1 = 바로 옆 칸
@@ -62,14 +64,14 @@
         this.id=fid++; this.side=side; this.ref=ref; this.name=ref.name;
         this.b={ atk:s.atk, def:s.def||0, aspd:s.aspd||1, range:s.range||1, heal:s.heal||0 };
         this.hp=s.hp; this.maxHp=s.hp; this.buffs=[]; this.scales=[];
-        this.c=cell.c; this.r=cell.r; this.w=cell.w||1; this.mv=null; this.alive=true;
+        this.c=cell.c; this.r=cell.r; this.w=cell.w||1; this.mv=null; this.moving=false; this.alive=true;
         this.cd=S.rng.next()*cfg.startStagger; this.target=null; this.retarget=0;
         this.atkDef=def.attack; this.st={};
         this.asc = App.abilities ? new App.abilities.AbilitySystem(this, abilityIds || def.abilities || []) : null; // 어빌리티 시스템 (GAS의 ASC)
         // 최대 마나: 캐릭터 능력치 mana → 0이면(예: 아이템으로 받은 마나 어빌리티) 어빌리티의 mana → 없으면 100
         const ms=this.asc && this.asc.manaSpec; this.maxMana = ms ? ((s.mana>0 ? s.mana : ms.ability.def.mana) || 100) : 0;
         this.mana=0; this.manaLock=0; this.spawnT=S ? S.t : 0;
-        syncXY(this);
+        syncXY(this); if(cell.x!=null){ this.x=cell.x; this.y=cell.y; syncCR(this); }
       }
       stat(k){
         let v=this.b[k];
@@ -87,7 +89,7 @@
       for(const u of (setup.allies||[])){
         const s0=App.stats.ally(u, {team:setup.allies}), J=App.units.job(u.job || u.type); if(!s0 || !J) continue;
         const s=u.statsOverride ? {...s0, ...u.statsOverride} : s0; // 실험용 능력치 덮어쓰기 (예: 최대 마나 측정)
-        const cell = u.slot!=null ? {c:u.slot%d.ally, r:Math.floor(u.slot/d.ally), w:1} : {c:u.c, r:u.r, w:1};
+        const cell = u.x!=null ? {c:Math.floor(u.x), r:Math.floor(u.y), w:1, x:u.x, y:u.y} : u.slot!=null ? {c:u.slot%d.ally, r:Math.floor(u.slot/d.ally), w:1} : {c:u.c, r:u.r, w:1};
         const ids = u.abilityIds ? u.abilityIds() : (u.abilities || J.abilities);
         fs.push(new Fighter('ally', s, cell, {u, uid:u.uid, type:u.type, job:u.job, tier:u.tier||1, awk:u.awk||0, name:J.name}, J, ids));
       }
@@ -95,19 +97,23 @@
     }
     // ---- 적 놓기 (웨이브) ----
     //  지정 칸(col,row)이 비었으면 그 칸, 아니면 지정 칸에서 가장 가까운 빈칸 (지정이 없으면 오른쪽 열·가운데 줄부터) — 그리드 어디든
+    // 자유 필드: 지정 칸(col,row)의 가운데가 비었으면 그 자리, 아니면 가장 가까운 빈 자리 (지정이 없으면 오른쪽 열·가운데 줄부터)
+    const GAP=0.7; // 겹침 간격 (칸) — 그림 크기(칸의 0.94배)에 맞춤 (battle.js GAP과 같게)
+    function roomAt(x, y, w, skip){ for(const o of S.fs){ if(!o.alive || o===skip) continue; const tx=o.entering ? o.enterX : o.x; if(Math.hypot(tx-x, o.y-y) < GAP*(w+o.w)/2) return false; } return true; }
     function findCell(w, pc, pr){
-      let best=null, bs=1e9; const hasP=pc!=null && pr!=null;
-      for(let r=0;r+w<=S.rows;r++) for(let c=0;c+w<=S.cols;c++){
-        let ok=true; for(const [x,y] of cellsOf(c,r,w)) if(S.occ.has(key(x,y))){ ok=false; break; } if(!ok) continue;
-        const sc = hasP ? Math.max(Math.abs(c-pc), Math.abs(r-pr))*10 - c*0.1 : (S.cols-1-c)*10 + Math.abs(r+w/2-S.rows/2);
-        if(sc<bs){ bs=sc; best={c, r}; } }
-      return best;
+      const want = pc!=null && pr!=null ? {x:pc+w/2, y:pr+w/2} : null;
+      const cands=[];
+      for(let r=0;r+w<=S.rows;r++) for(let c=0;c+w<=S.cols;c++){ cands.push({x:c+w/2, y:r+w/2}); cands.push({x:c+w/2+0.5, y:r+w/2+0.5}); }
+      const score=p=> want ? Math.hypot(p.x-want.x, p.y-want.y) - p.x*0.01 : (S.cols-p.x)*10 + Math.abs(p.y-S.rows/2);
+      cands.sort((a,b)=>score(a)-score(b));
+      const p=cands.find(p=>p.x+w/2<=S.cols+0.01 && p.y+w/2<=S.rows+0.01 && roomAt(p.x, p.y, w)); if(!p) return null;
+      return {c:Math.round(p.x-w/2), r:Math.round(p.y-w/2), w, x:p.x, y:p.y};
     }
     function spawnEnemy(p, wave){
       const E=App.units.enemy(p.k), s0=p.stats ? {...p.stats} : App.stats.enemy(p.k); if(!s0 || !E) return true; // (없는 적은 건너뜀) p.stats: 실험용 능력치 덮어쓰기 (예: 허수아비)
       const w=p.w||E.w, cell=findCell(w, p.col, p.row); if(!cell) return false; // 빈칸 없음 → 대기열
       const sc=p.scale||1, s={...s0, hp:s0.hp*sc*(p.hpMul||1), atk:s0.atk*sc*(p.atkMul||1)}; // 스테이지 배율 (enemies.js LEVELS의 scale · hpMul · atkMul)
-      const f=new Fighter('enemy', s, {c:cell.c, r:cell.r, w}, {k:p.k, name:E.name, epic:E.epic, wave}, E, p.abilities);
+      const f=new Fighter('enemy', s, cell, {k:p.k, name:E.name, epic:E.epic, wave}, E, p.abilities);
       occupy(f, f.c, f.r); f.wave=wave;
       if(!p.noEnter){ f.entering=true; f.enterX=f.x; f.x=S.cols+cfg.enterGap+w/2+(f.r%2)*0.6; } // noEnter: 처음부터 자리에 (실험용)
       S.fs.push(f);
@@ -131,7 +137,7 @@
     const key=(c,r)=>c+','+r;
     const inGrid=(c,r)=>c>=0 && r>=0 && c<S.cols && r<S.rows;
     function cellsOf(c,r,w){ const out=[]; for(let y=r;y<r+w;y++) for(let x=c;x<c+w;x++) out.push([x,y]); return out; }
-    function occupy(f, c, r){ for(const [x,y] of cellsOf(c,r,f.w)) if(inGrid(x,y)) S.occ.set(key(x,y), f.id); }
+    function occupy(f, c, r){ /* 자유 필드: 칸 점유 없음 */ }
     function release(f, c, r){ for(const [x,y] of cellsOf(c,r,f.w)) if(S.occ.get(key(x,y))===f.id) S.occ.delete(key(x,y)); }
     // (c,r)에 f가 설 수 있나: 그리드 안(입장 중이면 오른쪽 밖 허용)이고 다른 유닛이 차지하지 않음
     function free(f, c, r, allowOutside){
@@ -143,14 +149,16 @@
       return true;
     }
     function syncXY(f){ f.x=f.c+f.w/2; f.y=f.r+f.w/2; }
+    function syncCR(f){ f.c=Math.round(f.x-f.w/2); f.r=Math.round(f.y-f.w/2); } // 어빌리티의 칸 기준 범위(3×3 등)용 근사 칸
 
     // ---- 거리 (칸) ----
     const span=(a0,aw,b0,bw)=>Math.max(0, b0-(a0+aw-1), a0-(b0+bw-1)); // 두 구간 사이 칸 수 (맞닿으면 1)
     const cellDistAt=(c,r,w,b)=>Math.max(span(c,w,b.c,b.w), span(r,w,b.r,b.w));
     // 걸어 들어오는 적은 도착할 칸을 미리 차지하고 있으므로, 거리는 그 칸이 아니라 지금 보이는 위치(x)로 잼
     //  (도착 칸으로 재면 사거리 1칸 근접 유닛이 아직 몇 칸 밖에서 걸어오는 적을 때리던 문제)
-    const cellOf=o=>o.entering ? {c:Math.round(o.x-o.w/2), r:o.r, w:o.w} : o;
-    const cellDist=(a,b)=>cellDistAt(a.c,a.r,a.w,cellOf(b));
+    // 자유 필드: 몸 가장자리 사이 거리(칸)를 올림 — 맞닿음(가운데 1칸)·대각선 이웃(1.41칸) = 1, 몸이 겹치면 0
+    const gapOf=(a,b)=>Math.hypot(a.x-b.x, a.y-b.y) - (a.w-1)/2 - (b.w-1)/2;
+    const cellDist=(a,b)=>Math.max(0, Math.ceil(gapOf(a,b)-0.45));
     const inRange=(a,b,range)=>cellDist(a,b) <= (range ?? a.range);
     const dist=(a,b)=>Math.hypot(a.x-b.x, a.y-b.y); // 화면 좌표 거리 (투사체 시간·광역 범위)
     const half=f=>f.w/2;
@@ -232,11 +240,12 @@
     function summon(src, id, max){
       const D=App.units && App.units.summon(id); if(!D || !src.alive) return;
       if(S.fs.filter(o=>o.alive && o.owner===src && o.ref.summon===id).length>=max) return;
-      let best=null, bd=1e9;
-      for(let r=0;r<S.rows;r++) for(let c=0;c<S.cols;c++){ if(S.occ.has(key(c,r))) continue; const d=Math.max(Math.abs(c-src.c), Math.abs(r-src.r))+(src.side==='ally'?-c*0.01:c*0.01); if(d<bd){ bd=d; best={c,r}; } }
-      if(!best) return;
+      let best=null;
+      for(let rad=1; rad<4 && !best; rad+=0.5) for(let k=0;k<12;k++){ const a=(src.side==='ally'?0:Math.PI)+k/12*Math.PI*2, x=src.x+Math.cos(a)*rad, y=src.y+Math.sin(a)*rad;
+        if(x<0.5 || x>S.cols-0.5 || y<0.5 || y>S.rows-0.4 || !roomAt(x, y, 1)) continue; best={c:Math.round(x-0.5), r:Math.round(y-0.5), x, y}; break; }
+      if(!best) best={c:src.c, r:src.r, x:src.x+(src.side==='ally'?0.6:-0.6), y:src.y+0.3};
       const s={...D.statsAt(src.ref.tier||1)}; // 소환수 능력치 = 시전자 단계 줄 (엑셀 Summon 시트)
-      const f=new Fighter(src.side, s, {c:best.c, r:best.r, w:1}, {summon:id, name:D.name, ico:D.ico, color:D.color, tier:src.ref.tier||1, owner:src}, D, D.abilities);
+      const f=new Fighter(src.side, s, {c:best.c, r:best.r, w:1, x:best.x, y:best.y}, {summon:id, name:D.name, ico:D.ico, color:D.color, tier:src.ref.tier||1, owner:src}, D, D.abilities);
       f.owner=src; occupy(f, f.c, f.r); S.fs.push(f);
       emit('combat:spawn', {f, src});
       skill(f, 'always'); skill(f, 'battleStart');
@@ -342,6 +351,18 @@
       if(f.x<=f.enterX){ f.x=f.enterX; f.entering=false; emit('combat:arrive', {f}); }
     }
 
+    // ---- 겹침 밀어 내기: 몸이 겹친 두 전투원을 서로 반대로 조금씩 (입장 중인 적·기절은 제외) ----
+    function separate(){
+      const L=S.fs.filter(f=>f.alive && !f.entering);
+      for(let i=0;i<L.length;i++) for(let j=i+1;j<L.length;j++){
+        const a=L[i], b=L[j], need=GAP*(a.w+b.w)/2, dx=b.x-a.x, dy=b.y-a.y, d=Math.hypot(dx,dy);
+        if(d>=need) continue;
+        const ux=d>1e-4 ? dx/d : (a.id<b.id?1:-1), uy=d>1e-4 ? dy/d : 0.3, push=(need-d)*0.5;
+        const wa=a.moving?1:0.35, wb=b.moving?1:0.35, k=wa+wb;           // 걷는 쪽이 더 많이 비켜 감
+        a.x-=ux*push*2*wa/k; a.y-=uy*push*2*wa/k; b.x+=ux*push*2*wb/k; b.y+=uy*push*2*wb/k;
+      }
+      for(const f of L){ f.x=Math.max(f.w/2, Math.min(S.cols-f.w/2, f.x)); f.y=Math.max(f.w/2, Math.min(S.rows-f.w/2+0.1, f.y)); }
+    }
     // ---- 한 틱 ----
     function step(dt){
       if(!S || S.ended) return;
@@ -356,11 +377,12 @@
         tickBuffs(f, dt); if(f.asc && !f.asc.empty) f.asc.tick(dt, api);
         if(f.maxMana>0){ if(f.manaLock>0) f.manaLock-=dt; else gainMana(f, rule('manaPerSec')*dt);
           if(f.mana>=f.maxMana && !f.entering && foes(f).length) cast(f); if(!f.alive) continue; } // 마나가 차면 스킬 자동 사용
-        if(f.mv && !tickMove(f, dt)) continue;      // 한 칸 이동 중 (도착 전엔 다른 행동 안 함)
+        f.moving=false;
         if(f.entering){ tickEnter(f, dt); continue; }  // 걸어 들어오는 중: 공격 안 함
         f.retarget-=dt;
         if(!f.target || !f.target.alive || !visible(f.target) || f.retarget<=0){ f.target=pickTarget(f); f.retarget=cfg.retarget; }
         const t=f.target;
+        if(t) f.face=t.x>=f.x?1:-1; // 바라보는 방향 (화면 연출용)
         f.cd-=dt*slowMul(f);
         // 회복형은 사거리 안에 다친 아군이 있으면 그 자리에서 회복
         const healing=f.atkDef && f.atkDef.kind==='heal' && friends(f).some(o=>o.hp<o.maxHp && inRange(f,o));
@@ -368,9 +390,12 @@
         if(!t) continue;
         if(f.side==='ally' && enemiesEntering) continue; // 적이 다 들어올 때까지 아군은 진형 유지
         // 사거리 밖: 표적 쪽으로 한 칸 (표적까지 길이 막혔으면 다른 적 아무나 → 그래도 없으면 대기)
-        const nx=nextStep(f, [t]) || nextStep(f, foes(f));
-        if(nx) startMove(f, nx.c, nx.r, cfg.cellTime*(f.w>1?cfg.bigMul:1));
+        // 자유 필드: 표적 쪽으로 곧장 걸어감 (속도 = 1칸 / cellTime, 에픽은 bigMul배 느림). 겹침은 아래에서 밀어 냄
+        const sp=1/(cfg.cellTime*(f.w>1?cfg.bigMul:1))*slowMul(f), dx=t.x-f.x, dy=t.y-f.y, L=Math.hypot(dx,dy)||1;
+        f.x+=dx/L*sp*dt; f.y+=dy/L*sp*dt; f.moving=true; f.face=dx>=0?1:-1;
       }
+      separate();
+      for(const f of S.fs) if(f.alive && !f.entering) syncCR(f);
       emit('combat:tick', {t:S.t});
       const a=S.fs.some(f=>f.alive && f.side==='ally'), e=S.fs.some(f=>f.alive && f.side==='enemy') || pendingCount()>0;
       if(!a || !e || S.t>=S.limit) end(a && !e, a && e);

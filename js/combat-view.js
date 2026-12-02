@@ -2,6 +2,8 @@
 /* combat-view.js — 전투 장면 표시 + 전투 진행 (시작 버튼 · 결과 · 진형 복귀)
  *  · '전투 시작' → 진형 타일을 숨기고, 같은 자리에서 전투 타일(#combatLayer)로 바꿔 움직임. 적은 오른쪽 밖에서 걸어 들어옴(걸음 연출)
  *  · 타일: 위치(바깥 div)와 몸짓(.body — 돌진·피격 번쩍임)을 나눠서 서로 덮어쓰지 않게 함
+ *  · [실험 exp/free-field] App.sprites가 있으면 픽셀 스프라이트로 그림: 걷는 중 walk · 서 있으면 idle · combat:attack → attack · combat:cast → skill,
+ *    바라보는 방향(f.face)대로 좌우 반전. 위치 (x,y) = 몸 가운데 (필드 좌표)
  *  · 끝나면 결과 문구 → 잠시 뒤 진형으로 복귀 (아군은 그대로 남고, 적은 다시 배치)
  *  받음: combat:start · combat:tick · combat:attack · combat:hit · combat:heal · combat:status · combat:death · combat:end
  *        combat:spawn (소환수 타일) · combat:ability (머리 위 어빌리티 이름) — 마나 바는 마나 어빌리티가 있는 전투원만
@@ -11,7 +13,7 @@
 (()=>{
   const $=App.$, RESTORE_MS=1800;
   App.injectCSS(`
-#allyGrid.fighting .slot>.bu,#allyGrid.fighting #enemyLayer{visibility:hidden}
+#allyGrid.fighting .slot>.bu,#allyGrid.fighting .fu,#allyGrid.fighting #enemyLayer{visibility:hidden}
 #allyGrid.fighting .slot,#allyGrid.fighting .ecell{background:rgba(255,255,255,.035)} /* 전투 중: 그리드 색 하나 */
 #combatLayer{position:absolute;inset:0;pointer-events:none;z-index:3}
 .cf{position:absolute;left:0;top:0;will-change:transform;transition:opacity .45s;pointer-events:auto;cursor:help} /* (마우스를 올리면 툴팁 — tooltip.js) */
@@ -40,6 +42,18 @@
 .waveBanner small{display:block;font-size:22px;color:#e8ecf2;letter-spacing:1px}
  waveIn{0%{opacity:0;transform:translate(-50%,-50%) scale(1.8)}15%{opacity:1;transform:translate(-50%,-50%) scale(1)}80%{opacity:1}100%{opacity:0;transform:translate(-50%,-70%)}}
 .cf.full .mpb i{background:#cfe8ff;box-shadow:0 0 6px #7cc4ff}
+/* 스프라이트 타일 (자유 필드): 상자 없이 그림만, 체력·마나 바는 머리 위 */
+.cf.sp .body{border:none;background:none;box-shadow:none;overflow:visible;border-radius:0}
+.cf.sp .bars{top:4%;bottom:auto;left:22%;right:22%}
+.cf.sp.epic .body{border:none;box-shadow:none}
+.cf.sp .body::before{content:'';position:absolute;left:24%;right:24%;bottom:7%;height:11%;border-radius:50%;background:rgba(0,0,0,.35)}
+.cf.sp.epic .spr{filter:drop-shadow(0 0 4px rgba(255,90,40,.8))}
+.cf.sp.t2 .spr{filter:drop-shadow(0 0 2px #8fb4ff)} .cf.sp.t3 .spr{filter:drop-shadow(0 0 3px #ffd84a)}
+.cf.sp.awk1 .spr{filter:drop-shadow(0 0 4px #ff5a1a)} .cf.sp.awk2 .spr{filter:drop-shadow(0 0 5px #d07cff)}
+.cf.sp.burn .body{box-shadow:none} .cf.sp.burn .spr{filter:drop-shadow(0 0 4px #ff7a1e)}
+.cf.sp.slow .body{filter:hue-rotate(160deg) saturate(.7)}
+.cf.sp.guard .body{box-shadow:none} .cf.sp.guard .spr{filter:drop-shadow(0 0 3px #7cc4ff)}
+.cf.sp.walk .body{animation:none}
 /* 소환수 타일 */
 .cf.summon .body{border-color:var(--sc,#c58cff);background:radial-gradient(circle at 50% 40%,color-mix(in srgb,var(--sc,#c58cff) 45%,#1f2733),#14101c 75%);display:flex;align-items:center;justify-content:center;font-size:30px;box-shadow:0 0 14px 2px color-mix(in srgb,var(--sc,#c58cff) 55%,transparent)}
 .cf.summon.spawn .body{animation:cfSpawn .45s cubic-bezier(.2,1.6,.4,1)}
@@ -73,6 +87,7 @@
   const cellPx=()=>{ const m=geo||measure(); return m ? m.px-m.gx : 80; };
 
   function tileHTML(f){
+    if(App.sprites && App.sprites.key(f.ref)) return `<div class="body"></div>`; // 스프라이트는 addTile에서 붙임
     if(f.ref.summon) return `<div class="body">${f.ref.ico||"✦"}</div>`; // 소환수: 데이터의 표시 글자
     if(f.side==='ally'){
       const src=App.portrait && App.portrait(f.ref.type, f.ref.job), T=App.board.TYPES[f.ref.type];
@@ -84,7 +99,9 @@
   }
   function place(f){
     const el=els.get(f.id); if(!el) return;
-    const m=geo, size=f.w*m.px-m.gx, c=px(f.x,f.y);
+    const m=geo, c=px(f.x,f.y);
+    if(el._spr){ const size=f.w*m.px*0.94; /* 그림 크기 = 칸의 0.94배 (battle.js .fu와 같게) */ el.style.width=el.style.height=size+'px'; el.style.transform=`translate(${c.x-size/2}px,${c.y-size*0.62}px)`; el.style.zIndex=10+Math.round(f.y*10); return; }
+    const size=f.w*m.px-m.gx;
     el.style.width=el.style.height=size+'px';
     el.style.transform=`translate(${c.x-size/2}px,${c.y-size/2}px)`;
   }
@@ -94,6 +111,8 @@
     el.className=`cf ${f.side}${f.ref.epic?' epic':''}${f.ref.tier?' t'+f.ref.tier:''}${f.ref.awk?' awk'+f.ref.awk:''}${f.ref.summon?' summon':''}${spawned?' spawn':''}`; el.dataset.fid=f.id;
     if(f.ref.color) el.style.setProperty('--sc', f.ref.color);
     el.innerHTML=tileHTML(f)+'<div class="bars"><div class="hpb"><i></i></div>'+(f.maxMana>0?'<div class="mpb"><i></i></div>':'')+'</div>';
+    const k=App.sprites && App.sprites.key(f.ref);
+    if(k){ el.classList.add('sp'); if(f.face==null) f.face=f.side==='ally'?1:-1; el._spr=App.sprites.make(k, {flip:f.face<0}); el.querySelector('.body').appendChild(el._spr); }
     layer.appendChild(el); els.set(f.id, el); place(f);
   }
   function manaBar(f){ const el=els.get(f.id); if(!el || !(f.maxMana>0)) return; const k=Math.min(1, f.mana/f.maxMana); el.querySelector('.mpb i').style.transform=`scaleX(${k})`; el.classList.toggle('full', k>=1); }
@@ -107,7 +126,11 @@
     for(const f of fighters) addTile(f);
     App.say(`⚔ 전투 중…${waves>1?` · 웨이브 ${waves}`:''}`); syncBtn();
   });
-  App.on('combat:tick', ()=>{ for(const f of App.combat.fighters()) if(f.alive){ place(f); manaBar(f); const el=els.get(f.id); if(el) el.classList.toggle('walk', !!(f.entering||f.mv)); } });
+  App.on('combat:tick', ()=>{ for(const f of App.combat.fighters()) if(f.alive){ place(f); manaBar(f); const el=els.get(f.id); if(!el) continue;
+    const walking=!!(f.entering||f.mv||f.moving); el.classList.toggle('walk', walking);
+    if(el._spr){ App.sprites.base(el._spr, walking?'walk':'idle'); const face=f.entering ? -1 : (f.face ?? (f.side==='ally'?1:-1)); el._spr.classList.toggle('flip', face<0); } } });
+  // 스킬(마나 어빌리티) 사용 → 스킬 동작
+  App.on('combat:cast', ({f})=>{ const el=els.get(f.id); if(el && el._spr) App.sprites.play(el._spr, 'skill', App.combat.speed()); });
   // 소환: 새 타일 · 어빌리티 발동: 머리 위에 이름
   App.on('combat:spawn', ({f})=>{ if(layer) addTile(f, !!f.ref.summon); });
   // 웨이브 알림
@@ -120,7 +143,9 @@
   });
   App.on('combat:heal', ({dst})=>hpBar(dst));
   App.on('combat:attack', ({src, dst, atk})=>{ // 근접은 표적 쪽으로 살짝 돌진, 원거리는 반동
-    const el=els.get(src.id); if(!el || !dst || !el.animate) return;
+    const el=els.get(src.id); if(!el || !dst) return;
+    if(el._spr){ App.sprites.play(el._spr, 'attack', Math.max(1, (src.aspd||1)*0.9)*App.combat.speed()); return; } // 스프라이트: 공격 동작
+    if(!el.animate) return;
     const dx=dst.x-src.x, dy=dst.y-src.y, L=Math.hypot(dx,dy)||1, k=(atk.kind==='melee'?0.28:-0.08)*cellPx();
     el.querySelector('.body').animate([{transform:'none'},{transform:`translate(${dx/L*k}px,${dy/L*k}px)`},{transform:'none'}], {duration:220/App.combat.speed(), easing:'ease-out'});
   });

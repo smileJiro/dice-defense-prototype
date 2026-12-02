@@ -30,7 +30,7 @@
 #allyGrid .slot.zTarget{outline:3px solid #ffd84a;outline-offset:-4px;background:rgba(255,216,74,.15)}`);
 
   const TYPE_NM={war:'⚔ 전사', mage:'🔥 마법사', arch:'🏹 궁수', cler:'✙ 성직자'};
-  let zDown=false, slot=-1;
+  let zDown=false, slot=null; // slot = 소환할 필드 좌표 {x,y} (자유 필드)
   const typing=()=>/INPUT|SELECT|TEXTAREA/.test(document.activeElement && document.activeElement.tagName);
   const fighting=()=>{ const g=App.battle && App.battle.grid(); return !g || g.classList.contains('fighting'); };
   const panel=()=>$('spawnPick');
@@ -48,7 +48,7 @@
     return (grp ? h+'</div>' : '<p style="color:#8792a3">찾는 직업이 없어요</p>');
   }
   function render(){ const p=panel(); p.querySelector('.list').innerHTML=list(p.querySelector('input').value.trim()); }
-  function mark(on){ document.querySelectorAll('#allyGrid .slot.zTarget').forEach(s=>s.classList.remove('zTarget')); if(on && slot>=0){ const s=document.querySelectorAll('#allyGrid .slot')[slot]; if(s) s.classList.add('zTarget'); } }
+  function mark(on){ /* 자유 필드: 칸 표시 없음 */ }
   // 칸 옆에 목록 띄우기 (화면 밖으로 안 나가게)
   function open(i, x, y){
     if(fighting()){ App.say('전투 중에는 소환할 수 없어요'); return; }
@@ -58,7 +58,7 @@
     p.style.left=App.local(L)+'px'; p.style.top=App.local(T)+'px';
     p.querySelector('input').value=''; render();
   }
-  function close(){ const p=panel(); if(p) p.classList.remove('open'); mark(false); slot=-1; }
+  function close(){ const p=panel(); if(p) p.classList.remove('open'); mark(false); slot=null; }
   function pick(jobId){
     const J=App.units.job(jobId); if(!J) return;
     if(fighting()){ close(); return; }
@@ -85,15 +85,13 @@
     addEventListener('keyup', e=>{ if(e.code==='KeyZ') up(); }); addEventListener('blur', up);
     // Z + 빈칸 클릭 → 목록 / 목록 바깥 클릭 → 닫기
     addEventListener('pointerdown', e=>{
-      if(p.classList.contains('open') && !p.contains(e.target)){ const s0=e.target.closest && e.target.closest('#allyGrid .slot'); if(!(zDown && s0)) { close(); return; } }
-      if(!zDown) return;
-      const s=e.target.closest && e.target.closest('#allyGrid .slot'); if(!s) return;
-      const i=App.battle.slotOf(s); if(i<0 || !App.battle.isEmpty(i)) return;
-      e.preventDefault(); e.stopPropagation(); open(i, e.clientX, e.clientY);
+      const at=App.battle.posAt ? App.battle.posAt(e.clientX, e.clientY) : null; // 자유 필드: 누른 자리 (필드 밖이면 null)
+      if(p.classList.contains('open') && !p.contains(e.target)){ if(!(zDown && at)) { close(); return; } }
+      if(!zDown || !at) return;
+      e.preventDefault(); e.stopPropagation(); open(at, e.clientX, e.clientY);
     }, true);
   });
   // 개발 도구 명령 (첫 빈칸에 소환)
-  if(App.dev) App.dev.register({id:'spawnPick', group:'소환', name:'유닛 골라서 소환 (Z+빈칸 클릭과 같음)', desc:'진형 첫 빈칸 기준으로 목록을 엶', run:()=>{
-    const n=App.battle.dims(), max=n.ally*n.rows; let i=-1; for(let k=0;k<max;k++) if(App.battle.isEmpty(k)){ i=k; break; }
-    if(i<0) return '빈칸 없음'; const s=document.querySelectorAll('#allyGrid .slot')[i], r=s.getBoundingClientRect(); open(i, r.right, r.top+r.height/2); return '열림'; }});
+  if(App.dev) App.dev.register({id:'spawnPick', group:'소환', name:'유닛 골라서 소환 (Z+필드 클릭과 같음)', desc:'진형 첫 빈칸 기준으로 목록을 엶', run:()=>{
+    const g=App.battle.grid(); if(!g) return '필드 없음'; const r=g.getBoundingClientRect(); open(null, r.left+r.width*0.3, r.top+r.height/2); return '열림'; }});
 })();
