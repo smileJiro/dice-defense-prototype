@@ -3,9 +3,10 @@
  *  그림: art/sprites/fx/<이름>.png — 가로 프레임 띠. 만들기: pixel-art/sprites/fx.py (프레임 크기·수는 아래 FX 표와 같게)
  *  픽셀 밀도는 캐릭터와 같음: 그림 1px = 칸 × 0.94 / 32 (캐릭터 32px = 칸의 0.94배). 범위 스킬(48px = 지름 약 1.4칸)은 범위만큼 늘림
  *  이펙트 이름은 데이터 값과 같은 규칙 — 휘두르기(fx): slash · slash_heavy · smite / 투사체(proj): arrow · bolt · fire · frost · holy · time · dark
- *   명중(impact): hit · fire · frost · holy · time · dark · heal / 어빌리티 연출(combat:skillfx): meteor · slash3 · rally · holyheal · chain · summon · timewarp · guardup · blast · frost · volley
+ *   명중(impact): hit · fire · frost · holy · time · dark · heal / 어빌리티 연출(combat:skillfx): meteor · slash3 · rally · holyheal · chain · summon · timewarp · guardup · blast · frost · volley · whirlwind
+ *   돌진(combat:dash): 지나간 길에 잔상 + 도착점 베기
  *  피해 숫자는 글자 그대로 (작고 많아서 픽셀 그림으로 바꾸지 않음)
- *  받음: combat:attack · combat:shot · combat:hit · combat:heal · combat:death · combat:skillfx · combat:revive · combat:start
+ *  받음: combat:attack · combat:shot · combat:hit · combat:heal · combat:death · combat:skillfx · combat:revive · combat:dash · combat:start
  *  필요: App.combatView(px, cellPx) / 이 파일을 빼면 이펙트만 사라지고 전투는 그대로 */
 (()=>{
   const $=App.$;
@@ -14,7 +15,7 @@
     slash:[24,24,5,45], slash_heavy:[32,32,6,50], slash_holy:[24,24,5,45], pillar_holy:[16,40,6,70], pillar_heal:[16,40,6,70],
     hit:[16,16,5,45], hit_fire:[16,16,5,55], hit_frost:[16,16,5,55], hit_holy:[16,16,5,55], hit_dark:[16,16,5,55], hit_time:[16,16,5,55], hit_heal:[16,16,5,80], puff:[16,16,5,80],
     p_arrow:[12,12,2,60], p_bolt:[12,12,2,60], p_fire:[12,12,2,60], p_frost:[12,12,2,60], p_holy:[12,12,2,60], p_dark:[12,12,2,60], p_time:[12,12,2,60], p_meteor:[16,16,2,60],
-    explosion:[48,48,7,60], frostburst:[48,48,6,70], ring_gold:[48,48,6,60], ring_time:[48,48,6,70], ring_dark:[48,48,6,60], bubble:[24,24,6,70], chain:[24,24,6,60], portal:[32,32,7,70],
+    explosion:[48,48,7,60], frostburst:[48,48,6,70], ring_gold:[48,48,6,60], ring_time:[48,48,6,70], ring_dark:[48,48,6,60], bubble:[24,24,6,70], chain:[24,24,6,60], portal:[32,32,7,70], tornado:[24,32,4,70],
   };
   const MAXN=160; // 이펙트 레이어에 동시에 있는 요소 상한
   const HIT={ hit:'hit', fire:'hit_fire', frost:'hit_frost', holy:'hit_holy', dark:'hit_dark', time:'hit_time', heal:'hit_heal' };
@@ -114,10 +115,22 @@
     guardup:({src, targets})=>{ play('bubble', src.x, src.y); for(const t of targets) if(t!==src) play('bubble', t.x, t.y, {scale:0.8}); },
     blast:({center, radius})=>{ if(center) play('explosion', center.x, center.y, {scale:area(radius??1)}); },
     frost:({center, radius})=>{ if(center) play('frostburst', center.x, center.y, {scale:area(radius??1)}); },
+    // 회오리바람: 시전자 → 가장 먼 적(center)으로 소용돌이가 날아가고(0.35초 — 돌진 지연과 같게), 길 위의 적 발밑에서 먼지가 솟음
+    whirlwind:({src, center, targets})=>{ if(!center) return;
+      const L=ensure(); if(!L) return;
+      const el=play('tornado', src.x, src.y, {scale:1.3, loop:3, must:true}); if(!el) return;
+      const p=pxu()*1.3, w=24*p, h=32*p, a=V().px(src.x, src.y), b=V().px(center.x, center.y);
+      if(el.animate) el.animate([{transform:`translate(${a.x-w/2}px,${a.y-h/2}px)`},{transform:`translate(${b.x-w/2}px,${b.y-h/2}px)`, offset:.6},{transform:`translate(${b.x-w/2}px,${b.y-h/2}px)`}], {duration:ms(600), easing:'ease-out', fill:'forwards'});
+      for(const t of targets){ const d=Math.hypot(t.x-src.x, t.y-src.y)/Math.max(0.1, Math.hypot(center.x-src.x, center.y-src.y)); setTimeout(()=>play('puff', t.x, t.y+0.3, {scale:1.2}), ms(360*Math.min(1,d))); } },
     volley:({src, targets})=>{ for(const [i,t] of targets.entries()) setTimeout(()=>fly('p_arrow', {x:src.x,y:src.y}, {x:t.x,y:t.y}, 0.18, {done:()=>play('hit', t.x, t.y)}), ms(i*60)); },
   };
   App.on('combat:skillfx', e=>{ const fn=SFX[e.fx]; if(fn) fn(e); });
   App.on('combat:revive', ({f})=>{ play('pillar_heal', f.x, f.y+0.3, {anchor:'bottom', scale:1.3}); play('ring_gold', f.x, f.y, {scale:0.9}); });
+  // 돌진: 지나간 길에 잔상(먼지 3개) → 도착점에서 베기
+  App.on('combat:dash', ({f, from, to, target})=>{
+    for(let i=0;i<3;i++){ const k=(i+0.5)/3; play('puff', from.x+(to.x-from.x)*k, from.y+(to.y-from.y)*k, {scale:0.9}); }
+    if(target) play('slash_heavy', target.x, target.y, {rot:Math.atan2(target.y-to.y, target.x-to.x)*180/Math.PI});
+  });
   App.on('combat:start', ()=>{ const L=ensure(); if(L) L.innerHTML=''; });
   App.onBoot(()=>{ for(const k in FX){ const im=new Image(); im.src=`art/sprites/fx/${k}.png`; } });
   App.vfx={ play, fly, FX };

@@ -37,7 +37,10 @@ App.data.abilities={
   holy_light:{ name:'수호의 빛', icon:'✚', tags:['active','heal'], mana:60, desc:'주변 8칸 안(자신 포함)에서 체력이 낮은 아군 2명을 회복 (회복량 ×2.4)',
     on:'cast', effects:[{effect:'heal', target:'alliesNear', radius:1, includeSelf:true, sort:'lowestHp', count:2, healMul:2.4, fx:'holyheal'}] }, // (×3 → ×2.4: 탱커가 회복의 19%를 맡던 것 — 2026-11-30)
   triple_slash:{ name:'삼연참', icon:'⚔', tags:['passive','aoe'], desc:'기본 공격 3번마다 앞쪽 3칸을 한꺼번에 벰 (공격력 ×1.5)',
-    on:'attack', every:3, effects:[{effect:'damage', target:'front', radius:1, mul:1.5, fx:'slash3'}] },
+    on:'attack', every:3, effects:[{effect:'damage', target:'front', radius:1, mul:1.5, fx:'slash3'}] }, // (검성은 회오리바람으로 바꿈 — 2026-12-02, 지금 쓰는 직업 없음)
+  whirlwind:{ name:'회오리바람', icon:'🌪', tags:['active','cc'], mana:50, desc:'가장 먼 적에게 회오리바람을 날려 지나는 길의 모든 적을 1초 동안 띄우고(에어본), 이어서 그 적 곁으로 돌진',
+    on:'cast', effects:[{effect:'status', target:'foesPath', width:0.6, status:'airborne', dur:1, fx:'whirlwind'},
+                        {effect:'dash', target:'farthestFoe', delay:0.35}] },
   war_cry:{ name:'전장의 함성', icon:'📯', tags:['active','buff'], mana:70, desc:'주변 2칸 아군(자신 포함) 사기 진작 — 공격력 +25% · 공격 속도 +20% (6초)',
     on:'cast', effects:[{effect:'buff', target:'alliesNear', radius:2, includeSelf:true, stat:'atk', mul:1.25, dur:6, fx:'rally'},
                         {effect:'buff', target:'alliesNear', radius:2, includeSelf:true, stat:'aspd', mul:1.2, dur:6}] },

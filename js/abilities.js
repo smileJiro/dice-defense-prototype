@@ -7,7 +7,7 @@
  *  효과(EFFECTS)·대상(TARGETS)은 표 — 새 효과·대상은 함수 하나 추가 (GAS의 Gameplay Effect·Target Data 역할)
  *  능력을 바꾸는 법: 캐릭터 데이터의 abilities 목록 / 유닛에 부여(App.units.grant — 아이템) / 정의 자체는 data/abilities.js
  *  combat.js가 전투원마다 new AbilitySystem(f, ids)를 만들고 시점마다 handle(on, ctx, api), 매 틱 tick(dt, api)를 부름
- *   api = 전투 엔진 기능 { emit, rng, now, friends, foes, cellDist, damage, heal, addStatus, buff, mana, summon, scale, purge, later } — 무작위는 api.rng만 (재현성), 이벤트는 api.emit으로 (헤드리스 시뮬레이션은 게임 이벤트 버스로 안 나감)
+ *   api = 전투 엔진 기능 { emit, rng, now, friends, foes, cellDist, damage, heal, addStatus, buff, mana, summon, scale, purge, later, dash } — 무작위는 api.rng만 (재현성), 이벤트는 api.emit으로 (헤드리스 시뮬레이션은 게임 이벤트 버스로 안 나감)
  *  보냄: combat:ability {src, ability} (능력 발동) · combat:skillfx {src, fx, targets, center, radius, delay, area} (연출용)
  *  제공: App.abilities = { Ability, AbilitySpec, AbilitySystem, TRIGGERS, EFFECTS, TARGETS, get(id), all(), register(id, Class), check(def), checkList(ids) }
  *  필요: App.data.abilities (data/abilities.js) */
@@ -20,8 +20,16 @@
   // ---- 대상 (effect.target) → 전투원 목록 ----
   const byLowHp=(a,b)=>a.hp/a.maxHp-b.hp/b.maxHp;
   function limit(list, e){ if(e.sort==='lowestHp') list=[...list].sort(byLowHp); return e.count ? list.slice(0, e.count) : list; }
+  // 가장 먼 적 (화면 밖에서 걸어 들어오는 적 제외) — 선을 긋는 스킬의 도착점. ctx.dest · ctx.center에 남김
+  function farthest(f, ctx, api){ if(ctx.dest && ctx.dest.alive) return ctx.dest; const fs=api.foes(f); if(!fs.length) return null;
+    const d=o=>Math.hypot(o.x-f.x, o.y-f.y); const t=fs.reduce((a,b)=>d(b)>d(a)?b:a); ctx.dest=t; ctx.center={x:t.x, y:t.y}; return t; }
   const TARGETS={
     self:      (f)=>[f],
+    farthestFoe:(f, ctx, e, api)=>{ const t=farthest(f, ctx, api); return t ? [t] : []; },
+    // 시전자 → 가장 먼 적까지 그은 선 위(폭 width칸, 기본 0.6)에 몸이 걸친 모든 적
+    foesPath:  (f, ctx, e, api)=>{ const t=farthest(f, ctx, api); if(!t) return [];
+                 const dx=t.x-f.x, dy=t.y-f.y, L=Math.hypot(dx,dy)||1, ux=dx/L, uy=dy/L, w=e.width??0.6;
+                 return api.foes(f).filter(o=>{ const px=o.x-f.x, py=o.y-f.y, along=px*ux+py*uy, off=Math.abs(px*uy-py*ux); return along>=-0.3 && along<=L+0.3 && off<=w+o.w/2; }); },
     target:    (f, ctx)=>{ const t=ctx.target || f.target; return t && t.alive ? [t] : []; },
     allies:    (f, ctx, e, api)=>limit(api.friends(f).filter(o=>e.includeSelf || o!==f), e),
     alliesNear:(f, ctx, e, api)=>limit(api.friends(f).filter(o=>(e.includeSelf || o!==f) && api.cellDist(f,o)<=(e.radius??1)), e),
@@ -45,6 +53,7 @@
       if(e.status==='slow') api.addStatus(t, 'slow', {mul:e.mul??0.7, t:e.dur??1, src:f});
       else if(e.status==='burn') api.addStatus(t, 'burn', {dps:f.atk*(e.ratio??0.2), t:e.dur??2, acc:0, src:f, ability:ctx.ability});
       else if(e.status==='stun') api.addStatus(t, 'stun', {t:e.dur??1, src:f});
+      else if(e.status==='airborne') api.addStatus(t, 'airborne', {t:e.dur??1, src:f}); // 에어본: 기절처럼 이동·공격·마나가 멈추고, 화면에서는 공중에 뜸
       else if(e.status==='guard' && t!==f) api.addStatus(t, 'guard', {t:e.dur||Infinity, by:f, ratio:e.ratio??0.3, src:f}); }), // guard: 대상이 받는 피해의 ratio를 시전자가 대신 받음
     // 부활: 'death'(내가 쓰러질 때 → 자신) · 'allyDying'(아군이 쓰러지려 할 때 → 그 아군, target:'target')
     revive:(f, t, e, ctx)=>{ if(!ctx.dying || ctx.revived || (t!==f && t!==ctx.dyingUnit)) return; t.hp=Math.max(1, Math.round(t.maxHp*(e.hpRatio??0.3))); ctx.revived=true; ctx.reviver=f; ctx.reviveAbility=ctx.ability; },
@@ -53,6 +62,8 @@
     mana:  (f, t, e, ctx, api)=>api.mana(t, e.full ? Infinity : (e.amount||0)),
     summon:(f, t, e, ctx, api)=>api.summon(f, e.unit, e.max??1),
     scale: (f, t, e, ctx, api)=>api.scale(t, {stat:e.stat, max:e.max??1}),
+    // 돌진: 대상 바로 옆 빈 자리로 순간 이동 (delay 초 뒤 — 대상이 그새 쓰러졌으면 가장 먼 적에게)
+    dash:  (f, t, e, ctx, api)=>later(e, api, ()=>{ if(!f.alive) return; let to=t; if(!to.alive){ ctx.dest=null; to=farthest(f, ctx, api); } if(to) api.dash(f, to, ctx.ability); }),
   };
 
   // ---- Ability: 능력 하나의 정의 (데이터를 감싸는 클래스. 특수 능력은 상속해서 canActivate·activate를 바꿈) ----

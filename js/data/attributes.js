@@ -4,7 +4,7 @@
  *  units.js가 읽어서 data/units.js의 직업·소환수(단계별 1·2·3차)·적 정의에 능력치(stats)와 공통 규칙(방어 상수·마나)을 채움 */
 App.data=App.data||{};
 App.data.attributes={
-  source:'data/CharacterAttributeSet.xlsx', generated:'2026-11-30 15:22',
+  source:'data/CharacterAttributeSet.xlsx', generated:'2026-12-02 13:51',
   rules:{ armorK:60, manaPerHit:10, manaPerSec:1 },
   // 최종 스탯 = tiers[단계] + classes[직군][단계] + jobs[직업] (최대 마나는 jobs 값 그대로)
   tiers:{
@@ -24,7 +24,7 @@ App.data.attributes={
     berserker: {hp:-400, atk:18.35, def:-11, aspd:0.1, range:0, heal:0, mana:0},
     paladin: {hp:370, atk:-18, def:10, aspd:-0.15, range:0, heal:180, mana:55},
     guardian: {hp:1810, atk:-61.2, def:20, aspd:-0.15, range:0, heal:-60, mana:0},
-    swordsaint: {hp:-1550, atk:54, def:-15, aspd:0.35, range:0, heal:-60, mana:0},
+    swordsaint: {hp:-1550, atk:54, def:-15, aspd:0.35, range:0, heal:-60, mana:50},
     warlord: {hp:-590, atk:25.2, def:-15, aspd:-0.15, range:0, heal:-60, mana:95},
     mage: {hp:0, atk:0, def:0, aspd:0, range:0, heal:0, mana:40},
     pyro: {hp:-10, atk:12.5, def:0, aspd:0, range:0, heal:0, mana:70},
