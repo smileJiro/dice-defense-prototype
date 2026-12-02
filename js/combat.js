@@ -361,6 +361,7 @@
         f.retarget-=dt;
         if(!f.target || !f.target.alive || !visible(f.target) || f.retarget<=0){ f.target=pickTarget(f); f.retarget=cfg.retarget; }
         const t=f.target;
+        if(t) f.face=t.x>=f.x?1:-1; // 바라보는 방향 (화면 연출용 — 스프라이트 좌우 반전)
         f.cd-=dt*slowMul(f);
         // 회복형은 사거리 안에 다친 아군이 있으면 그 자리에서 회복
         const healing=f.atkDef && f.atkDef.kind==='heal' && friends(f).some(o=>o.hp<o.maxHp && inRange(f,o));

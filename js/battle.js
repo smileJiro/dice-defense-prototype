@@ -14,7 +14,8 @@
  *  보냄: unit:added {u} · unit:merged {u} · unit:rejected {u} (진형 가득) · unit:removed {u} · unit:cleared · unit:dragstart/dragend {u} · unit:drop {u, zone}
  *  제공: App.battle = { units(), setJob(uid, job), remove(uid), clear(), MAX_TIER, dims(), grid(), spawn(u, slot) 원하는 칸에 놓기, slotOf(el), isEmpty(i) }
  *  필요: App.board(board.js), #battle (없으면 아무것도 안 함) — 직업 이름·아이콘은 App.units(units.js)
- *        캐릭터 그림은 App.portrait(portraits.js)가 있으면 초상화, 없으면 아이콘 */
+ *        캐릭터 그림: App.sprites(sprites.js)가 있으면 픽셀 스프라이트(대기 동작, 직업별 그림 — 단계가 오를수록 장식이 강해짐),
+ *        없으면 App.portrait(portraits.js) 초상화, 그것도 없으면 아이콘 */
 (()=>{
   const $=App.$, MAX_TIER=3, MAX_AWK=2, FLY_MS=560;
   // 그리드: 하나의 판 = 가로 COLS × 세로 ROWS. 왼쪽 ALLY열 = 아군 배치 칸, 나머지 = 적군 칸 (색은 하나, 끄는 동안에만 배치 칸 표시)
@@ -67,6 +68,18 @@
 .bu.hasPt .st{background:rgba(0,0,0,.55);border-radius:5px;padding:0 3px}
 .bu.hasPt .e{bottom:auto;top:18px;right:3px;background:rgba(0,0,0,.55);border-radius:5px;padding:0 3px}
 .flyUnit img{width:100%;height:100%;object-fit:cover;border-radius:inherit}
+/* 픽셀 스프라이트 타일: 상자 없이 칸 안에 서 있는 캐릭터 (그림 = 칸의 0.94배, 발밑 그림자). 단계는 그림 테두리 빛으로 */
+.bu.hasSpr{background:none;border:none;box-shadow:none;overflow:visible;padding:0}
+.bu.hasSpr::before{content:'';position:absolute;left:24%;right:24%;bottom:8%;height:10%;border-radius:50%;background:rgba(0,0,0,.35)}
+.bu.hasSpr .sprBox{position:absolute;left:3%;top:-6%;width:94%;height:94%;pointer-events:none}
+.bu.hasSpr small{position:absolute;left:0;right:0;bottom:-2px;margin:0;text-align:center;color:#e8ecf2;font-weight:700;text-shadow:0 0 3px #000,0 1px 2px #000;opacity:.85}
+.bu.hasSpr .st,.bu.hasSpr .x,.bu.hasSpr .e{z-index:2;text-shadow:0 0 3px #000,0 1px 2px #000}
+.bu.hasSpr.t2 .spr{filter:drop-shadow(0 0 2px #8fb4ff)}
+.bu.hasSpr.t3 .spr{filter:drop-shadow(0 0 3px #ffd84a)}
+.bu.hasSpr.awk1 .spr{filter:drop-shadow(0 0 4px #ff5a1a)}
+.bu.hasSpr.awk2 .spr{filter:drop-shadow(0 0 5px #d07cff)}
+.bu.hasSpr.new .sprBox{animation:buLand .45s cubic-bezier(.2,1.6,.4,1)}
+#bench .bu.hasSpr small{display:none}
 .bu.dragging{opacity:.25}
 .buGhost{position:fixed;z-index:70;pointer-events:none;transform:translate(-50%,-50%) scale(1.1);box-shadow:0 10px 24px rgba(0,0,0,.6);animation:none;cursor:grabbing}
 .bu.mergeHit{animation:mergeHit .7s cubic-bezier(.2,1.7,.4,1)}
@@ -92,16 +105,19 @@
   const canMerge=u=>u.tier<MAX_TIER || (u.tier===MAX_TIER && !!u.job && (u.awk||0)<MAX_AWK); // 3차는 직업이 정해진 뒤에만 각성 재료
   // 이름·아이콘: 직업 데이터 (직업이 없으면 기본 직군 — App.units)
   function look(u){ const j=App.units.job(u.job || u.type), t=App.board.TYPES[u.type]; return j ? {ico:j.ico, name:j.name} : {ico:t.ico, name:t.name}; }
+  const sprKey=u=>App.sprites ? App.sprites.key({type:u.type, job:u.job}) : null;
   function unitHTML(u){
     const E=App.enh, L=look(u), enh=(u.enh||[]).filter(k=>k!=='clone' && k!=='promote');
-    const src=App.portrait ? App.portrait(u.type, u.job) : null; // portraits.js가 있으면 초상화, 없으면 아이콘
-    const face = src ? `<img class="pt" src="${src}" alt="" draggable="false">` : L.ico;
+    const src=!sprKey(u) && App.portrait ? App.portrait(u.type, u.job) : null; // 스프라이트가 없으면 초상화, 그것도 없으면 아이콘
+    const face = sprKey(u) ? '<div class="sprBox"></div>' : src ? `<img class="pt" src="${src}" alt="" draggable="false">` : L.ico;
     return `${face}<small>${L.name}</small>`+(u.awk?`<span class="st awk">각성${u.awk>1?'Ⅱ':''}</span>`:u.tier>1?`<span class="st">${u.tier}차</span>`:'')+(u.n>1?`<span class="x">🔗${u.n}</span>`:'')
       +(E && enh.length?`<span class="e">${enh.map(k=>`<i style="color:${E.byKey(k).color}">${E.byKey(k).ico}</i>`).join('')}</span>`:'');
   }
   function draw(u, isNew){
     const s=slotEl(u.slot); if(!s) return;
-    s.innerHTML=`<div class="bu t${u.tier}${u.awk?' awk'+u.awk:''}${isNew?' new':''}${App.portrait?' hasPt':''}" data-uid="${u.uid}"${App.tooltip?'':` title="${look(u).name} ${u.tier}차"`}>${unitHTML(u)}</div>`;
+    const k=sprKey(u);
+    s.innerHTML=`<div class="bu t${u.tier}${u.awk?' awk'+u.awk:''}${isNew?' new':''}${k?' hasSpr':App.portrait?' hasPt':''}" data-uid="${u.uid}"${App.tooltip?'':` title="${look(u).name} ${u.tier}차"`}>${unitHTML(u)}</div>`;
+    if(k) s.querySelector('.sprBox').appendChild(App.sprites.make(k));
   }
   function redrawAll(){ slots().forEach(s=>s.innerHTML=''); units.forEach(u=>draw(u,false)); }
 
