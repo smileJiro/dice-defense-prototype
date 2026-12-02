@@ -8,7 +8,7 @@
  *  능력을 바꾸는 법: 캐릭터 데이터의 abilities 목록 / 유닛에 부여(App.units.grant — 아이템) / 정의 자체는 data/abilities.js
  *  combat.js가 전투원마다 new AbilitySystem(f, ids)를 만들고 시점마다 handle(on, ctx, api), 매 틱 tick(dt, api)를 부름
  *   api = 전투 엔진 기능 { emit, rng, now, friends, foes, cellDist, damage, heal, addStatus, buff, mana, summon, scale, purge, later, dash } — 무작위는 api.rng만 (재현성), 이벤트는 api.emit으로 (헤드리스 시뮬레이션은 게임 이벤트 버스로 안 나감)
- *  보냄: combat:ability {src, ability} (능력 발동) · combat:skillfx {src, fx, targets, center, radius, delay, area} (연출용)
+ *  보냄: combat:ability {src, ability} (능력 발동) · combat:skillfx {src, fx, targets, center, radius, delay, area, target(대상 방식), width(선 폭)} (연출용 — 판정 범위 표시)
  *  제공: App.abilities = { Ability, AbilitySpec, AbilitySystem, TRIGGERS, EFFECTS, TARGETS, get(id), all(), register(id, Class), check(def), checkList(ids) }
  *  필요: App.data.abilities (data/abilities.js) */
 (()=>{
@@ -89,7 +89,7 @@
         const pick=TARGETS[e.target||'self'], fx=EFFECTS[e.effect]; if(!pick || !fx) continue;
         const ts=pick(f, ctx, e, api);
         for(const t of ts) fx(f, t, e, ctx, api);
-        if(e.fx) api.emit('combat:skillfx', {src:f, fx:e.fx, targets:ts, center:ctx.center||null, radius:e.radius??1, delay:e.delay||0, area:ctx.area||null});
+        if(e.fx) api.emit('combat:skillfx', {src:f, fx:e.fx, targets:ts, center:ctx.center||null, radius:e.radius??1, delay:e.delay||0, area:ctx.area||null, target:e.target||'self', width:e.width});
       }
       if(this.on!=='always') api.emit('combat:ability', {src:f, ability:this});
     }

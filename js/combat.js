@@ -27,7 +27,7 @@
  *   combat:buff {dst, buff} · combat:cast {f, t, ability} (마나 어빌리티 사용) · combat:death {f, by} · combat:revive {f, by}
  *   combat:spawn {f, src, wave?} (소환수 · 다음 웨이브 적) · combat:wave {n, total} · combat:purge {dst} · combat:arrive {f} · combat:end {win, time, timeout, alive, pending(아직 안 나온 적 수), wavesLeft(시작 안 한 웨이브 수), seed}
  *   (abilities.js) combat:ability {src, ability} · combat:skillfx {…}
- *  제공: App.combat = { start(setup?), stop(), running(), fighters(), speed(), cfg, _step(dt), occupied(c,r), seed(),
+ *  제공: App.combat = { start(setup?), stop(), running(), fighters(), speed(), cfg, _step(dt), occupied(c,r), seed(), hitStop(ms) 타격감용 잠깐 멈춤,
  *                       create({emit}) → 엔진 인스턴스 { start(setup), step(dt), stop(), running(), fighters(), state() }, liveSetup() }
  *   setup = { dims:{cols, rows, ally}, allies:[{type, job, tier, enh, slot | c,r, abilities?, uid?}], enemies:[{k, col?, row?, w, scale, hpMul?, atkMul?, stats?, noEnter?, abilities?}] (1 웨이브), waves?:[[…같은 형식…], …] (2 웨이브부터), waveGap?, seed? }
  *           (enemies의 stats·noEnter는 실험용 — 허수아비 같은 고정 상대)
@@ -413,9 +413,12 @@
 
   // ================= 게임 화면용 인스턴스 (실시간 진행) =================
   const live=create();
-  let raf=0, last=0, acc=0;
+  let raf=0, last=0, acc=0, stopUntil=0;
+  // 히트스톱: 타격감 연출용으로 아주 잠깐(ms) 전투 시간을 멈춤 (화면용 인스턴스만 — 시뮬레이션에는 영향 없음)
+  function hitStop(msec){ stopUntil=Math.max(stopUntil, performance.now()+Math.min(150, msec||0)); }
   function loop(now){
     if(!live.running()) { raf=0; return; }
+    if(now<stopUntil){ last=now; raf=requestAnimationFrame(loop); return; }
     const dt=Math.min(0.1, (now-last)/1000)*speed(); last=now; acc+=dt;
     while(acc>=DT && live.running()){ live.step(DT); acc-=DT; }
     raf = live.running() ? requestAnimationFrame(loop) : 0;
@@ -427,5 +430,5 @@
   }
   function stop(){ live.stop(); cancelAnimationFrame(raf); raf=0; }
   App.combat={ start, stop, running:live.running, fighters:live.fighters, speed, cfg, _step:live.step, occupied:live.occupied, seed:live.seed,
-    create, liveSetup };
+    create, liveSetup, hitStop };
 })();
