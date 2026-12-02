@@ -38,7 +38,7 @@
   // 조정 값 (한곳에 모음)
   //  cellTime: 한 칸 이동 시간(초, 에픽은 bigMul배) · enterSpeed: 입장 걷기 속도(칸/초) · enterGap: 그리드 오른쪽 끝에서 몇 칸 바깥에서 출발
   //  manaLock: 스킬을 쓴 뒤 마나가 다시 차지 않는 시간(초) — 서로 마나를 채워 주는 스킬끼리 무한 반복 방지
-  const cfg={ cellTime:0.5, bigMul:1.5, enterSpeed:2.2, enterGap:3, retarget:0.5, timeLimit:90, waveTime:30, waveGap:14, meleeDelay:0.12, startStagger:0.4, splashMul:0.6, projSpeed:9, armorK:60, manaLock:1, manaPerHit:5, manaPerSec:1 };
+  const cfg={ cellTime:0.5, bigMul:1.5, enterSpeed:2.2, enterGap:3, retarget:0.5, timeLimit:90, waveTime:30, waveGap:14, meleeDelay:0.12, startStagger:0.4, splashMul:0.6, projSpeed:9, armorK:60, manaLock:1, manaPerHit:5, manaPerSec:1, aspdMul:0.5, hpMul:0.5 }; // 실험 exp/grid-arrow 임시 밸런스 — aspdMul: 모든 전투원 공격 속도 배율(화살표가 읽히게 템포를 늦춤) · hpMul: 모든 전투원 체력 배율(느려진 만큼 전투 길이를 맞춤)
   const DT=1/60;
   const rule=k=>{ const R=App.units && App.units.rules(); return R && R[k]!=null ? R[k] : cfg[k]; }; // 데이터(엑셀 Rules) 값 → 없으면 cfg
   const armorK=()=>rule('armorK');
@@ -61,7 +61,7 @@
       constructor(side, s, cell, ref, def, abilityIds){
         this.id=fid++; this.side=side; this.ref=ref; this.name=ref.name;
         this.b={ atk:s.atk, def:s.def||0, aspd:s.aspd||1, range:s.range||1, heal:s.heal||0 };
-        this.hp=s.hp; this.maxHp=s.hp; this.buffs=[]; this.scales=[];
+        const hp=Math.max(1, Math.round(s.hp*rule('hpMul'))); this.hp=hp; this.maxHp=hp; this.buffs=[]; this.scales=[];
         this.c=cell.c; this.r=cell.r; this.w=cell.w||1; this.mv=null; this.alive=true;
         this.cd=S.rng.next()*cfg.startStagger; this.target=null; this.retarget=0;
         this.atkDef=def.attack; this.st={};
@@ -377,7 +377,7 @@
         f.cd-=dt*slowMul(f);
         // 회복형은 사거리 안에 다친 아군이 있으면 그 자리에서 회복
         const healing=f.atkDef && f.atkDef.kind==='heal' && friends(f).some(o=>o.hp<o.maxHp && inRange(f,o));
-        if(healing || (t && inRange(f,t))){ if(f.cd<=0){ f.cd=1/f.aspd; attack(f,t); } continue; }
+        if(healing || (t && inRange(f,t))){ if(f.cd<=0){ f.cd=1/(f.aspd*rule('aspdMul')); attack(f,t); } continue; }
         if(!t) continue;
         if(f.side==='ally' && enemiesEntering) continue; // 적이 다 들어올 때까지 아군은 진형 유지
         // 사거리 밖: 표적 쪽으로 한 칸 (표적까지 길이 막혔으면 다른 적 아무나 → 그래도 없으면 대기)
