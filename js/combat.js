@@ -257,12 +257,13 @@
       later:(t, fn)=>later(t, fn),
       mana:(f, n)=>{ if(f.maxMana>0 && f.alive && f.manaLock<=0) f.mana=Math.min(f.maxMana, f.mana+n); }, // 막 스킬을 쓴 대상은 안 참
       summon:(src, id, max)=>summon(src, id, max),
-      // 돌진: 대상 바로 옆(시전자 쪽 우선)의 빈 칸으로 순간 이동 — 빈 칸이 없으면 그 자리 그대로
-      dash:(f, to, ability)=>{ if(!f.alive || !to || !to.alive) return; let best=null, bd=1e9;
-        for(let r=0;r+f.w<=S.rows;r++) for(let c=0;c+f.w<=S.cols;c++){ if(cellDistAt(c,r,f.w,to)!==1 || !free(f,c,r,false)) continue;
-          const d=Math.hypot(c+f.w/2-f.x, r+f.w/2-f.y); if(d<bd){ bd=d; best={c,r}; } }
-        if(!best) return; const from={x:f.x, y:f.y};
-        if(f.mv){ release(f, f.mv.c0, f.mv.r0); f.mv=null; } release(f, f.c, f.r); f.c=best.c; f.r=best.r; occupy(f, f.c, f.r); syncXY(f);
+      // 돌진 (자유 필드): 대상 몸 바로 앞(시전자 쪽)으로 순간 이동 — 그 자리가 막혔으면 대상 둘레의 빈 자리
+      dash:(f, to, ability)=>{ if(!f.alive || !to || !to.alive) return;
+        const dx=f.x-to.x, dy=f.y-to.y, L=Math.hypot(dx,dy)||1, R=(f.w+to.w)/2*0.95, base=Math.atan2(dy/L, dx/L);
+        let best=null; for(let k=0;k<12 && !best;k++){ const a=base+(k%2?1:-1)*Math.ceil(k/2)*Math.PI/6, x=to.x+Math.cos(a)*R, y=to.y+Math.sin(a)*R;
+          if(x<f.w/2 || x>S.cols-f.w/2 || y<f.w/2 || y>S.rows-f.w/2+0.1) continue; if(roomAt(x, y, f.w, f)) best={x, y}; }
+        if(!best) best={x:to.x+dx/L*R, y:to.y+dy/L*R};
+        const from={x:f.x, y:f.y}; f.x=best.x; f.y=best.y; syncCR(f);
         f.target=to; f.retarget=cfg.retarget; f.cd=Math.min(f.cd, 0.15); f.face=to.x>=f.x?1:-1;
         emit('combat:dash', {f, from, to:{x:f.x, y:f.y}, target:to, ability:ability||null}); },
       scale:(f, x)=>{ if(x.stat) f.scales.push(x); },
