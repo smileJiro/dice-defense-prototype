@@ -3,7 +3,7 @@
  *  이펙트 이름은 data/units.js 기본 공격의 fx / proj / impact 값과 같음 → 나중에 manifest.json의 id로 연결
  *   휘두르기(fx): slash · slash_heavy · smite      투사체(proj): arrow · bolt · fire · frost · holy · time · dark
  *   명중(impact): hit · fire · frost · holy · time · dark · heal      그 밖: 피해 숫자 · 치명타 · 회복 · 쓰러짐 · 광역 고리
- *  받음: combat:attack · combat:shot · combat:hit · combat:heal · combat:death · combat:skillfx (어빌리티 연출: meteor · slash3 · rally · holyheal · chain · summon · timewarp · guardup · blast · frost · volley) · combat:revive
+ *  받음: combat:attack · combat:shot · combat:hit · combat:heal · combat:death · combat:skillfx (어빌리티 연출: meteor · slash3 · rally · holyheal · chain · summon · timewarp · guardup · blast · frost · volley · whirlwind) · combat:revive · combat:dash
  *  필요: App.combatView(px, cellPx) / 이 파일을 빼면 이펙트만 사라지고 전투는 그대로 */
 (()=>{
   const $=App.$;
@@ -27,6 +27,7 @@
 .vfx.num.dot{font-size:21px;color:#ffae6a}
 .vfx.plus{font:900 24px/1 sans-serif;color:#7dffb0;text-shadow:0 0 6px #2fb85a}
 .vfx.sq{border-radius:8px;border:3px solid var(--c);background:color-mix(in srgb,var(--c) 30%,transparent);box-shadow:0 0 24px var(--c)}
+.vfx.tornado{border-radius:50% 50% 40% 40%/60% 60% 30% 30%;background:repeating-linear-gradient(170deg,rgba(220,240,248,.95) 0 3px,rgba(140,180,196,.5) 3px 7px);clip-path:polygon(0 0,100% 0,62% 100%,38% 100%);filter:drop-shadow(0 0 6px #cfeaf4)}
 .vfx.puff{border-radius:50%;background:radial-gradient(circle,rgba(200,200,200,.75),rgba(90,90,90,.35) 50%,transparent 70%)}`);
 
   let layer=null;
@@ -127,9 +128,18 @@
     blast:({center, radius})=>{ if(!center) return; const R=radius??1; burst(center.x, center.y, 2*R+1, COL.fire, 420); ring(center.x, center.y, R+0.8, COL.fire, 480); },
     frost:({center, radius})=>{ if(!center) return; const R=radius??1, w=V().cellPx()*(2*R+1);
       spawn('sq', center.x, center.y, w, w, [{transform:'scale(.7)',opacity:1},{transform:'scale(1)',opacity:.8,offset:.3},{transform:'scale(1.03)',opacity:0}], 620, {'--c':COL.frost}); burst(center.x, center.y, 2*R+1, COL.frost, 420); },
+    // 회오리바람: 시전자 → 가장 먼 적(center)으로 소용돌이가 날아가고, 길 위의 적 발밑에서 먼지
+    whirlwind:({src, center, targets})=>{ if(!center) return; const s=V().cellPx(), a=V().px(src.x,src.y), b=V().px(center.x,center.y), w=s*0.6, h=s*0.85;
+      const L=ensure(); if(!L) return; const el=document.createElement('div'); el.className='vfx tornado'; el.style.width=w+'px'; el.style.height=h+'px'; L.appendChild(el);
+      if(el.animate){ const T=(p,r)=>`translate(${p.x-w/2}px,${p.y-h/2}px) scaleX(${r})`; el.animate([{transform:T(a,1)},{transform:T(b,-1),offset:.6},{transform:T(b,1),opacity:0}], {duration:ms(600), easing:'ease-out', fill:'forwards'}).onfinish=()=>el.remove(); } else setTimeout(()=>el.remove(), 600);
+      for(const t of targets){ const d=Math.hypot(t.x-src.x, t.y-src.y)/Math.max(0.1, Math.hypot(center.x-src.x, center.y-src.y)); setTimeout(()=>{ const p=V().cellPx()*0.9; spawn('puff', t.x, t.y+0.2, p, p, [{transform:'scale(.5)',opacity:.9},{transform:'scale(1.3)',opacity:0}], 420); }, ms(360*Math.min(1,d))); } },
     volley:({src, targets})=>{ for(const [i,t] of targets.entries()) setTimeout(()=>{ shot({from:{x:src.x,y:src.y}, to:{x:t.x,y:t.y}, dur:0.18, atk:{proj:'arrow', impact:'hit'}}); setTimeout(()=>burst(t.x, t.y, 0.7, '#fff', 220), ms(180)); }, ms(i*60)); },
   };
   App.on('combat:skillfx', e=>{ const fn=SFX[e.fx]; if(fn) fn(e); });
   App.on('combat:revive', ({f})=>{ const s=V().cellPx(); spawn('pillar', f.x, f.y-0.35, s*0.6, s*1.5, [{transform:'scaleY(.2) translateY(-40%)',opacity:0},{transform:'scaleY(1)',opacity:1},{transform:'scaleY(1)',opacity:0}], 700, {'--c':COL.heal}); ring(f.x, f.y, 1.1, COL.heal, 600); });
+  // 돌진: 지나간 길에 먼지 잔상 → 도착점 베기
+  App.on('combat:dash', ({from, to, target})=>{ const p=V().cellPx()*0.7;
+    for(let i=0;i<3;i++){ const k=(i+0.5)/3; spawn('puff', from.x+(to.x-from.x)*k, from.y+(to.y-from.y)*k, p, p, [{transform:'scale(.5)',opacity:.8},{transform:'scale(1.2)',opacity:0}], 380); }
+    if(target) SWING.slash_heavy(to, target, '#ffffff'); });
   App.on('combat:start', ()=>{ const L=ensure(); if(L) L.innerHTML=''; });
 })();
