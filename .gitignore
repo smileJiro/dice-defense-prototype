@@ -16,3 +16,9 @@ Desktop.ini
 
 # 엑셀이 열려 있을 때 생기는 잠금 파일
 ~$*.xlsx
+
+# 픽셀아트 도구의 중간 결과물 (다시 만들 수 있음 — 게임용 그림은 art/px)
+pixel-art/pxfx/out/
+pixel-art/pxfx/fxsrc/*
+!pixel-art/pxfx/fxsrc/pals.json
+pixel-art/pipeline/out/
