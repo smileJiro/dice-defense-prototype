@@ -20,6 +20,7 @@
  *  필요: App.enemies(LEVELS = 전투 레벨 순서) · App.battle · App.combat / 있으면 사용: App.round, App.enh, App.board, shop.js */
 (()=>{
   const $=App.$;
+  const PX=h=>App.pxIcons ? App.pxIcons(h) : h; // 픽셀 아이콘 (px-icons.js) — 없으면 글자 그대로
   const START_GOLD=10, STAGE_GOLD=10, BASE_HP=20, RESULT_MS=2200, ROUNDS=3;
   const ROUND_LAYOUT=['battle','battle','battle','shop','battle','battle','boss'];
   // 패배 피해: 남은 적 3마리마다 1 (올림, 최소 1) — 웨이브로 적이 많아져 남은 적 수를 그대로 빼면 두 번 지면 판이 끝남 (봇 측정 — targets.md 13장)
@@ -29,6 +30,7 @@
   const fieldCap=()=>FIELD_CAP[Math.min(FIELD_CAP.length, run.current.round)-1];
   const COST={ summon:4, enhance:3 }; // 굴림 4G: 체인 가치로 한 번에 여러 기가 나오므로 (3G면 2라운드에 진형 25칸이 가득 — 봇으로 확인)
   const ICON={ battle:'⚔', shop:'🛒', boss:'👑' };
+  const ICO={ battle:'swords', shop:'shop', boss:'crown' }; // 픽셀 아이콘 이름 (App.icon)
   const NAME={ battle:'전투', shop:'상점', boss:'보스' };
 
   class Stage {
@@ -87,11 +89,11 @@
     const s=run.current;
     if($('hStage')) $('hStage').textContent=s.id;
     if($('hStageOf')) $('hStageOf').textContent=`/ ${run.rounds}라운드`;
-    if($('hStageName')) $('hStageName').textContent=(s.type==='boss'?'👑 ':'')+s.title;
+    if($('hStageName')) $('hStageName').innerHTML=PX((s.type==='boss'?'👑 ':'')+s.title);
     // 이번 라운드 7칸 진행 표시 (⚔ ⚔ ⚔ 🛒 ⚔ ⚔ 👑)
     let tr=$('hTrack'); const box=document.querySelector('#hud .hStage');
     if(!tr && box){ tr=document.createElement('span'); tr.id='hTrack'; box.appendChild(tr); }
-    if(tr) tr.innerHTML=run.roundOf(s.round).map(x=>`<i class="${x.type} ${x===s?'now':(x.no<s.no?'done':'')}" title="${x.id} ${NAME[x.type]}">${ICON[x.type]}</i>`).join('');
+    if(tr) tr.innerHTML=run.roundOf(s.round).map(x=>`<i class="${x.type} ${x===s?'now':(x.no<s.no?'done':'')}" title="${x.id} ${NAME[x.type]}">${App.icon ? App.icon(ICO[x.type], 1) : ICON[x.type]}</i>`).join('');
     pill('pBase', run.hp, bump==='hp'); pill('pGold', run.gold, bump==='gold');
     const c=$('pCost'); if(c) c.textContent=`소환 ${COST.summon}G · 강화 ${COST.enhance}G · 전투마다 +${STAGE_GOLD}G`;
     syncSoon();
@@ -120,7 +122,7 @@
     if(!btn) return; const old=btn.querySelector('.costTag'); if(old) old.remove();
     if(!needed) return;
     const ok=run.gold>=cost, sm=btn.querySelector('small')||btn;
-    sm.insertAdjacentHTML('beforeend', `<span class="costTag${ok?'':' no'}">💰${cost}G</span>`);
+    sm.insertAdjacentHTML('beforeend', PX(`<span class="costTag${ok?'':' no'}">💰${cost}G</span>`));
   }
   function sync(){
     tag($('bRoll'), COST.summon, !App.round || App.round.nextIsNew());
@@ -129,7 +131,7 @@
   ['round:update','roll:start','die:settled','dice:ready','enh:charge','enh:apply','result','fx:done','unit:added','unit:merged','unit:removed','level:changed','settings:changed'].forEach(ev=>App.on(ev, syncSoon));
 
   // ---- 흐름 ----
-  function banner(html, cls){ const b=$('gameBanner'); if(!b) return; b.className=''; b.innerHTML=html; void b.offsetWidth; b.className='show '+(cls||''); }
+  function banner(html, cls){ const b=$('gameBanner'); if(!b) return; b.className=''; b.innerHTML=PX(html); void b.offsetWidth; b.className='show '+(cls||''); }
   function enterStage(){
     const s=run.current;
     if(s.isCombat && App.enemies) App.enemies.setLevel(s.level);
@@ -169,7 +171,7 @@
     setPhase('over'); App.emit('game:over', {win});
     const e=$('gameEnd'); if(!e) return;
     e.className='show '+(win?'win':'lose');
-    e.querySelector('h2').textContent = win ? '🏆 게임 클리어!' : '💀 게임 오버';
+    e.querySelector('h2').innerHTML = PX(win ? '🏆 게임 클리어!' : '💀 게임 오버');
     e.querySelector('p').textContent = win ? `${run.rounds}라운드를 모두 막아냈어요 · 기지 체력 ${run.hp} · 남은 골드 ${run.gold}` : `스테이지 ${run.current.id}에서 기지가 무너졌어요`;
   }
   function restart(){

@@ -35,7 +35,7 @@
   function render(fresh){
     const host=document.querySelector('#hud .hRight'); if(!host) return;
     let bar=$('relicBar'); if(!bar){ bar=document.createElement('div'); bar.id='relicBar'; host.appendChild(bar); }
-    bar.innerHTML=[...owned].map(id=>{ const d=byId(id); return `<i class="${id===fresh?'new':''}" title="${d.name} — ${d.desc}">${d.icon}</i>`; }).join('');
+    bar.innerHTML=[...owned].map(id=>{ const d=byId(id); return `<i class="${id===fresh?'new':''}" title="${d.name} — ${d.desc}">${App.glyph ? App.glyph(d.icon, 2) : d.icon}</i>`; }).join('');
   }
   function add(id){ if(!byId(id) || owned.has(id)) return false; owned.add(id); render(id); const d=byId(id); App.say(`✨ 유물 <b>${d.icon} ${d.name}</b> — ${d.desc}`); App.emit('relic:added', {id}); App.emit('gate:changed'); return true; }
   function offer(n){ return DEFS.filter(d=>!owned.has(d.id)).sort(()=>Math.random()-.5).slice(0, n); }

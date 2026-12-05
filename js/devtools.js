@@ -26,10 +26,10 @@
     // 명령 목록을 그리는 곳: ` 패널(#devBody) + 설정창 '치트' 탭(#cheatSlot, 있으면)
     render(){
       const groups={}; for(const c of this.cmds.values()) (groups[c.group||'기타']=groups[c.group||'기타']||[]).push(c);
-      const html=Object.entries(groups).map(([g,list])=>`<div class="dvG"><h5>${g}</h5>${list.map(c=>`<button data-id="${c.id}" title="${c.desc||''}">${c.name}${c.key?`<kbd>${c.key.replace('Shift+','⇧')}</kbd>`:''}</button>`).join('')}</div>`).join('');
+      const html=Object.entries(groups).map(([g,list])=>`<div class="dvG"><h5>${g}</h5>${list.map(c=>`<button data-id="${c.id}" title="${c.desc||''}">${App.pxIcons ? App.pxIcons(c.name) : c.name}${c.key?`<kbd>${c.key.replace('Shift+','⇧')}</kbd>`:''}</button>`).join('')}</div>`).join('');
       for(const box of [$('devBody'), $('cheatSlot')]){ if(!box) continue; box.innerHTML=html; box.querySelectorAll('button[data-id]').forEach(b=>b.onclick=()=>this.run(b.dataset.id)); }
     }
-    toast(msg){ const t=$('devToast'); if(!t) return; t.textContent=msg; t.classList.remove('show'); void t.offsetWidth; t.classList.add('show'); }
+    toast(msg){ const t=$('devToast'); if(!t) return; t.textContent=msg; if(App.pxIcons) t.innerHTML=App.pxIcons(t.innerHTML); t.classList.remove('show'); void t.offsetWidth; t.classList.add('show'); }
   }
   const dev=new DevTools();
   App.dev=dev;
@@ -122,8 +122,8 @@
     e.preventDefault(); e.stopImmediatePropagation(); dev.run(id); // 게임 단축키(E·F·D·M …)보다 먼저 처리
   }, true);
   App.onBoot(()=>{
-    document.body.insertAdjacentHTML('beforeend', `<div id="devPanel"><div class="hd"><span><b>🛠 개발 도구</b><small>\` 열기/닫기 · ⇧+글자 바로 실행 · ⇧+노드 클릭 = 그 노드에서 소환</small></span><button id="bDevClose">✕</button></div><div id="devBody"></div></div>
-      <div id="devToast"></div><div id="devBadge">🛠 \` 개발 도구</div>`);
+    document.body.insertAdjacentHTML('beforeend', (App.pxIcons || (h=>h))(`<div id="devPanel"><div class="hd"><span><b>🛠 개발 도구</b><small>\` 열기/닫기 · ⇧+글자 바로 실행 · ⇧+노드 클릭 = 그 노드에서 소환</small></span><button id="bDevClose">✕</button></div><div id="devBody"></div></div>
+      <div id="devToast"></div><div id="devBadge">🛠 \` 개발 도구</div>`));
     $('bDevClose').onclick=()=>dev.toggle(false);
     dev.booted=true; dev.render(); // 설정창 '치트' 탭에도 목록 표시 (이후 등록되는 명령도 자동 반영)
     const b=$('board'); if(b) b.addEventListener('click', e=>{ // Shift+노드 클릭 → 그 노드에서 소환

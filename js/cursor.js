@@ -64,8 +64,8 @@
     const g=App.board.geo, show=i=> S.rolling[i] ? S.live[i] : S.done[i], rv=show(0), cv=show(1);
     const rb=$('rowBand'), cb=$('colBand'), rc=$('rowCur'), cc=$('colCur');
     // 배지는 칸 가운데에 맞춤 (칸 크기가 달라도)
-    if(rv){ rb.style.display=rc.style.display='block'; rb.style.top=(g.OY-5+(rv-1)*g.PITCH)+'px'; rc.style.top=(g.OY+(rv-1)*g.PITCH+g.CELL/2-11)+'px'; rc.textContent='⚪ '+rv; } else rb.style.display=rc.style.display='none';
-    if(cv){ cb.style.display=cc.style.display='block'; cb.style.left=(g.OX-5+(cv-1)*g.PITCH)+'px'; cc.style.left=(g.OX+(cv-1)*g.PITCH+g.CELL/2-19)+'px'; cc.textContent='⚫ '+cv; } else cb.style.display=cc.style.display='none';
+    if(rv){ rb.style.display=rc.style.display='block'; rb.style.top=(g.OY-5+(rv-1)*g.PITCH)+'px'; rc.style.top=(g.OY+(rv-1)*g.PITCH+g.CELL/2-11)+'px'; rc.innerHTML=(App.glyph ? App.glyph('⚪') : '⚪')+' '+rv; } else rb.style.display=rc.style.display='none';
+    if(cv){ cb.style.display=cc.style.display='block'; cb.style.left=(g.OX-5+(cv-1)*g.PITCH)+'px'; cc.style.left=(g.OX+(cv-1)*g.PITCH+g.CELL/2-19)+'px'; cc.innerHTML=(App.glyph ? App.glyph('⚫') : '⚫')+' '+cv; } else cb.style.display=cc.style.display='none';
     rb.classList.toggle('rolling', S.rolling[0]); cb.classList.toggle('rolling', S.rolling[1]);
     $('board').classList.toggle('live', !!(rv||cv));
     document.querySelectorAll('.cell').forEach(e=>e.classList.remove('rowLive','colLive','cross'));

@@ -11,7 +11,7 @@
 #bSound.off{color:#8792a3;border-color:#5a3a3e}
 body>#bSound{position:fixed;top:56px}
 #battleWrap #battleHud{left:60px}`);
-  function sync(){ const b=$('bSound'); if(!b) return; const m=AU.isMuted(); b.textContent=m?'🔇':'🔊'; b.classList.toggle('off', m); b.title=m?'소리 켜기 (M)':'소리 끄기 (M)'; }
+  function sync(){ const b=$('bSound'); if(!b) return; const m=AU.isMuted(); b.innerHTML=App.glyph ? App.glyph(m?'🔇':'🔊', 2) : (m?'🔇':'🔊'); b.classList.toggle('off', m); b.title=m?'소리 켜기 (M)':'소리 끄기 (M)'; }
   function toggle(){ AU.unlock(); AU.setMuted(!AU.isMuted()); }
   App.onBoot(()=>{
     const b=document.createElement('button'); b.id='bSound'; b.onclick=e=>{ e.stopPropagation(); toggle(); b.blur(); };

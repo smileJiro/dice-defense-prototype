@@ -1,5 +1,5 @@
 'use strict';
-/* arrow-sfx.js — 화살표 전투 효과음 (실험 exp/grid-arrow · combat-sfx.js 대신) — docs/design/11-arrow-fx.md
+/* arrow-sfx.js — 화살표 전투 효과음 — docs/design/11-arrow-fx.md
  *  화살표 규칙을 그대로 따름: 소리도 '속성'이 아니라 '행동 + 세기'로 나눔 → 눈(화살표)과 귀(소리)가 같은 말을 함
  *   쏘기      휙 (근접은 낮고 짧게 · 원거리는 높고 길게) — 아주 작게, 많이 나도 안 시끄럽게
  *   맞음      세기 1 = 퍽 · 세기 2(스킬 · 보스) = 쿵 · 세기 3(치명타) = 쾅 + 팅 (금속성 울림)
@@ -58,7 +58,7 @@
     tone(c,out,t,320,o.len,0.06,'sine',960,0.05); tone(c,out,t,323,o.len,0.04,'triangle',968,0.05); return o.len; }); // 떨어지기 전 예고 (점점 높아짐)
   def('a.dash', {maxVoices:2, minGap:0.08}, (c,out,t,o)=>{
     noise(c,out,t,0.13,700,0.3,'bandpass',5200,2,0.004); tone(c,out,t+0.08,260,0.06,0.12,'triangle',120); return 0.16; });
-  // ---- 시작 · 결과 (combat-sfx.js와 같은 소리) ----
+  // ---- 시작 · 결과 ----
   def('a.start', {maxVoices:1, minGap:0.5, priority:3}, (c,out,t)=>{
     [0,0.18].forEach(d=>{ tone(c,out,t+d,196,0.35,0.22,'sawtooth',null,0.04); tone(c,out,t+d,294,0.35,0.14,'sawtooth',null,0.04); });
     tone(c,out,t+0.36,392,0.6,0.25,'sawtooth',null,0.05); tone(c,out,t+0.36,587,0.6,0.15,'sawtooth',null,0.05); noise(c,out,t+0.36,0.4,300,0.3,'lowpass',90); return 1; });

@@ -22,6 +22,10 @@
     {key:'promote', ico:'⬆',       name:'승급',   desc:'차수 +1',          color:'#ffd84a'},
   ];
   const byKey=k=>FACES.find(f=>f.key===k);
+  // 픽셀 아이콘 (px-icons.js): 면마다 그림 이름 — 없으면 글자
+  const FICO={ atk:'atk', hp:'heart', spd:'bolt', armor:'armor', clone:'twin', promote:'arrow_up' };
+  const fi=(f, s)=>App.icon ? App.icon(FICO[f.key], s||1, 'inl') : f.ico;
+  const PX=h=>App.pxIcons ? App.pxIcons(h) : h;
   App.enh={ FACES, byKey, reset:()=>{ charges=[]; renderCharges(); } }; // reset: 새 게임 때 충전 비우기
   let charges=[], rolling=false, plan=null; // plan = 이번 결과의 연결 연출 일정 (chain.js의 chain:plan)
 
@@ -82,12 +86,12 @@
   function setColor(el, color){ el.style.setProperty('--ec',color); el.style.setProperty('--ecA',hexA(color,.55)); el.style.setProperty('--ecB',hexA(color,.45)); el.style.setProperty('--ecT',hexA(color,.2)); }
 
   function renderFaces(live, on){
-    $('enhFaces').innerHTML=FACES.map((f,i)=>`<div class="${on===i+1?'on':live===i+1?'live':''}" style="--fc:${f.color}" title="${f.desc}"><span class="n">${i+1}</span><b style="color:${on===i+1?'#111':f.color}">${f.ico}</b>${f.name}</div>`).join('');
+    $('enhFaces').innerHTML=FACES.map((f,i)=>`<div class="${on===i+1?'on':live===i+1?'live':''}" style="--fc:${f.color}" title="${f.desc}"><span class="n">${i+1}</span><b style="color:${on===i+1?'#111':f.color}">${fi(f)}</b>${f.name}</div>`).join('');
   }
   // keepBoard: 충전은 썼지만 보드 테두리 빛은 아직 유지 (결과 연출 중 — 강화 흡수 때 테두리가 칸으로 빨려 들어가며 사라짐)
   function renderCharges(keepBoard){
     const box=$('enhCharges'); if(!box) return;
-    box.innerHTML=charges.map(k=>{ const f=byKey(k); return `<span style="--fc:${f.color}" title="${f.name}: ${f.desc}">${f.ico}</span>`; }).join('');
+    box.innerHTML=charges.map(k=>{ const f=byKey(k); return `<span style="--fc:${f.color}" title="${f.name}: ${f.desc}">${fi(f)}</span>`; }).join('');
     const board=$('board');
     if(charges.length){ const col=byKey(charges[charges.length-1]).color; setColor($('boardWrap'), col); board.classList.remove('enhOut','enhHold'); board.classList.add('enhCharged'); }
     else if(keepBoard){ if(board.classList.contains('enhCharged')){ board.classList.remove('enhCharged'); board.classList.add('enhHold'); } }
@@ -101,7 +105,7 @@
     board.style.setProperty('--outT', (ms/1000)+'s');
     board.classList.remove('enhCharged','enhHold'); board.classList.add('enhOut'); setTimeout(()=>{ board.classList.remove('enhOut'); board.style.removeProperty('--outT'); }, ms+50);
   }
-  function updateBtn(){ const b=$('bEnh'); if(b){ b.disabled=!App.dice || !App.dice.ready || App.dice.rolling || charges.length>=MAX_CHARGE || !App.can('enhance'); b.innerHTML = charges.length>=MAX_CHARGE ? `강화 가득 (${MAX_CHARGE}/${MAX_CHARGE}) — 유닛을 생성하면 적용` : `✨ 강화 주사위 굴리기 <small>(E)</small>`; } }
+  function updateBtn(){ const b=$('bEnh'); if(b){ b.disabled=!App.dice || !App.dice.ready || App.dice.rolling || charges.length>=MAX_CHARGE || !App.can('enhance'); b.innerHTML = charges.length>=MAX_CHARGE ? `강화 가득 (${MAX_CHARGE}/${MAX_CHARGE}) — 유닛을 생성하면 적용` : PX(`✨ 강화 주사위 굴리기 <small>(E)</small>`); } }
   function roll(){ if(!App.dice || App.dice.rolling || charges.length>=MAX_CHARGE) return; if(!App.request('enhance')) return; App.dice.roll(DIE); } // 허가·비용은 게임 진행 모듈
 
   // 보드가 강화되는 연출: 대각선으로 물결 + 배너
@@ -111,7 +115,7 @@
     document.querySelectorAll('#board .cell').forEach(el=>{ el.classList.remove('enhTinted','enhApplied','enhGroup'); ['--ec','--ecA','--ecB','--ecT'].forEach(p=>el.style.removeProperty(p)); });
     for(let r=0;r<App.board.N;r++) for(let c=0;c<App.board.N;c++){ const el=App.board.el(r,c); el.style.setProperty('--d',((r+c)*45)+'ms'); el.classList.remove('enhWave'); void el.offsetWidth; el.classList.add('enhWave'); setTimeout(()=>el.classList.remove('enhWave'), 800+(r+c)*45); }
     const bn=document.createElement('div'); bn.className='enhBanner'; setColor(bn, f.color); bn.style.top=(App.board.geo.OY+2.3*App.board.geo.PITCH)+'px';
-    bn.textContent=`${f.ico} ${f.name} 강화!`; w.appendChild(bn); setTimeout(()=>bn.remove(),1450);
+    bn.innerHTML=`${fi(f, 2)} ${f.name} 강화!`; w.appendChild(bn); setTimeout(()=>bn.remove(),1450);
   }
   // 충전된 강화가 결과 칸으로 빨려 들어간 뒤 '팡!' 터지는 연출 (강화가 여러 개면 갈수록 세지고 마지막이 가장 큼)
   // 강화 하나 = 흡수 → 팡 → 쉼(afterEnhPop) → 다음 강화. 간격은 core.js의 App.TIMING (이펙트 속도 슬라이더를 따름 → 매번 새로 읽음)
@@ -159,7 +163,7 @@
     // 보드 흔들림: 강화 순서가 뒤일수록 단계별로 세짐 (공용 흔들림 — 다른 흔들림과 덮어쓰지 않음)
     App.shake($('boardCard'), 6+power*5+(final?4:0), 0.28+power*0.06, true);
     // 효과 문구
-    const tag=add('enhTag', f.color, {left:tgt.x+'px', top:(tgt.y-46)+'px'}, 1550); tag.textContent=`${f.ico} ${f.desc}!`;
+    const tag=add('enhTag', f.color, {left:tgt.x+'px', top:(tgt.y-46)+'px'}, 1550); tag.innerHTML=`${fi(f)} ${f.desc}!`;
     App.emit('enh:impact', {key:f.key, power, final});
   }
   // 연결된 칸들도 강화 색으로 같이 튐 (결과 칸은 pop에서 따로)
@@ -183,7 +187,7 @@
     });
     setTimeout(()=>{ if(alive()) cells.forEach(cl=>App.board.el(cl.r,cl.c).classList.remove('enhGroup')); }, keys.length*GAP_MS+SUCK_MS+900);
     // 강화가 2개 이상이면 마지막에 큰 문구 — 연결 콤보 문구(보드 가운데 위쪽)와 겹치지 않게 아래쪽에
-    if(keys.length>1) setTimeout(()=>{ if(!alive()) return; const g=App.board.geo, b=add('enhBig', byKey(keys[keys.length-1]).color, {top:(g.OY+3.9*g.PITCH)+'px', fontSize:'32px'}, 1350); b.textContent=`✨ ${keys.length}중 강화!`; }, (keys.length-1)*GAP_MS+SUCK_MS+120);
+    if(keys.length>1) setTimeout(()=>{ if(!alive()) return; const g=App.board.geo, b=add('enhBig', byKey(keys[keys.length-1]).color, {top:(g.OY+3.9*g.PITCH)+'px', fontSize:'32px'}, 1350); b.innerHTML=PX(`✨ ${keys.length}중 강화!`); }, (keys.length-1)*GAP_MS+SUCK_MS+120);
     setTimeout(()=>{ if(alive()) el.classList.remove('enhApplied'); }, keys.length*GAP_MS+SUCK_MS+1000);
   }
   function clearFx(){ fxId++; if(!charges.length) drainBorder(300); /* 결과 연출이 끝나기 전에 다시 굴리면 남은 테두리 정리 */ document.querySelectorAll('.cell.enhApplied,.cell.enhGroup,.cell.enhTinted').forEach(e=>e.classList.remove('enhApplied','enhGroup','enhTinted')); document.querySelectorAll('.enhTag,.enhBig').forEach(e=>e.remove()); }
@@ -200,7 +204,7 @@
     rolling=false; const f=FACES[val-1];
     renderFaces(null,val);
     charges.push(f.key); renderCharges(); chargeFx(f);
-    App.say(`✨ 강화 주사위 <b>${val}</b> → <b style="color:${f.color}">${f.ico} ${f.name}</b> (${f.desc}) — 다음에 생성되는 유닛에 적용돼요`);
+    App.say(`✨ 강화 주사위 <b>${val}</b> → <b style="color:${f.color}">${fi(f)} ${f.name}</b> (${f.desc}) — 다음에 생성되는 유닛에 적용돼요`);
     App.emit('enh:charge', {key:f.key});
   });
   App.on('round:update', updateBtn);
@@ -210,7 +214,7 @@
   App.on('result', ({r,c})=>{
     if(!charges.length) return;
     const keys=[...charges]; charges=[]; renderCharges(true); // 테두리 빛은 강화 흡수 때까지 유지
-    App.sayMore(` <b>✨ ${keys.map(k=>byKey(k).ico+' '+byKey(k).name).join(' · ')} 적용</b>`);
+    App.sayMore(` <b>✨ ${keys.map(k=>fi(byKey(k))+' '+byKey(k).name).join(' · ')} 적용</b>`);
     const id=fxId;
     setTimeout(()=>{ // 같은 result에서 chain.js가 보내는 chain:plan을 받은 뒤 일정 결정 (chain.js가 없으면 바로)
       if(id!==fxId) return;

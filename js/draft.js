@@ -8,6 +8,7 @@
  *  제공: App.draft = { roll(n), RARITY }     필요: App.game.after(game.js) · App.items · #battleWrap / 있으면 App.relics */
 (()=>{
   const $=App.$;
+  const PX=h=>App.pxIcons ? App.pxIcons(h) : h; // 픽셀 아이콘 (px-icons.js) — 없으면 글자 그대로
   const RARITY={ common:70, uncommon:25, rare:5 }, SKIP_GOLD=3, RELIC_SKIP_GOLD=8;
   const RNAME={ common:'일반', uncommon:'고급', rare:'희귀' }, RCOL={ common:'#aeb8c6', uncommon:'#5cc8ff', rare:'#ffd84a' };
   App.injectCSS(`
@@ -49,8 +50,8 @@
     return new Promise(res=>{
       done=res; const d=$('draft');
       d.className='show '+(cls||'');
-      d.innerHTML=`<div class="dpanel"><h2>${title}</h2><p class="sub">${sub}</p><div class="cards">${cards.map((c,i)=>`<div class="dcard" data-i="${i}" style="--oc:${c.color||'#c58cff'};--rc:${RCOL[c.rarity]||'#aeb8c6'}">
-        <div class="ic">${c.icon}</div><div class="nm">${c.name}</div><span class="rt">${c.tag||RNAME[c.rarity]||''}</span><div class="ds">${c.desc}</div></div>`).join('')}</div>
+      d.innerHTML=`<div class="dpanel"><h2>${PX(title)}</h2><p class="sub">${sub}</p><div class="cards">${cards.map((c,i)=>`<div class="dcard" data-i="${i}" style="--oc:${c.color||'#c58cff'};--rc:${RCOL[c.rarity]||'#aeb8c6'}">
+        <div class="ic">${App.glyph ? App.glyph(c.icon, 3) : c.icon}</div><div class="nm">${c.name}</div><span class="rt">${c.tag||RNAME[c.rarity]||''}</span><div class="ds">${PX(c.desc)}</div></div>`).join('')}</div>
         <button class="skip" id="bDraftSkip">${skipLabel}</button></div>`;
       d.querySelectorAll('.dcard').forEach(el=>el.onclick=async ()=>{
         const c=cards[+el.dataset.i]; d.classList.add('picking');

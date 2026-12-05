@@ -24,7 +24,7 @@ body.unitDragging #sellZone{opacity:1;transform:none;pointer-events:auto}
 
   App.onBoot(()=>{
     const w=$('battleWrap'); if(!w) return;
-    w.insertAdjacentHTML('beforeend', `<div id="sellZone" data-drop="sell">💰 판매<b id="sellPrice">+0G</b><small>여기에 놓으면 팔아요</small></div>`);
+    w.insertAdjacentHTML('beforeend', `<div id="sellZone" data-drop="sell">${App.glyph ? App.glyph('💰', 2) : '💰'} 판매<b id="sellPrice">+0G</b><small>여기에 놓으면 팔아요</small></div>`);
   });
   App.on('unit:dragstart', ({u})=>{ const p=$('sellPrice'); if(p) p.textContent=`+${priceOf(u)}G`; });
   App.on('unit:drop', ({u, zone})=>{

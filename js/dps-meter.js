@@ -42,7 +42,7 @@
   function render(){
     const box=$('dps'); if(!box || !open) return;
     const T=TABS.find(x=>x.k===tab)||TABS[0];
-    box.style.setProperty('--c', T.col);
+    box.style.setProperty('--c', T.col); TABS.forEach(x=>box.classList.toggle('t-'+x.k, x===T)); // 탭별 막대 그림 (pixel-ui.js)
     box.querySelectorAll('.dTab button').forEach(b=>{ b.classList.toggle('on', b.dataset.k===tab); b.style.setProperty('--c', TABS.find(x=>x.k===b.dataset.k).col); });
     const list=[...rows.values()].sort((a,b)=>b[tab]-a[tab]);
     const max=Math.max(1, ...list.map(r=>r[tab])), total=list.reduce((a,r)=>a+r[tab],0);
@@ -50,7 +50,7 @@
     box.querySelector('.dSum').innerHTML = list.length ? `<span>${live?'전투 중':'지난 전투'} · ${secs.toFixed(1)}초</span><span>합계 <b>${fmt(total)}</b></span>` : '';
     box.querySelector('.dRows').innerHTML = list.length ? list.map(r=>{
       const src=App.portrait && App.portrait(r.type, r.job);
-      return `<div class="dRow t${r.tier}${r.dead?' dead':''}"><div class="pic">${src?`<img src="${src}" alt="">`:(App.board&&App.board.TYPES[r.type]?App.board.TYPES[r.type].ico:'')}</div>
+      return `<div class="dRow t${r.tier}${r.dead?' dead':''}"><div class="pic">${src?`<img src="${src}" alt="">`:(App.board&&App.board.TYPES[r.type]?(App.glyph ? App.glyph(App.board.TYPES[r.type].ico, 2) : App.board.TYPES[r.type].ico):'')}</div>
         <div><div class="top"><span class="nm">${r.name}<i>${r.tier>1?r.tier+'차':''}</i></span><span><span class="v">${fmt(r[tab])}</span><span class="ps">${fmt(r[tab]/secs)}/초</span></span></div>
         <div class="bar"><i style="width:${(r[tab]/max*100).toFixed(1)}%"></i></div></div></div>`; }).join('')
       : `<div class="empty">전투를 시작하면 유닛별 ${T.name}이 집계돼요</div>`;
@@ -77,7 +77,7 @@
   App.onBoot(()=>{
     const w=$('battleWrap'); if(!w) return;
     const host=document.querySelector('#hud .hRight')||w;
-    host.insertAdjacentHTML('beforeend', `<button id="bDps" title="유닛 딜량 지표 펼치기/접기 (D)">📊 딜량</button>`);
+    host.insertAdjacentHTML('beforeend', `<button id="bDps" title="유닛 딜량 지표 펼치기/접기 (D)">${App.glyph ? App.glyph('📊') : '📊'} 딜량</button>`);
     w.insertAdjacentHTML('beforeend', `<div id="dps"><div class="dTab">${TABS.map(t=>`<button data-k="${t.k}">${t.name}</button>`).join('')}</div><div class="dSum"></div><div class="dRows"></div></div>`);
     $('bDps').onclick=e=>{ e.currentTarget.blur(); setOpen(!open); };
     $('dps').querySelectorAll('.dTab button').forEach(b=>b.onclick=()=>{ tab=b.dataset.k; try{ localStorage.setItem('coordDice.dpsTab', tab); }catch(e){} render(); });

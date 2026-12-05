@@ -32,7 +32,7 @@
     return `<div class="setRow" data-key="${s.key}">
       <div class="setTop"><div class="setName"><b>${s.label}</b>${s.hint?`<small>${s.hint}</small>`:''}</div>
         <div class="setVal"><input type="number" id="num_${s.key}" min="0" max="${s.numMax??s.max}" step="${s.step}"><span class="u">${s.unit||''}</span></div>
-        <button class="setReset" id="def_${s.key}" title="기본값 ${s.def}${s.unit||''}으로">↺</button></div>
+        <button class="setReset" id="def_${s.key}" title="기본값 ${s.def}${s.unit||''}으로">${App.glyph ? App.glyph('↺') : '↺'}</button></div>
       <input class="setRange" type="range" id="set_${s.key}" min="${s.min}" max="${s.max}" step="${s.step}"></div>`;
   }
   App.onBoot(()=>{

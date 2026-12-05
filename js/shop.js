@@ -8,6 +8,7 @@
  *  필요: #battleWrap · App.game(game.js) · App.items(items.js) */
 (()=>{
   const $=App.$;
+  const PX=h=>App.pxIcons ? App.pxIcons(h) : h; // 픽셀 아이콘 (px-icons.js) — 없으면 글자 그대로
   const SLOTS=4, REROLL=2, RARITY={ common:60, uncommon:30, rare:10 }; // 진열: 덱 변형 카드 SLOTS-1장(희귀도 확률) + 유물 1개 · 다시 진열 REROLL골드
   let offers=[], busy=false; // offers: [{item, sold}]
   App.injectCSS(`
@@ -50,8 +51,8 @@
   function render(){
     const shelf=$('shopShelf'); if(!shelf) return;
     shelf.innerHTML = offers.length ? offers.map((o,i)=>{ const it=o.item, can=!o.sold && it.canBuy(gold());
-      return `<div class="offer${o.sold?' sold':''}" style="--oc:${it.color||'#ffd84a'}"><div class="ic">${it.icon}</div><div class="nm">${it.name}</div><span class="tag">${KIND[it.kind]||it.kind}</span>
-        <div class="ds">${it.desc}</div><button data-i="${i}" ${can?'':'disabled'}>${o.sold?'구매 완료':`💰 ${it.price}G`}</button></div>`; }).join('')
+      return `<div class="offer${o.sold?' sold':''}" style="--oc:${it.color||'#ffd84a'}"><div class="ic">${App.glyph ? App.glyph(it.icon, 3) : it.icon}</div><div class="nm">${it.name}</div><span class="tag">${KIND[it.kind]||it.kind}</span>
+        <div class="ds">${PX(it.desc)}</div><button data-i="${i}" ${can?'':'disabled'}>${o.sold?'구매 완료':PX(`💰 ${it.price}G`)}</button></div>`; }).join('')
       : '<div class="sub">진열할 상품이 없어요</div>';
     shelf.querySelectorAll('button[data-i]').forEach(b=>b.onclick=()=>buy(+b.dataset.i));
   }
@@ -68,16 +69,16 @@
   }
   // 테스트용: 상점 스테이지가 아니어도 지금 바로 상점 열기 (닫으면 스테이지는 그대로)
   let devOpen=false;
-  function openHere(){ const p=$('shopPanel'); if(!p) return; devOpen=true; stock(); render(); p.classList.add('show'); $('bShopLeave').textContent='상점 닫기 (테스트)'; }
-  function closeHere(){ const p=$('shopPanel'); devOpen=false; if(p) p.classList.remove('show'); if($('bShopLeave')) $('bShopLeave').textContent='다음 스테이지 ▶'; }
+  function openHere(){ const p=$('shopPanel'); if(!p) return; devOpen=true; stock(); render(); p.classList.add('show'); $('bShopLeave').innerHTML='상점 닫기 (테스트)'; }
+  function closeHere(){ const p=$('shopPanel'); devOpen=false; if(p) p.classList.remove('show'); if($('bShopLeave')) $('bShopLeave').innerHTML=PX('다음 스테이지 ▶'); }
   App.shop={ offers:()=>offers, buy, reroll, restock:()=>{ stock(); render(); }, openHere, closeHere };
 
   App.onBoot(()=>{
     const w=$('battleWrap'); if(!w) return;
-    w.insertAdjacentHTML('beforeend', `<div id="shopPanel"><h2>🛒 상점</h2>
+    w.insertAdjacentHTML('beforeend', PX(`<div id="shopPanel"><h2>🛒 상점</h2>
       <p class="sub">덱 변형 카드는 사는 즉시 오른쪽 소환 보드에서 노드를 클릭해 적용 · 유물은 이번 판 내내 효과. 소환·강화·판매·진형 정비도 할 수 있어요</p>
       <div class="shelf" id="shopShelf"></div>
-      <div class="acts"><button class="reroll" id="bShopReroll">🔄 다시 진열 (💰${REROLL}G)</button><button class="leave" id="bShopLeave">다음 스테이지 ▶</button></div></div>`);
+      <div class="acts"><button class="reroll" id="bShopReroll">🔄 다시 진열 (💰${REROLL}G)</button><button class="leave" id="bShopLeave">다음 스테이지 ▶</button></div></div>`));
     $('bShopReroll').onclick=reroll;
     $('bShopLeave').onclick=()=>{ if(busy) return; if(App.nodeTarget && App.nodeTarget.active()) return; if(devOpen) return closeHere(); if(App.game) App.game.next(); };
   });

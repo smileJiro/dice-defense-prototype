@@ -24,7 +24,7 @@
     // 얻는 즉시 사용: 노드를 고르게 하고 → apply. 고르기를 취소하면 false (상점은 환불)
     async acquire(){
       if(!App.nodeTarget) return false;
-      const pick=await App.nodeTarget.pick({prompt:this.target || `${this.icon} ${this.name} — 바꿀 노드를 클릭하세요`, filter:this.filter ? (cl,r,c)=>this.filter(cl,r,c) : null, color:this.color});
+      const pick=await App.nodeTarget.pick({prompt:(App.pxIcons || (h=>h))(this.target || `${this.icon} ${this.name} — 바꿀 노드를 클릭하세요`), filter:this.filter ? (cl,r,c)=>this.filter(cl,r,c) : null, color:this.color});
       if(!pick) return false;
       this.apply(pick.r, pick.c);
       App.emit('item:acquired', {item:this, target:pick});

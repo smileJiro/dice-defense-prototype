@@ -11,6 +11,8 @@
  *  필요: App.board(board.js) — 이 파일을 빼면 예전처럼 같은 칸이 계속 나옴 */
 (()=>{
   const $=App.$, B=App.board; if(!B) return;
+  const PX=h=>App.pxIcons ? App.pxIcons(h) : h; // 픽셀 아이콘 (px-icons.js) — 없으면 글자 그대로
+
   const RESHUFFLE_AT=18; // 대기 노드가 절반 아래면 순환 (그보다 늦으면 판이 조각나 1칸 체인만 이어짐 — 봇으로 확인)
   const used=new Set(); let cycles=0, plan=null, busy=false, cycleT=0;
   const key=(r,c)=>r*B.N+c;
@@ -57,11 +59,11 @@
     const h=document.querySelector('#boardCard h3'); if(!h) return;
     let s=$('deckInfo'); if(!s){ s=document.createElement('span'); s.id='deckInfo'; h.appendChild(s); }
     const f=freshCount(), low=f<RESHUFFLE_AT+6;
-    s.innerHTML=`덱 남은 노드 <b class="${low?'low':''}">${f}</b> / ${B.N*B.N}<span class="cyc">🔀 순환 ${cycles}회</span>`;
+    s.innerHTML=PX(`덱 남은 노드 <b class="${low?'low':''}">${f}</b> / ${B.N*B.N}<span class="cyc">🔀 순환 ${cycles}회</span>`);
     s.title=`체인에 들어간 노드는 소진돼요. 대기 노드가 ${RESHUFFLE_AT}개 미만이 되면 덱이 순환해 자리가 섞이고 모두 다시 대기 상태가 돼요`;
     App.emit('deck:changed', {fresh:f, total:B.N*B.N, cycles});
   }
-  function banner(html){ const w=$('boardWrap'); if(!w) return; const b=document.createElement('div'); b.className='cycleBanner'; b.innerHTML=html; w.appendChild(b); setTimeout(()=>b.remove(), 1450); }
+  function banner(html){ const w=$('boardWrap'); if(!w) return; const b=document.createElement('div'); b.className='cycleBanner'; b.innerHTML=PX(html); w.appendChild(b); setTimeout(()=>b.remove(), 1450); }
 
   // ---- 순환 ----
   function cycle(){

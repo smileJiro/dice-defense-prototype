@@ -5,7 +5,7 @@
  *     (연결 수가 많을수록 전부 커짐)
  *  색은 연출 강조색(--fxc): 기본 흰색. 강화 '팡' 때 enhance.js가 그 강화 색으로 바꿈 (연결된 칸이 같이 물듦)
  *  받음: result · roll:start · board:changed
- *  보냄: chain:plan {n, cells, finishAt, doneAt (ms)} (결과 직후, 연결이 없어도 n=1로. finishAt = 피니시 폭발 시각) · chain:step {d, n} · chain {n, r, c}
+ *  보냄: chain:plan {n, cells, finishAt, doneAt (ms)} (결과 직후, 연결이 없어도 n=1로. finishAt = 피니시 폭발 시각) · chain:step {d, n, r, c, from} · chain {n, r, c}
  *  필요: App.board(board.js) */
 (()=>{
   const $=App.$; // 체이닝 시작 = 결과 칸 '선택' 번쩍임 뒤 (App.TIMING.select, 이펙트 속도 슬라이더를 따름)
@@ -78,7 +78,7 @@
       if(g.from){ line(B.center(g.from.r,g.from.c), p); restart(el,'chain'); }
       ring(p, 90+g.d*8, 0.4, 3);
       bits(p, 6+Math.min(8,g.d*2), 40+g.d*5, 0.25);
-      App.emit('chain:step', {d:g.d, n});
+      App.emit('chain:step', {d:g.d, n, r:g.r, c:g.c, from:g.from||null});
     }, stepAt(g.d));
     // 피니시: 덩어리 전체 동시 폭발
     setTimeout(()=>{

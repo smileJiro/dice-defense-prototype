@@ -9,6 +9,7 @@
 (()=>{
   const $=App.$;
   const NAME=['⚪ 행','⚫ 열'];
+  const PX=h=>App.pxIcons ? App.pxIcons(h) : h; // 픽셀 아이콘 (px-icons.js)
   const MODES={ seq:'순서대로 (버튼 하나: 행 → 열)', both:'같이 던지기 (동시에)' };
   let mode='seq'; try{ const m=localStorage.getItem('coordDice.mode'); if(MODES[m]) mode=m; }catch(e){}
   const S={done:[null,null], rolling:[false,false]};
@@ -30,8 +31,8 @@ button.primary.both{background:linear-gradient(90deg,#f4f1e8 0%,#d8d2c2 49.5%,#2
     const b=$('bRoll');
     if(b){
       b.disabled=busy() || ((mode==='both' || nextDie()===0) && !App.can('summon')); // 새 소환인데 비용·단계가 안 되면 잠금 (게임 진행 모듈)
-      if(mode==='seq'){ const i=nextDie(); b.className='primary'+(i?' dark':''); b.innerHTML=`${NAME[i]} 주사위 굴리기 <small>(Space)</small>`; }
-      else { b.className='primary both'; b.innerHTML='⚪⚫ 같이 던지기 <small>(Space)</small>'; }
+      if(mode==='seq'){ const i=nextDie(); b.className='primary'+(i?' dark':''); b.innerHTML=PX(`${NAME[i]} 주사위 굴리기 <small>(Space)</small>`); }
+      else { b.className='primary both'; b.innerHTML=PX('⚪⚫ 같이 던지기 <small>(Space)</small>'); }
     }
     if($('modeSel')) $('modeSel').disabled=busy();
     App.emit('round:update', {done:[...S.done], rolling:[...S.rolling], active:S.rolling.indexOf(true)});

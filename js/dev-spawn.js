@@ -43,7 +43,7 @@
       const src=App.portrait && App.portrait(J.type, J.isBase?null:J.id);
       const mana=J.abilities.some(id=>{ const a=App.abilities && App.abilities.get(id); return a && a.usesMana; });
       h+=`<div class="card" data-job="${J.id}" title="${J.abilities.map(id=>{ const a=App.abilities && App.abilities.get(id); return a ? a.name : id; }).join(', ')}">
-        ${src?`<img src="${src}" alt="" draggable="false">`:`<div class="ic">${J.ico}</div>`}<span>${J.name}</span><i>${J.tier}차</i>${J.abilities.length?`<em>${mana?'💧':'◆'}</em>`:''}</div>`;
+        ${src?`<img src="${src}" alt="" draggable="false">`:`<div class="ic">${App.glyph ? App.glyph(J.ico, 3) : J.ico}</div>`}<span>${J.name}</span><i>${J.tier}차</i>${J.abilities.length?`<em>${mana?'💧':'◆'}</em>`:''}</div>`;
     }
     return (grp ? h+'</div>' : '<p style="color:#8792a3">찾는 직업이 없어요</p>');
   }
@@ -71,7 +71,7 @@
 
   App.onBoot(()=>{
     document.body.insertAdjacentHTML('beforeend', `<div id="spawnPick" role="dialog" aria-label="유닛 소환 (치트)">
-      <div class="hd"><b>🛠 유닛 소환<small>치트 · 무료</small></b><button class="x" title="닫기 (Esc)">✕</button></div>
+      <div class="hd"><b>${App.glyph ? App.glyph('🛠') : '🛠'} 유닛 소환<small>치트 · 무료</small></b><button class="x" title="닫기 (Esc)">${App.glyph ? App.glyph('✕') : '✕'}</button></div>
       <input placeholder="이름으로 찾기 (예: 검성, mage)"><div class="list"></div></div>`);
     const p=panel();
     p.addEventListener('click', e=>{ const c=e.target.closest('.card'); if(c){ pick(c.dataset.job); return; }

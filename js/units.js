@@ -28,7 +28,7 @@
       if(A.rules) for(const k in A.rules) D.rules[k] = typeof A.rules[k]==='object' ? {...A.rules[k]} : A.rules[k]; // armorK · manaPerHit · manaPerSec
       D.tiers=clone(A.tiers||{}); D.classes=clone(A.classes||{}); // 단계 기초 · 직군 추가 (엑셀 Tier · Class 시트)
       for(const g of GROUPS){ const src=A[g]||{}; D[g]=D[g]||{};
-        for(const id in D[g]){ if(src[id]) D[g][id].stats={...src[id]}; else attr.missing.push(id); }
+        for(const id in D[g]){ if(src[id]) D[g][id].stats={...src[id]}; else if(!D[g][id].stats) attr.missing.push(id); } // (엑셀에 없고 데이터에 임시 능력치가 있으면 그것을 씀)
         for(const id in src) if(!D[g][id]) attr.unknown.push(id); } }
     else console.warn('data/attributes.js가 없어요 — 엑셀 능력치를 불러오지 못해 기본값(0)으로 시작해요');
     // 없으면 기본값: 직업 추가치 0 · 적 ZERO · 소환수 단계별 ZERO · 단계 기초 ZERO

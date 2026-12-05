@@ -25,18 +25,7 @@ button:disabled{opacity:.4;cursor:not-allowed}
 #main{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,58fr) minmax(0,42fr);grid-template-rows:minmax(0,1fr);gap:14px;padding:14px 16px 16px}
 #battleWrap{position:relative;min-height:0}
 #battleWrap #battle{position:absolute;inset:0} /* (battle.js 기본 스타일보다 우선) */
-/* 전장: assets/watchfort/battlefield.png → art/battlefield.jpg (1462×1076)
-   무대(.stage)는 그림 원래 비율로 고정해 전투 화면 가운데에 놓고, 남는 공간은 같은 그림을 어둡게 깔아 이어 보이게 함
-   진영 그리드(.field)는 그림 속 광장 바닥(성벽·모서리 잔해를 피한 영역)에 맞춤 */
-#battleWrap #battle{container-type:size;background:linear-gradient(rgba(6,9,12,.66),rgba(6,9,12,.74)),url(art/battlefield.jpg) center/cover no-repeat;border-color:#3a3f3a}
-#battleWrap #battle .stage{inset:auto;left:50%;top:50%;transform:translate(-50%,-50%);
-  width:min(100cqw, calc(100cqh * 1462 / 1076));height:min(100cqh, calc(100cqw * 1076 / 1462));
-  background:linear-gradient(rgba(8,12,16,.10),rgba(8,12,16,.18)),url(art/battlefield.jpg) center/100% 100% no-repeat;
-  border-radius:10px;box-shadow:0 0 40px 10px rgba(0,0,0,.55)}
-/* 그리드 영역 = 그림 속 광장 바닥: 위 성벽(~29%) 아래, 아래 양쪽 모서리 성벽(가로 ~18%·~87%, 세로 ~65% 아래)을 피함
-   그리드(8×5, 칸 약 86px)는 이 영역 안에서 가운데 정렬. '전투 시작' 버튼은 그리드 위, 성문 앞 바닥 */
-#battleWrap #battle .stage .field{top:30%;bottom:16%;left:4%;right:4%} /* 전장 바닥 폭 전체 (11열 — 아군·적 공유, 09장 9.7) */
-#battleWrap #battle #bFight{top:-50px}
+/* 전장: 픽셀 퍼펙트 무대 (art/px/world/battlefield.png 512×384를 정수배로) — 크기·위치는 js/pixel-stage.js */
 /* 결과 문구: 전투 화면 아래쪽에 겹쳐 띄움 */
 #res{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);z-index:5;max-width:80%;padding:10px 22px;border-radius:14px;background:rgba(10,14,20,.86);border:1px solid var(--line);font-size:20px;text-align:center;backdrop-filter:blur(4px);pointer-events:none}
 #res:empty{display:none}
@@ -220,6 +209,8 @@ button:disabled{opacity:.4;cursor:not-allowed}
 <!-- 기능 모듈 (js/). 모듈끼리는 core.js의 이벤트로만 연결 — 한 줄을 빼면 그 기능만 빠짐 -->
 <script src="js/core.js"></script>
 <script src="js/uiscale.js"></script>
+<script src="art/px/fx/fx.js"></script> <!-- 픽셀 이펙트 목록 (fxpack.py가 만듦) — fetch 대신 스크립트라 파일로 열어도 됨 -->
+<script src="js/px-icons.js"></script> <!-- 픽셀 아이콘 (App.icon) — 이모지 대신 -->
 <script src="js/rng.js"></script>
 <script src="js/data/attributes.js"></script>
 <script src="js/data/abilities.js"></script>
@@ -243,9 +234,10 @@ button:disabled{opacity:.4;cursor:not-allowed}
 <script src="js/chain-worth.js"></script>
 <script src="js/chain-preview.js"></script>
 <script src="js/chain-view.js"></script>
+<script src="js/chain-px.js"></script> <!-- 체인 연출을 픽셀 이펙트로 (번개 · 파편 · 충격파 · 연결 수) -->
 <script src="js/enhance.js"></script>
 <script src="js/portraits.js"></script>
-<!-- <script src="js/sprites.js"></script>  일러스트 카드 비교 버전: 픽셀 스프라이트 끔 (exp/grid-illust) -->
+<script src="js/sprites.js"></script> <!-- 128px 픽셀 스프라이트 (exp/pixel-full) -->
 <script src="js/battle.js"></script>
 <script src="js/awaken.js"></script>
 <script src="js/promote.js"></script>
@@ -258,7 +250,10 @@ button:disabled{opacity:.4;cursor:not-allowed}
 <script src="js/sim-bot.js"></script>
 <script src="js/combat-view.js"></script>
 <script src="js/battle-bar.js"></script>
-<script src="js/vfx-arrow.js"></script> <!-- 화살표 이펙트 실험 (exp/grid-arrow) — 예전 CSS 이펙트 = js/vfx-temp.js · 픽셀 이펙트 = js/vfx-pixel.js -->
+<script src="js/vfx-arrow.js"></script>
+<script src="js/vfx-px.js"></script> <!-- 픽셀 이펙트 시트 (피격·회복·쓰러짐) --> <!-- 화살표 이펙트 (공격 종류 = 모양 · 속성 = 색) -->
+<script src="js/vfx-fx.js"></script> <!-- 화살표 선 대신 실제 이펙트: 투사체 · 스킬 시트 -->
+<script src="js/pixel-stage.js"></script> <!-- 픽셀 퍼펙트 전장 (정수배 · 아트 px 격자) -->
 <script src="js/dps-meter.js"></script>
 <!-- 게임 진행: 판매 · 스테이지·골드·기지 (game.js를 빼면 예전처럼 무료·무한 모드) -->
 <script src="js/sell.js"></script>
@@ -271,7 +266,7 @@ button:disabled{opacity:.4;cursor:not-allowed}
 <!-- 소리: 사운드 매니저(레이어·겹침 처리) → 주사위·보드 효과음 / 전투 효과음 / 배경음 -->
 <script src="js/audio.js"></script>
 <script src="js/sfx.js"></script>
-<script src="js/arrow-sfx.js"></script> <!-- 화살표 전투 효과음 (exp/grid-arrow) — 예전 속성별 효과음 = js/combat-sfx.js -->
+<script src="js/arrow-sfx.js"></script> <!-- 전투 효과음 -->
 <script src="js/bgm.js"></script>
 <script src="js/sound-toggle.js"></script>
 <!-- 테스트용 개발 도구 (` 키 패널 · Shift+글자 단축키) — 이 줄을 빼면 개발 도구만 사라짐 -->
@@ -280,6 +275,8 @@ button:disabled{opacity:.4;cursor:not-allowed}
 <script src="js/balance-editor.js"></script>
 <script src="js/settings.js"></script>
 <script src="js/drawer.js"></script>
+<!-- 픽셀 UI 테마 (글꼴·9-slice 틀·버튼) — 마지막에 실어 모든 스타일 위에 덮음 -->
+<script src="js/pixel-ui.js"></script>
 <script>
 App.start();
 

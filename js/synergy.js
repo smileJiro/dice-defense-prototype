@@ -50,7 +50,7 @@
     const n=counts(), L=steps();
     bar.innerHTML=Object.keys(BONUS).map(t=>{ const k=n[t]||0, lv=levelOf(k), T=App.board.TYPES[t], next=L.find(x=>x>k);
       const tip=`${T.name} 결속 — ${L.map((x,i)=>`${x}기: ${desc(t,i+1)}`).join(' / ')}`;
-      return `<div class="syn ${lv?'on':''} ${lv>(last[t]||0)?'bump':''}" style="--sc:${COLOR[t]}" title="${tip}"><span class="ic">${T.ico}</span><span class="n">${k}</span>
+      return `<div class="syn t-${t} ${lv?'on':''} ${lv>(last[t]||0)?'bump':''}" style="--sc:${COLOR[t]}" title="${tip}"><span class="ic">${App.glyph ? App.glyph(T.ico, 2) : T.ico}</span><span class="n">${k}</span>
         <span class="dots">${L.map((x,i)=>`<i class="${i<lv?'on':''}"></i>`).join('')}</span><span class="nx">${next?`${next}기에 다음`:'최대'}</span></div>`; }).join('');
     last=Object.fromEntries(Object.keys(BONUS).map(t=>[t, levelOf(n[t]||0)]));
   }

@@ -6,6 +6,7 @@
  *  필요: #bFight(battle.js) · App.combat(combat.js) */
 (()=>{
   const $=App.$;
+  const PX=h=>App.pxIcons ? App.pxIcons(h) : h; // 픽셀 아이콘 (px-icons.js) — 없으면 글자 그대로
   App.injectCSS(`
 #hpWar{position:absolute;left:50%;bottom:calc(100% + 62px);transform:translateX(-50%);z-index:3;width:min(1040px,94%);display:none;pointer-events:none;
   padding:10px 16px 14px;border-radius:16px;background:rgba(8,11,16,.82);border:1px solid #3a4658;box-shadow:0 8px 24px rgba(0,0,0,.45);backdrop-filter:blur(3px)}
@@ -46,23 +47,23 @@
     el.querySelector('.hwMid').style.left=pa+'%';
     el.querySelector('.hwPct.a').textContent=Math.round(pa)+'%';
     el.querySelector('.hwPct.e').textContent=(100-Math.round(pa))+'%';
-    el.querySelector('.hwSide.a').innerHTML=`🛡 아군 <small>${s.na}명</small>${fmt(s.a)}`;
-    el.querySelector('.hwSide.e').innerHTML=`${fmt(s.e)}<small>${s.ne}명</small> 적군 👹`;
+    el.querySelector('.hwSide.a').innerHTML=PX(`🛡 아군 <small>${s.na}명</small>${fmt(s.a)}`);
+    el.querySelector('.hwSide.e').innerHTML=PX(`${fmt(s.e)}<small>${s.ne}명</small> 적군 👹`);
   }
   const mark=()=>{ dirty=true; };
   function hide(){ if(el) el.classList.remove('show','win','lose'); }
 
   App.onBoot(()=>{
     const b=$('bFight'); if(!b) return;
-    b.insertAdjacentHTML('beforebegin', `<div id="hpWar"><div class="hwTop"><span class="hwSide a"></span><span class="hwTitle">⚔ 전투 현황</span><span class="hwSide e"></span></div>
+    b.insertAdjacentHTML('beforebegin', `<div id="hpWar"><div class="hwTop"><span class="hwSide a"></span><span class="hwTitle">${PX('⚔ 전투 현황')}</span><span class="hwSide e"></span></div>
       <div class="hwBar"><div class="hwA"></div><div class="hwE"></div><div class="hwMid"></div><span class="hwPct a"></span><span class="hwPct e"></span></div></div>`);
     el=$('hpWar');
   });
-  App.on('combat:start', ()=>{ if(!el) return; el.classList.remove('win','lose'); el.querySelector('.hwTitle').textContent='⚔ 전투 현황'; el.classList.add('show'); draw(); });
+  App.on('combat:start', ()=>{ if(!el) return; el.classList.remove('win','lose'); el.querySelector('.hwTitle').innerHTML=PX('⚔ 전투 현황'); el.classList.add('show'); draw(); });
   ['combat:hit','combat:heal','combat:death'].forEach(ev=>App.on(ev, mark));
   App.on('combat:tick', ()=>{ if(dirty) draw(); }); // 한 틱에 여러 번 맞아도 그리기는 한 번
   App.on('combat:end', ({win})=>{ if(!el) return; draw(); el.classList.add(win?'win':'lose');
-    el.querySelector('.hwTitle').textContent = win ? '🏆 승리' : '💀 패배'; });
-  App.on('game:phase', ({phase})=>{ if(phase!=='prep' && phase!=='shop') return; hide(); if(el) el.querySelector('.hwTitle').textContent='⚔ 전투 현황'; });
+    el.querySelector('.hwTitle').innerHTML = PX(win ? '🏆 승리' : '💀 패배'); });
+  App.on('game:phase', ({phase})=>{ if(phase!=='prep' && phase!=='shop') return; hide(); if(el) el.querySelector('.hwTitle').innerHTML=PX('⚔ 전투 현황'); });
   App.battleBar={ draw, hide };
 })();

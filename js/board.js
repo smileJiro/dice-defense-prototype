@@ -105,26 +105,28 @@
 .legend b{font-size:20px;color:#c3ccd9}`);
   }
   const elOf=(r,c)=>$(`c${r}_${c}`);
+  const G=(g, s)=>App.glyph ? App.glyph(g, s) : g; // 픽셀 아이콘 (px-icons.js) — 없으면 글자
   function paintCell(r,c){ // 칸 하나 그리기 (속성 배지 포함). 연출 클래스는 건드리지 않음
     const el=elOf(r,c), cl=board.get(r,c); if(!el || !cl) return;
     const t=TYPES[cl.type]||{ico:'?', name:cl.type}, ms=cl.mods.map(k=>MODS[k]).filter(Boolean);
-    el.innerHTML=`${t.ico}<small>${t.name}</small>${ms.length?`<span class="mods">${ms.map(m=>`<i style="color:${m.color||'#ffd84a'}" title="${m.name}: ${m.desc||''}">${m.ico}</i>`).join('')}</span>`:''}`;
+    el.innerHTML=`${G(t.ico, 2)}<small>${t.name}</small>${ms.length?`<span class="mods">${ms.map(m=>`<i style="color:${m.color||'#ffd84a'}" title="${m.name}: ${m.desc||''}">${G(m.ico, 1)}</i>`).join('')}</span>`:''}`;
+    el.dataset.t=cl.type; // 직군 (픽셀 UI가 칸 그림을 고름)
     el.classList.toggle('hasMod', ms.length>0); if(ms.length) el.style.setProperty('--mc', ms[0].color||'#ffd84a'); else el.style.removeProperty('--mc');
     el.title=ms.length ? `${t.name} — ${ms.map(m=>`${m.name}: ${m.desc||''}`).join(' / ')}` : '';
   }
   // 범례 = 덱 구성: 직군별 칸 수 + 붙어 있는 각인 수
   function legend(){
     const n=board.counts(), m={}; board.forEach(cl=>{ if(cl) for(const k of cl.mods) m[k]=(m[k]||0)+1; });
-    const mods=Object.entries(m).filter(([k])=>MODS[k]).map(([k,v])=>`<span title="${MODS[k].name}: ${MODS[k].desc||''}"><b style="color:${MODS[k].color||'#ffd84a'}">${MODS[k].ico}</b>${v}</span>`).join('');
-    if($('legend')) $('legend').innerHTML=Object.entries(TYPES).map(([k,t])=>`<span><b>${t.ico}</b>${t.name} ${n[k]}칸</span>`).join('')+(mods?`<span style="color:#5a6577">|</span>${mods}`:'');
+    const mods=Object.entries(m).filter(([k])=>MODS[k]).map(([k,v])=>`<span title="${MODS[k].name}: ${MODS[k].desc||''}"><b style="color:${MODS[k].color||'#ffd84a'}">${G(MODS[k].ico, 1)}</b>${v}</span>`).join('');
+    if($('legend')) $('legend').innerHTML=Object.entries(TYPES).map(([k,t])=>`<span><b>${G(t.ico, 1)}</b>${t.name} ${n[k]}칸</span>`).join('')+(mods?`<span style="color:#5a6577">|</span>${mods}`:'');
   }
   function render(){
     const b=$('board'); if(!b) return; b.innerHTML='';
     for(let r=0;r<N;r++) for(let c=0;c<N;c++){ const d=document.createElement('div'); d.className='cell'; d.id=`c${r}_${c}`; b.appendChild(d); paintCell(r,c); }
     const w=$('boardWrap'); w.querySelectorAll('.hdr').forEach(e=>e.remove());
     for(let i=0;i<N;i++){
-      const ch=document.createElement('div'); ch.className='hdr colHdr'; ch.id='ch'+(i+1); ch.style.left=(geo.OX+i*geo.PITCH)+'px'; ch.textContent='열 '+(i+1); w.appendChild(ch);
-      const rh=document.createElement('div'); rh.className='hdr rowHdr'; rh.id='rh'+(i+1); rh.style.top=(geo.OY+i*geo.PITCH)+'px'; rh.textContent='행 '+(i+1); w.appendChild(rh);
+      const ch=document.createElement('div'); ch.className='hdr colHdr'; ch.id='ch'+(i+1); ch.style.left=(geo.OX+i*geo.PITCH)+'px'; ch.textContent='열 '+(i+1); ch.dataset.n=i+1; w.appendChild(ch);
+      const rh=document.createElement('div'); rh.className='hdr rowHdr'; rh.id='rh'+(i+1); rh.style.top=(geo.OY+i*geo.PITCH)+'px'; rh.textContent='행 '+(i+1); rh.dataset.n=i+1; w.appendChild(rh);
     }
     legend();
   }

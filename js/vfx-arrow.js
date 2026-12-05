@@ -1,5 +1,5 @@
 'use strict';
-/* vfx-arrow.js — 전투 행동을 '화살표'로 보여 주는 이펙트 (실험 exp/grid-arrow · vfx-temp.js 대신) — docs/design/11-arrow-fx.md
+/* vfx-arrow.js — 전투 행동을 '화살표'로 보여 주는 이펙트 — docs/design/11-arrow-fx.md
  *  모든 공격 · 회복 · 버프 · 상태 이상을 시전자 → 대상을 잇는 화살표 하나로 그린다.
  *  읽는 법 (축마다 뜻은 하나):
  *   색        = 속성         물리 은백 · 화염 주황 · 냉기 하늘 · 신성 금 · 암흑 보라 · 시간 분홍 · 생명(회복) 초록 — 버프 · 제어는 시전자의 속성
@@ -36,9 +36,10 @@
   const MINW=1.8;                                             // 최소 굵기(px) — 작은 화면에서도 보이게
   App.injectCSS(`
 #arrowLayer{position:absolute;left:0;top:0;width:100%;height:100%;overflow:visible;pointer-events:none;z-index:5}
+#arrowLayer,#arrowLayer *{shape-rendering:crispEdges} /* 픽셀 화풍: 선 가장자리를 부드럽게 섞지 않음 */
 #vfxLayer{position:absolute;inset:0;pointer-events:none;z-index:6;overflow:visible}
 .vfx{position:absolute;left:0;top:0;pointer-events:none;will-change:transform,opacity}
-.vfx.num{text-align:center;font:900 24px/36px "Segoe UI",sans-serif;color:#fff;text-shadow:0 0 3px #000,0 2px 0 #000;white-space:nowrap}
+.vfx.num{text-align:center;font:24px/36px "Galmuri11","Galmuri9","Segoe UI",sans-serif;-webkit-font-smoothing:none;color:#fff;text-shadow:2px 0 0 #12101c,-2px 0 0 #12101c,0 2px 0 #12101c,0 -2px 0 #12101c,2px 2px 0 #12101c,-2px 2px 0 #12101c,2px -2px 0 #12101c,-2px -2px 0 #12101c;white-space:nowrap}
 .vfx.num.crit{font-size:36px;color:#ffd84a}
 .vfx.num.heal{color:#7dffb0}
 .vfx.num.dot{font-size:18px;color:#ffae6a}
@@ -363,9 +364,9 @@
     return `<svg viewBox="0 0 42 14">${ring}${glow}${lines}${head}</svg>`;
   }
   function legend(){
-    const b=document.querySelector('#battle .stage') || $('battle'); if(!b || $('arrowLegend')) return; // 전장 그림 안 오른쪽 아래
+    const b=$('battle'); if(!b || $('arrowLegend')) return; // 전투 화면 오른쪽 아래 (픽셀 전장 밖) · 처음엔 접힌 채
     const row=(o, t)=>`<div class="row">${mini(o)}<span>${t}</span></div>`;
-    const box=document.createElement('div'); box.id='arrowLegend';
+    const box=document.createElement('div'); box.id='arrowLegend'; box.className='min';
     const E=ELEM.phys;
     box.innerHTML=`<b title="L 키로 접기/펴기">화살표 읽는 법 ▾</b><div class="rows">
       <div class="sec">머리 · 줄 · 결 = 공격 타입</div>${row({head:'chev', color:E},'일반 평타')}${row({head:'tri', n:2, color:E},'강화 평타')}${row({head:'tri', n:2, style:'zig', color:E},'스킬')}${row({head:'chev2', n:3, style:'zig', color:E},'치명타')}

@@ -81,7 +81,7 @@
   const changedCount=()=>{ let n=0; (function w(o){ for(const k in o){ if(o[k] && typeof o[k]==='object' && !Array.isArray(o[k])) w(o[k]); else n++; } })(U().patch()); return n; };
   const AB=()=>App.abilities;
   // 어빌리티 칩 (아이콘·이름, 마나 어빌리티는 파란 테두리)
-  const chips=ids=>(ids||[]).map(id=>{ const a=AB() && AB().get(id); return a ? `<span class="chip${a.usesMana?' mana':''}" title="${esc(a.desc)}">${a.icon} ${esc(a.name)}</span>` : `<span class="chip bad">${esc(id)}?</span>`; }).join('') || '<span class="none">없음</span>';
+  const chips=ids=>(ids||[]).map(id=>{ const a=AB() && AB().get(id); return a ? `<span class="chip${a.usesMana?' mana':''}" title="${esc(a.desc)}">${App.glyph ? App.glyph(a.icon) : a.icon} ${esc(a.name)}</span>` : `<span class="chip bad">${esc(id)}?</span>`; }).join('') || '<span class="none">없음</span>';
 
   // ---- 숫자 칸 ----
   function numCell(path, step){ const v=U().get(path), d=def(path), chg=!same(v,d);
@@ -121,7 +121,7 @@
     for(const J of U().jobs()){
       if(J.type!==grp){ grp=J.type; h+=`<tr class="grp"><td colspan="20">${TYPE_NM[grp]||grp}</td></tr>`; }
       const P=U().job(J.parent), pre=J.tier===1?'':(J.tier===2?'└ ':'&nbsp;&nbsp;&nbsp;└ ');
-      h+=`<tr class="row"><td class="l"><div class="nm">${pre}<span class="ic">${J.ico}</span><b>${esc(J.name)}</b><span class="tier">${J.tier===1?"1차 기본 직군":J.tier+"차 직업"}</span>${P&&J.tier===3?`<small>← ${esc(P.name)}</small>`:''}</div></td>
+      h+=`<tr class="row"><td class="l"><div class="nm">${pre}<span class="ic">${App.glyph ? App.glyph(J.ico) : J.ico}</span><b>${esc(J.name)}</b><span class="tier">${J.tier===1?"1차 기본 직군":J.tier+"차 직업"}</span>${P&&J.tier===3?`<small>← ${esc(P.name)}</small>`:''}</div></td>
         ${keys.map(k=>numCell(`jobs.${J.id}.stats.${k}`, STEP[k])).join('')}${preview(J.id)}${abilityCell('jobs', J)}</tr>`;
       if(openRow===`jobs.${J.id}`) h+=rowDetail('jobs', J.id);
     }

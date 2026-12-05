@@ -17,7 +17,7 @@
     const got=[];
     try{
       for(let i=0;i<count;i++){
-        const p=await App.nodeTarget.pick({prompt:`${label} <span style="color:#aeb8c6">(${i+1} / ${count})</span>`, color, filter:(cl,r,c)=>!got.some(g=>g.r===r && g.c===c) && filter(cl,r,c)});
+        const p=await App.nodeTarget.pick({prompt:`${App.pxIcons ? App.pxIcons(label) : label} <span style="color:#aeb8c6">(${i+1} / ${count})</span>`, color, filter:(cl,r,c)=>!got.some(g=>g.r===r && g.c===c) && filter(cl,r,c)});
         if(!p) return null; got.push(p); const el=B.el(p.r,p.c); if(el){ el.style.setProperty('--pc', color); el.classList.add('pickDone'); }
       }
       return got;

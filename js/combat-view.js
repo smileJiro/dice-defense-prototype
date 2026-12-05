@@ -103,7 +103,10 @@
   function place(f){
     const el=els.get(f.id); if(!el) return;
     const m=geo, c=px(f.x,f.y);
-    if(el._spr){ const size=f.w*m.px*0.94; /* 그림 크기 = 칸의 0.94배 (battle.js 진형 타일과 같게) */ el.style.width=el.style.height=size+'px'; el.style.transform=`translate(${c.x-size/2}px,${c.y-size*0.62}px)`; el.style.zIndex=10+Math.round(f.y*10); return; }
+    if(el._spr){ // 픽셀 스프라이트: 프레임 px × 아트 px(정수배) 그대로 — 발바닥(프레임 x58 · y118, 보스 x128 · y236)이 칸 묶음 아래쪽(아래 끝에서 8px)에 섬, 위치는 아트 px 격자에 맞춤
+      const P=App.pixelStage, ap=P ? P.ap() : m.px/44, fs=App.sprites.size(el._spr.dataset.k), size=fs*ap, snap=P ? P.snap : (v=>v);
+      el.style.width=el.style.height=size+'px';
+      el.style.transform=`translate(${snap(c.x-size*(fs>128 ? .5 : el._spr.classList.contains('flip') ? 70/128 : 58/128))}px,${snap(c.y+(f.w*22-8)*ap-size*118/128)}px)`; el.style.zIndex=10+Math.round(f.y*10); return; }
     const size=f.w*m.px-m.gx;
     el.style.width=el.style.height=size+'px';
     el.style.transform=`translate(${c.x-size/2}px,${c.y-size/2}px)`;
@@ -115,7 +118,7 @@
     if(f.ref.color) el.style.setProperty('--sc', f.ref.color);
     el.innerHTML=tileHTML(f)+'<div class="bars"><div class="hpb"><i></i></div>'+(f.maxMana>0?'<div class="mpb"><i></i></div>':'')+'</div>';
     const k=App.sprites && App.sprites.key(f.ref);
-    if(k){ el.classList.add('sp'); if(f.face==null) f.face=f.side==='ally'?1:-1; el._spr=App.sprites.make(k, {flip:f.face<0}); el.querySelector('.body').appendChild(el._spr); }
+    if(k){ el.classList.add('sp'); if(App.sprites.size(k)>128) el.classList.add('big'); if(f.face==null) f.face=f.side==='ally'?1:-1; el._spr=App.sprites.make(k, {flip:f.face<0}); el.classList.toggle('fl', f.face<0); el.querySelector('.body').appendChild(el._spr); }
     layer.appendChild(el); els.set(f.id, el); place(f);
   }
   function manaBar(f){ const el=els.get(f.id); if(!el || !(f.maxMana>0)) return; const k=Math.min(1, f.mana/f.maxMana); el.querySelector('.mpb i').style.transform=`scaleX(${k})`; el.classList.toggle('full', k>=1); }
@@ -131,7 +134,7 @@
   });
   App.on('combat:tick', ()=>{ for(const f of App.combat.fighters()) if(f.alive){ place(f); manaBar(f); const el=els.get(f.id); if(!el) continue;
     const walking=!!(f.entering||f.mv||f.moving); el.classList.toggle('walk', walking);
-    if(el._spr){ App.sprites.base(el._spr, walking?'walk':'idle'); const face=f.entering ? -1 : (f.face ?? (f.side==='ally'?1:-1)); el._spr.classList.toggle('flip', face<0); } } });
+    if(el._spr){ App.sprites.base(el._spr, walking?'walk':'idle'); const face=f.entering ? -1 : (f.face ?? (f.side==='ally'?1:-1)); el._spr.classList.toggle('flip', face<0); el.classList.toggle('fl', face<0); } } });
   // 스킬(마나 어빌리티) 사용 → 스킬 동작
   App.on('combat:cast', ({f})=>{ const el=els.get(f.id); if(el && el._spr) App.sprites.play(el._spr, 'skill', App.combat.speed()); });
   // 소환: 새 타일 · 어빌리티 발동: 머리 위에 이름
