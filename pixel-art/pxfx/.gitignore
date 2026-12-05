@@ -1,0 +1,3 @@
+out/
+fxsrc/*
+!fxsrc/pals.json
