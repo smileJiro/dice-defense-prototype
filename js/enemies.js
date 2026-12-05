@@ -1,6 +1,6 @@
 'use strict';
 /* enemies.js — 적군 배치 (전투 화면 그리드의 적군 칸 기준. 화면에는 미리 보여주지 않음 — 전투가 시작되면 combat.js가 오른쪽 밖에서 걸어 들어오게 함)
- *  그림: art/enemy_*.png (원본 assets/몬스터 아틀라스, scratchpad의 crop_monsters.ps1로 다시 만들 수 있음)
+ *  그림: 픽셀 스프라이트 art/px/enemies/*.png (pixel-art/pipeline/monsters.py) · 초상화 art/px/portraits/*.png
  *  그림은 오른쪽을 보고 있음 → 적군은 왼쪽을 보도록 좌우반전 (App.img의 facing/want)
  *  에픽 몬스터는 2×2 칸 차지. 단계(LEVELS)는 아래 표만 고치면 됨
  *  웨이브: units = 1 웨이브(지정 칸), more = 2 웨이브부터 [{종류:수}] (칸 지정 없이 오른쪽 빈칸부터). 웨이브 수·적 수 제한 없음
@@ -24,24 +24,24 @@
     // ---- 라운드 1 ----
     { round:1, name:'고블린 척후대', scale:0.36, hpMul:0.6, desc:'고블린 둘이 정찰', units:[['goblin',0,1],['goblin',0,3]] },
     { round:1, name:'척후대와 궁수', scale:1.72, desc:'고블린 둘 뒤에서 해골 궁수가 약한 아군을 노림', more:[{goblin:2}], units:[['goblin',0,1],['goblin',0,3],['skeleton',2,2]] },
-    { round:1, name:'첫 습격', scale:1.66, desc:'고블린 셋이 앞줄, 궁수 둘이 양쪽 뒤', more:[{goblin:2, skeleton:1}], units:[['goblin',0,0],['goblin',0,2],['goblin',0,4],['skeleton',2,1],['skeleton',2,3]] },
+    { round:1, name:'늑대 습격', scale:1.66, desc:'늑대 둘이 양쪽에서 빠르게 달려들고 고블린·궁수가 뒤따름', more:[{wolf:2, skeleton:1}], units:[['wolf',0,0],['goblin',0,2],['wolf',0,4],['skeleton',2,1],['skeleton',2,3]] }, // (새 적 — 배율은 예전 '첫 습격' 그대로, 다시 맞춰야 함)
     { round:1, name:'광신도의 등장', scale:2.23, desc:'광신도가 가운데서 불꽃 광역', more:[{goblin:2, cultist:1}], units:[['goblin',0,1],['goblin',0,3],['cultist',1,2],['skeleton',2,0],['skeleton',2,4]] },
     { round:1, name:'대규모 습격', scale:1.52, desc:'앞줄 고블린 넷, 뒤에 궁수 셋과 광신도', more:[{goblin:3, skeleton:2}, {goblin:2, cultist:1}], units:[['goblin',0,0],['goblin',0,1],['goblin',0,3],['goblin',0,4],['cultist',1,2],['skeleton',2,0],['skeleton',2,2],['skeleton',2,4]] },
     { round:1, name:'오크 대장', scale:3.77, hpMul:0.35, atkMul:1.41, boss:true, desc:'에픽 오크 대장을 고블린 둘이 호위', gap:18, more:[{goblin:3, skeleton:2}], units:[['orcboss',1,1],['goblin',0,1],['goblin',0,2]] },
     // ---- 라운드 2 ----
     { round:2, name:'광신도의 의식', scale:2.91, desc:'광신도 셋이 삼각형으로 불꽃을 겹쳐 쏨', more:[{goblin:3, cultist:2}, {cultist:2, skeleton:2}], units:[['goblin',0,0],['goblin',0,2],['goblin',0,4],['cultist',1,1],['cultist',1,3],['cultist',2,2],['skeleton',2,0],['skeleton',2,4]] },
     { round:2, name:'궁수 부대', scale:3.94, desc:'고블린 둘이 막고 궁수 다섯이 뒤에서 일제 사격', more:[{goblin:2, skeleton:3}, {skeleton:4}], units:[['goblin',0,1],['goblin',0,3],['skeleton',1,0],['skeleton',1,2],['skeleton',1,4],['skeleton',2,1],['skeleton',2,3]] },
-    { round:2, name:'고블린 떼', scale:3.96, desc:'고블린 일곱이 밀고 들어옴', more:[{goblin:7}, {goblin:7}], units:[['goblin',0,0],['goblin',0,1],['goblin',0,2],['goblin',0,3],['goblin',0,4],['goblin',1,1],['goblin',1,3],['skeleton',2,2]] },
+    { round:2, name:'주술사의 고블린 떼', scale:3.96, desc:'고블린 여섯이 밀고 들어오고 뒤에서 주술사가 회복', more:[{goblin:6, shaman:1}, {goblin:5, wolf:2}], units:[['goblin',0,0],['goblin',0,1],['goblin',0,2],['goblin',0,3],['goblin',0,4],['goblin',1,2],['shaman',2,2]] }, // (새 적 — 다시 맞춰야 함)
     { round:2, name:'불꽃 의식', scale:4.44, desc:'광신도 다섯의 불꽃 세례', more:[{goblin:2, cultist:3}, {cultist:3, skeleton:2}], units:[['goblin',0,1],['goblin',0,3],['cultist',1,0],['cultist',1,2],['cultist',1,4],['cultist',2,1],['cultist',2,3]] },
     { round:2, name:'총공세', scale:3.64, desc:'적군 영역을 가득 채운 총공세', more:[{goblin:4, cultist:2, skeleton:2}, {goblin:4, skeleton:3}], units:[['goblin',0,0],['goblin',0,1],['goblin',0,2],['goblin',0,3],['goblin',0,4],['cultist',1,1],['cultist',1,3],['skeleton',2,0],['skeleton',2,2],['skeleton',2,4]] },
-    { round:2, name:'오크 전쟁 부대', scale:5.98, hpMul:0.35, atkMul:1.51, boss:true, desc:'오크 대장이 앞줄에서 돌격, 뒤를 궁수·광신도가 받침', gap:18, more:[{goblin:3, cultist:2}, {skeleton:3, cultist:2}], units:[['orcboss',0,1],['goblin',0,0],['goblin',0,3],['goblin',0,4],['skeleton',2,0],['skeleton',2,4],['cultist',2,2]] },
+    { round:2, name:'돌 골렘', scale:5.98, hpMul:0.35, atkMul:1.51, boss:true, desc:'돌 골렘이 앞줄을 막고, 주술사 둘이 뒤에서 회복 · 광신도가 불꽃', gap:18, more:[{goblin:3, cultist:2}, {wolf:3, shaman:1}], units:[['golem',0,1],['goblin',0,0],['goblin',0,3],['goblin',0,4],['shaman',2,0],['shaman',2,4],['cultist',2,2]] }, // (새 보스 — 다시 맞춰야 함)
     // ---- 라운드 3 ----
     { round:3, name:'정예 습격', scale:5.28, desc:'고블린 셋·광신도 둘·궁수 셋의 균형 잡힌 부대', more:[{goblin:3, cultist:2, skeleton:3}, {goblin:4, skeleton:3}, {cultist:3, skeleton:3}], units:[['goblin',0,0],['goblin',0,2],['goblin',0,4],['cultist',1,1],['cultist',1,3],['skeleton',2,0],['skeleton',2,2],['skeleton',2,4]] },
     { round:3, name:'철벽', scale:7.38, hpMul:0.6, desc:'고블린 여덟 겹의 벽 뒤에 궁수 둘', more:[{goblin:6, skeleton:3}, {goblin:8}, {skeleton:5}], units:[['goblin',0,0],['goblin',0,1],['goblin',0,2],['goblin',0,3],['goblin',0,4],['goblin',1,0],['goblin',1,2],['goblin',1,4],['skeleton',2,1],['skeleton',2,3]] },
     { round:3, name:'오크 선봉', scale:6.39, hpMul:0.6, desc:'오크 대장이 위쪽을 뚫고 고블린이 아래를 막음', gap:16, more:[{orcboss:1, skeleton:3}, {goblin:5, cultist:2}], units:[['orcboss',0,0],['goblin',0,2],['goblin',0,3],['goblin',0,4],['skeleton',2,0],['cultist',2,1],['cultist',2,3],['skeleton',2,4]] },
     { round:3, name:'광란의 의식', scale:6.1, desc:'광신도 다섯이 한 줄로 늘어서 불꽃', more:[{cultist:4, skeleton:3}, {cultist:5, goblin:3}, {cultist:4, goblin:4}], units:[['goblin',0,0],['goblin',0,2],['goblin',0,4],['cultist',1,0],['cultist',1,1],['cultist',1,2],['cultist',1,3],['cultist',1,4],['skeleton',2,2]] },
     { round:3, name:'최후의 공세', scale:6.33, hpMul:0.6, desc:'적군 영역 15칸을 모두 채운 대군', more:[{goblin:5, skeleton:4, cultist:3}, {goblin:5, skeleton:3, cultist:3}, {goblin:6, skeleton:4}, {cultist:5, skeleton:5}], units:[['goblin',0,0],['goblin',0,1],['goblin',0,2],['goblin',0,3],['goblin',0,4],['skeleton',1,0],['cultist',1,1],['skeleton',1,2],['cultist',1,3],['skeleton',1,4],['skeleton',2,0],['cultist',2,1],['skeleton',2,2],['cultist',2,3],['skeleton',2,4]] },
-    { round:3, name:'쌍둥이 오크 대장', scale:6.98, hpMul:0.35, atkMul:1.83, boss:true, desc:'최종 보스 — 오크 대장 둘이 위아래로, 사이를 고블린이 메우고 뒷줄은 궁수·광신도', gap:18, more:[{goblin:4, skeleton:3, cultist:1}, {orcboss:1, goblin:2}, {skeleton:4, cultist:3}], units:[['orcboss',0,0],['orcboss',0,3],['goblin',0,2],['goblin',1,2],['cultist',2,0],['skeleton',2,1],['skeleton',2,2],['skeleton',2,3],['cultist',2,4]] },
+    { round:3, name:'리치 왕', scale:6.98, hpMul:0.35, atkMul:1.83, boss:true, desc:'최종 보스 — 리치가 뒤에서 어둠의 구체와 죽음의 파동, 오크 대장이 앞을 막고 해골 궁수·광신도가 받침', gap:18, more:[{goblin:4, skeleton:3, wolf:2}, {orcboss:1, shaman:2}, {skeleton:4, cultist:3}], units:[['lich',1,1],['orcboss',0,3],['goblin',0,0],['goblin',0,1],['cultist',2,0],['skeleton',2,3],['skeleton',2,4]] }, // (새 최종 보스 — 다시 맞춰야 함)
   ];
   App.enemies={ get ENEMIES(){ return App.units.data().enemies; }, LEVELS }; // ENEMIES: 예전 이름 (데이터 그대로)
   let level=0; try{ const v=+localStorage.getItem('coordDice.level'); if(LEVELS[v]) level=v; }catch(e){}

@@ -111,4 +111,14 @@ App.data.abilities={
   // ---- 적 ----
   enrage:{ name:'분노', icon:'💢', tags:['passive'], desc:'체력이 처음으로 50% 아래로 떨어지면 공격력 ×1.5 · 공격 속도 ×1.3 (전투 끝까지)',
     on:'hpBelow', value:0.5, effects:[{effect:'buff', target:'self', stat:'atk', mul:1.5, fx:'rally'}, {effect:'buff', target:'self', stat:'aspd', mul:1.3}] },
+  // ---- 새 적 (exp/pixel-full, 임시 수치) ----
+  pack_hunt:{ name:'무리 사냥', icon:'🐺', tags:['passive'], desc:'전투 시작 때 주변 8칸의 아군(늑대 포함) 공격 속도 +15% (전투 끝까지)',
+    on:'battleStart', effects:[{effect:'buff', target:'alliesNear', radius:1, includeSelf:true, stat:'aspd', mul:1.15}] },
+  dark_mend:{ name:'어둠의 치유', icon:'🌿', tags:['passive','heal'], desc:'5초마다 체력 비율이 가장 낮은 동료를 최대 체력의 12%만큼 회복',
+    on:'every', value:5, effects:[{effect:'heal', target:'allyLowest', ratio:0.12, fx:'holyheal'}] },
+  stone_skin:{ name:'돌 피부', icon:'🪨', tags:['passive','tank'], desc:'체력이 처음으로 50% 아래로 떨어지면 방어 +30 (전투 끝까지)',
+    on:'hpBelow', value:0.5, effects:[{effect:'buff', target:'self', stat:'def', add:30, fx:'guardup'}] },
+  death_nova:{ name:'죽음의 파동', icon:'☠', tags:['passive','aoe','cc'], desc:'7초마다 주변 2칸의 적에게 공격력 ×1 피해 + 2초 동안 40% 둔화',
+    on:'every', value:7, effects:[{effect:'damage', target:'foesNear', radius:2, mul:1.0, impact:'dark', fx:'frost'},
+                                  {effect:'status', target:'foesNear', radius:2, status:'slow', mul:0.6, dur:2}] },
 };
