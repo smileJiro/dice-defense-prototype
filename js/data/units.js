@@ -151,7 +151,7 @@
       demon:{tags:['melee','tank'], name:'악마', ico:'😈', color:'#c58cff',
              attack:{name:'악마의 손톱', kind:'melee', fx:'slash_heavy', impact:'dark'}, abilities:[]},
       // 부패의 어미가 떨어뜨리는 작은 점액 (적 편 소환수) — 능력치는 시전자 비율 ofOwner (스테이지 배율을 따라감). stats는 자리만 (실험 — docs/drafts/monsters-bosses.md 4.2)
-      ooze_small:{name:'작은 점액', ico:'🟢', color:'#7cc048', stats:{hp:1, atk:1, def:6, aspd:0.8, range:1, mana:0}, ofOwner:{hp:0.1, atk:0.45},
+      ooze_small:{tags:['melee'], name:'작은 점액', ico:'🟢', color:'#7cc048', stats:{hp:1, atk:1, def:6, aspd:0.8, range:1, mana:0}, ofOwner:{hp:0.1, atk:0.45},
              attack:{name:'점액 덮치기', kind:'melee', fx:'slash', impact:'hit', burn:{ratio:.1, dur:2}}, abilities:[]},
     },
 
@@ -174,7 +174,7 @@
       lich:    {tags:['ranged','dealer','aoe','epic'], name:'리치', src:'art/px/portraits/lich.png', w:2, h:2, facing:'right', role:'에픽 · 최종 보스', epic:true, desc:'멀리서 어둠의 구체로 광역 공격 · 7초마다 죽음의 파동으로 주변을 얼림',
                 attack:{name:'어둠의 구체', kind:'shot', proj:'dark', impact:'dark', splash:1, splashMul:.6}, abilities:['death_nova']},
       // ---- 보드 흔적 보스 (실험 — docs/drafts/monsters-bosses.md 4.2) — 능력치는 임시로 여기 (엑셀에 없음) ----
-      ooze:    {name:'부패의 어미', src:'art/px/portraits/ooze.png', w:2, h:2, facing:'right', role:'에픽 · 보스 · 오염', epic:true, desc:'느리고 질긴 점액 덩어리 · 9초마다 소환 보드에 점액을 뱉어 체인을 끊음 · 체력 66%·33%에서 작은 점액으로 갈라짐',
+      ooze:    {tags:['melee','tank','aoe','epic'], name:'부패의 어미', src:'art/px/portraits/ooze.png', w:2, h:2, facing:'right', role:'에픽 · 보스 · 오염', epic:true, desc:'느리고 질긴 점액 덩어리 · 9초마다 소환 보드에 점액을 뱉어 체인을 끊음 · 체력 66%·33%에서 작은 점액으로 갈라짐',
                 stats:{hp:15000, atk:90, def:15, aspd:0.5, range:1, mana:0},
                 attack:{name:'독 덮치기', kind:'melee', fx:'slash_heavy', impact:'hit', splash:1, splashMul:.5, burn:{ratio:.12, dur:2}}, abilities:['ooze_spew','ooze_split1','ooze_split2']},
     },
