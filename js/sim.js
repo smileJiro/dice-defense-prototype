@@ -10,6 +10,7 @@
  *   App.sim.runMany(setup, {count:400, base:1}) → { n, win:{p, lo, hi}, time:{mean, lo, hi}, units:{평균 지표}, invalid, dataHash }
  *   App.sim.deterministic(setup, seed)          → 같은 시드로 두 번 돌려 결과가 완전히 같은지
  *   App.sim.stats.wilson(k, n) · bootstrap(xs) · diffWilson(k1,n1,k2,n2) · sampleSize(halfWidth)
+ *   App.sim.tagCheck() → 태그와 스탯 경향이 어긋난 것 목록 [{id, tags, tag, key, value, band}] (빈 배열 = 모두 일치 · 기준 data/balance-targets.js tagBands)
  *   S1 허수아비: App.sim.dummyRun(job, {tier, T}) · manaRate(job) 초당 마나 · manaFor(job, 횟수, {T:30}) 목표 횟수가 되는 최대 마나 · castsIn(job, 최대 마나)
  *
  *  유닛 지표 (docs/balance 4.1 정의 — 이름이 같으면 계산법도 항상 같음):
@@ -160,5 +161,21 @@
   // 확인: 그 최대 마나로 허수아비 T초 동안 실제 사용 횟수 (시드 평균)
   function castsIn(job, mana, o={}){ const seeds=o.seeds||5; let c=0; for(let s=1;s<=seeds;s++){ const r=dummyRun(job, {...o, seed:s, statsOverride:{mana}}); const u=r.units.find(x=>x.side==='ally' && !x.summon); c+=u ? u.casts : 0; } return c/seeds; }
 
-  App.sim={ setup, run, runMany, deterministic, stats, dataHash, dummySetup, dummyRun, manaRate, manaFor, castsIn };
+  // ---- 직군 태그 ↔ 스탯 경향 검사 (docs/design/13-tags.md) ----
+  function tagCheck(){
+    const B=(App.data.balanceTargets||{}).tagBands; if(!B) return [{error:'balance-targets.js에 tagBands가 없음'}];
+    const D=App.units.data(), out=[], dps=s=>(s.atk||0)*(s.aspd||0);
+    const judge=(id, tags, s, ref, bands)=>{
+      if(!tags.length){ out.push({id, tags:'', tag:'-', key:'tags', value:0, band:'태그 없음'}); return; }
+      const v={ ...s, hpRel:s.hp/ref.hp, dpsRel:dps(s)/dps(ref) };
+      for(const [key, band] of Object.entries(bands)){ if(!key.split('+').every(t=>tags.includes(t))) continue;
+        for(const [k, [lo, hi]] of Object.entries(band)){ const x=v[k]||0; if(x<lo-1e-9 || x>hi+1e-9) out.push({id, tags:tags.join(','), tag:key, key:k, value:+x.toFixed(3), band:[lo, hi]}); } }
+    };
+    for(const j of App.units.jobs()) judge(j.id, j.tags, j.stats, D.tiers[j.tier], B.ally);
+    for(const S of App.units.summons()) for(const t of [1,2,3]) judge(S.id+'@'+t, S.tags, S.statsAt(t), D.tiers[t], B.ally);
+    const goblin=App.units.enemy('goblin').stats, orc=App.units.enemy('orcboss').stats;
+    for(const e of App.units.enemies()) judge(e.id, e.tags, e.stats, e.epic ? orc : goblin, B.enemy);
+    return out;
+  }
+  App.sim={ setup, run, runMany, deterministic, stats, dataHash, dummySetup, dummyRun, manaRate, manaFor, castsIn, tagCheck };
 })();
