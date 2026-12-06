@@ -5,7 +5,7 @@
  *  비율은 0~1, 시간은 전투 초 */
 App.data=App.data||{};
 App.data.balanceTargets={
-  version:'targets-v4 (2026-11-28 — 성급 개념 없음: 단계 = 전직 차수 · 스탯 = 기초 + 직군 + 직업)',
+  version:'targets-v9 (2026-12-06 — 마나 보정 · 한 방 ≥ 100 · v8: 직군 태그 → 스탯 경향 tagBands · v4: 단계 = 전직 차수 · 스탯 = 기초 + 직군 + 직업)',
 
   // ---- 표본 · 통계 (4.2) ----
   sampling:{

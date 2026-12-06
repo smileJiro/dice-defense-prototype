@@ -161,18 +161,14 @@
                 attack:{name:'붉은 불꽃', kind:'shot', proj:'dark', impact:'fire', splash:1, splashMul:.5, burn:{ratio:.15, dur:2}}, abilities:[]},
       orcboss: {tags:['melee','dealer','aoe','epic'], name:'오크 대장', src:'art/px/portraits/orcboss.png', w:2, h:2, facing:'right', role:'에픽', epic:true, desc:'망치로 내려쳐 주변 아군을 함께 때림 · 체력이 절반 아래면 분노',
                 attack:{name:'망치 내려치기', kind:'melee', fx:'slash_heavy', impact:'hit', splash:1.2, splashMul:.7}, abilities:['enrage']},
-      // ---- 새 적 (exp/pixel-full) — 능력치는 임시로 여기 적음 (엑셀 Enemy 시트에 없음). 채택하면 엑셀로 옮기고 balance 브랜치에서 맞춤 ----
-      wolf:    {name:'늑대', src:'art/px/portraits/wolf.png', w:1, h:1, facing:'right', role:'근접 · 빠름', desc:'무리 지어 빠르게 달려들어 물어뜯음',
-                stats:{hp:900, atk:36, def:6, aspd:1.7, range:1, mana:0},
+      // ---- 새 적 (exp/pixel-full) — 능력치는 엑셀 Enemy 시트 (직군 태그 패치 때 옮김) ----
+      wolf:    {tags:['melee','dealer','assassin','rapid'], name:'늑대', src:'art/px/portraits/wolf.png', w:1, h:1, facing:'right', role:'근접 · 빠름', desc:'무리 지어 빠르게 달려들어 물어뜯음',
                 attack:{name:'물어뜯기', kind:'melee', fx:'slash', impact:'hit'}, abilities:['pack_hunt']},
-      shaman:  {name:'고블린 주술사', src:'art/px/portraits/shaman.png', w:1, h:1, facing:'right', role:'지원 · 회복', desc:'뒤에서 독 기운을 쏘고, 다친 동료를 주기적으로 회복',
-                stats:{hp:800, atk:30, def:4, aspd:0.7, range:3, mana:0},
+      shaman:  {tags:['ranged','support','heal'], name:'고블린 주술사', src:'art/px/portraits/shaman.png', w:1, h:1, facing:'right', role:'지원 · 회복', desc:'뒤에서 독 기운을 쏘고, 다친 동료를 주기적으로 회복',
                 attack:{name:'독 기운', kind:'shot', proj:'dark', impact:'dark'}, abilities:['dark_mend']},
-      golem:   {name:'돌 골렘', src:'art/px/portraits/golem.png', w:2, h:2, facing:'right', role:'에픽 · 탱커', epic:true, desc:'느리지만 아주 단단함 · 체력이 절반 아래면 돌 피부로 방어 상승',
-                stats:{hp:14000, atk:100, def:45, aspd:0.45, range:1, mana:0},
+      golem:   {tags:['melee','tank','aoe','epic'], name:'돌 골렘', src:'art/px/portraits/golem.png', w:2, h:2, facing:'right', role:'에픽 · 탱커', epic:true, desc:'느리지만 아주 단단함 · 체력이 절반 아래면 돌 피부로 방어 상승',
                 attack:{name:'바위 주먹', kind:'melee', fx:'slash_heavy', impact:'hit', splash:1, splashMul:.5}, abilities:['stone_skin']},
-      lich:    {name:'리치', src:'art/px/portraits/lich.png', w:2, h:2, facing:'right', role:'에픽 · 최종 보스', epic:true, desc:'멀리서 어둠의 구체로 광역 공격 · 7초마다 죽음의 파동으로 주변을 얼림',
-                stats:{hp:9000, atk:110, def:20, aspd:0.55, range:4, mana:0},
+      lich:    {tags:['ranged','dealer','aoe','epic'], name:'리치', src:'art/px/portraits/lich.png', w:2, h:2, facing:'right', role:'에픽 · 최종 보스', epic:true, desc:'멀리서 어둠의 구체로 광역 공격 · 7초마다 죽음의 파동으로 주변을 얼림',
                 attack:{name:'어둠의 구체', kind:'shot', proj:'dark', impact:'dark', splash:1, splashMul:.6}, abilities:['death_nova']},
     },
   };
