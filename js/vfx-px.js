@@ -27,7 +27,7 @@
     tick();
   }
   const big=f=>(f.w||1)>1;
-  const body=f=>({x:f.x, y:f.y, dy:big(f) ? 64 : 34, w:f.w||1}); // 몸통 가운데 (발바닥에서 위로, 아트 px) — 캐릭터 키 약 80px · 보스 약 130px
+  const body=f=>({x:f.x, y:f.y, dy:big(f) ? 46 : 22, w:f.w||1}); // 몸통 가운데 (발바닥에서 위로, 아트 px) — 캐릭터 키 약 50px · 보스 약 95~110px
   App.on('combat:hit', ({src, dst, crit, atk, dot})=>{
     if(!dst || dot) return; const b=body(dst), el=ELEM[(atk && atk.impact)||'hit'] || 'phys';
     if(atk && atk.kind==='melee') play(atk.fx==='slash_heavy' ? 'slash_heavy' : 'slash', b.x, b.y, {dy:b.dy, w:b.w, flip:src && src.x>dst.x});
@@ -38,7 +38,7 @@
   App.on('combat:death', ({f})=>{ if(f) play('death', f.x, f.y, {w:f.w}); });
   App.on('combat:spawn', ({f})=>{ if(f) play('spawn', f.x, f.y, {w:f.w}); });
   const ST={stun:'stun', burn:'burn', slow:'freeze', guard:'shield'};
-  App.on('combat:status', ({dst, key, on, refresh})=>{ if(on && !refresh && dst && ST[key]) play(ST[key], dst.x, dst.y, {dy:key==='stun' ? (big(dst) ? 100 : 40) : key==='slow' ? body(dst).dy : 0, w:dst.w}); });
+  App.on('combat:status', ({dst, key, on, refresh})=>{ if(on && !refresh && dst && ST[key]) play(ST[key], dst.x, dst.y, {dy:key==='stun' ? (big(dst) ? 72 : 26) : key==='slow' ? body(dst).dy : 0, w:dst.w}); });
   App.on('combat:buff', ({dst})=>{ if(dst) play('buff', dst.x, dst.y, {w:dst.w}); });
   App.vfxPx={ play, meta:n=>FX[n], ap };
 })();

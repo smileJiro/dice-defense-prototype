@@ -178,6 +178,8 @@ const E = {
   lich: [{ ...B, scale: 3.1, skin: "bone", top: "black", robe: "black", sleeve: "purple", belt: "gold", boots: "black", glove: "bone", helm: "crown", helmMat: "gold", cape: "purple", capeLong: true, pads: "gold", eye: "#6fefa0" }, ["caster", "staff", {}, "dark", "ring"]],
 };
 const BIG = new Set(["orcboss", "golem", "lich"]);
+// 전장 칸(44px)보다 살짝 크게: 리그 배율에 곱함 (일반 키 약 80px → 50px · 보스 약 130px → 95px). 프레임 크기 · 발바닥 위치는 그대로
+const SIZE = 0.62, SIZE_BIG = 0.72;
 
 function rowsFor(spec) {
   const [style, w, extra = {}, ...rest] = Array.isArray(spec) ? spec : [spec];
@@ -191,7 +193,7 @@ for (const [group, table, dir] of [["unit", U, "units"], ["enemy", E, "enemies"]
     if (want.size && !want.has(id)) continue;
     ROBE = !!cos.robe;
     const big = BIG.has(id), F = big ? 256 : 128, fx = big ? 128 : 58, fy = big ? 236 : 118;
-    const s = sheet(cos, rowsFor(spec), F, F, fx, fy);
+    const s = sheet({ ...cos, scale: cos.scale * (big ? SIZE_BIG : SIZE) }, rowsFor(spec), F, F, fx, fy);
     save(`../../art/px/${dir}/${id}.png`, s);
     save(`out/sheets/${id}.png`, preview(s, big ? 2 : 3));
     process.stdout.write(id + " ");

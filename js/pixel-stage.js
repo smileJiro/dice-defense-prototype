@@ -50,15 +50,16 @@
 #bench.dragging .slot{background:#232036;box-shadow:inset 0 0 0 ${A(1)} #ffd06a}
 #bench .slot.over{background:#2e2944;box-shadow:inset 0 0 0 ${A(2)} #ffd06a}
 #bench .bu.hasSpr::before{display:none}
-#bench .bu.hasSpr .sprBox{left:${A(-42)};top:${A(-32)};width:${A(128)};height:${A(128)}}
+#bench .bu.hasSpr .sprBox{left:${A(-42)};top:${A(-64)};width:${A(128)};height:${A(128)}} /* 캐릭터 전신이 칸 안에 (발바닥 = 칸 위에서 54px) */
 #bench .bu.hasSpr .st{bottom:${A(1)}}
 /* 전투 타일 (combat-view.js가 위치를 아트 px 격자에 맞춰 줌) */
 .cf.sp.summon .body{background:none;box-shadow:none;border:0} /* 소환수(악마 등)도 그림이 있으면 예전 보라 상자 배경을 끔 */
 .cf.sp .body::before{left:${A(44)};right:auto;width:${A(28)};bottom:auto;top:${A(114)};height:${A(8)};border-radius:0;background:url(art/px/misc/shadow.png) 0 0/100% 100% no-repeat;image-rendering:pixelated}
-.cf.sp.fl:not(.big) .body::before{left:${A(56)}} .cf.sp.fl:not(.big) .bars{left:${A(52)}}
+.cf.sp.fl:not(.big) .body::before{left:${A(56)}} .cf.sp.fl:not(.big) .bars{left:${A(56)}}
 .cf.sp.big .body::before{left:${A(100)};width:${A(56)};top:${A(228)};height:${A(14)}}
-.cf.sp .bars{left:${A(40)};right:auto;width:${A(36)};top:${A(28)};gap:${A(1)}}
-.cf.sp.big .bars{left:${A(88)};width:${A(80)};top:${A(30)}}
+.cf.sp .bars{left:${A(44)};right:auto;width:${A(28)};top:${A(56)};gap:${A(1)}} /* 머리 위 (캐릭터 키 약 50px — 발바닥 y118) */
+.cf.sp.big .bars{left:${A(96)};width:${A(64)};top:${A(118)}}
+.cf.sp .abil{bottom:auto;top:${A(36)};margin:0} .cf.sp.big .abil{top:${A(98)}} /* 스킬 이름표: 머리 바로 위 */
 .cf.sp .hpb{height:${A(4)};border-radius:0;background:#12101c;box-shadow:0 0 0 ${A(1)} #12101c}
 .cf.sp .hpb i{background:#6fefa0;transition:none} .cf.sp.enemy .hpb i{background:#ff6b5e}
 .cf.sp .mpb{height:${A(2)};border-radius:0;background:#12101c;box-shadow:0 0 0 ${A(1)} #12101c}

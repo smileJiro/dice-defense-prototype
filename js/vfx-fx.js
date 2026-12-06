@@ -14,11 +14,11 @@
   const PROJ={arrow:'p_arrow', fire:'p_fire', frost:'p_frost', ice:'p_frost', dark:'p_dark', holy:'p_holy', bolt:'p_bolt', time:'p_time', heal:'p_life', life:'p_life'};
   const V=()=>App.combatView, P=()=>App.vfxPx;
   const spd=()=>App.combat ? App.combat.speed() : 1;
-  const BODY=34;                                           // 몸통 높이 (발바닥에서 위로 아트 px)
+  const BODY=22;                                           // 몸통 높이 (발바닥에서 위로 아트 px)
   // 칸 좌표 → 화면 좌표 (몸통 가운데)
   function bodyAt(f){
     const v=V(), a=P().ap(), c=v.px(f.x, f.y), w=f.w||1;
-    return {x:c.x, y:c.y+(w*22-8)*a-((w>1?64:BODY))*a};
+    return {x:c.x, y:c.y+(w*22-8)*a-((w>1?46:BODY))*a};
   }
   // 투사체 하나: name 시트를 from → to로 dur 초(전투 시간) 동안 날림. 머리(시트 기준점)가 앞
   function fly(name, from, to, dur, o={}){
