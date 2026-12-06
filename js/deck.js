@@ -3,7 +3,7 @@
  *  · 노드 상태: 대기 / 소진. 체인에 들어간 노드는 소환이 끝나면(fx:done) 모두 소진 ('deck:spend' 훅이 뺄 수 있음 — 재생 각인·유물)
  *  · 소진 노드는 체인에 끼지 않음 ('chain:node' 훅)
  *  · 주사위 칸이 소진 노드면 같은 행에서 가장 가까운 대기 노드로 미끄러짐 (같은 거리면 오른쪽). 행 전체가 소진이면 가까운 행 ('dice:target' 훅)
- *  · 소환이 끝난 뒤 대기 노드가 RESHUFFLE_AT개 미만이면 덱 순환: 자리를 섞고(고정 노드 제외 — 'deck:keep' 훅) 모두 대기로
+ *  · 소환이 끝난 뒤 대기 노드가 RESHUFFLE_AT개 미만이면 덱 순환: 자리를 섞고(고정 노드 제외 — 'deck:keep' 훅) 모두 대기로 · 'deck:void' 훅이 참인 칸(구멍)은 개수에서 빠짐 (문턱 = min(RESHUFFLE_AT, 남은 노드의 절반))
  *  · 구성(직군·각인)은 그대로 — 바뀌는 건 배치뿐. 보드를 통째로 바꾸면(새 판·섞기·편집) 소진 상태와 순환 횟수를 처음부터
  *  보냄: deck:changed {fresh, total, cycles} · deck:cycle {cycles} · deck:spent {cells}
  *  받음: chain:plan · fx:done · roll:start · board:changed · game:run
@@ -66,6 +66,10 @@
   function banner(html){ const w=$('boardWrap'); if(!w) return; const b=document.createElement('div'); b.className='cycleBanner'; b.innerHTML=PX(html); w.appendChild(b); setTimeout(()=>b.remove(), 1450); }
 
   // ---- 순환 ----
+  // 순환할 때인가: 대기 노드가 절반(RESHUFFLE_AT) 아래 — 'deck:void'가 참인 칸(보드 흔적 구멍 등)은 노드 수 · 대기 수 모두에서 뺌
+  function needCycle(){ let n=0, f=0;
+    for(let r=0;r<B.N;r++) for(let c=0;c<B.N;c++){ if(App.hooks.run('deck:void', false, {cell:B.cell(r,c)})) continue; n++; if(fresh(r,c)) f++; }
+    return f < Math.min(RESHUFFLE_AT, Math.floor(n/2)); }
   function cycle(){
     const keep=cl=>!!App.hooks.run('deck:keep', false, {cell:cl}); // 고정 각인 등
     const snap=B.snapshot().map(row=>row.map(v=>B.Cell.from(v)));
@@ -89,7 +93,7 @@
     const cells=App.hooks.run('deck:spend', plan || [{r:r-1, c:c-1}], {r:r-1, c:c-1}); plan=null;
     for(const p of cells) used.add(key(p.r, p.c));
     paint(); App.emit('deck:spent', {cells});
-    if(freshCount()<RESHUFFLE_AT){ clearTimeout(cycleT); cycleT=setTimeout(cycle, App.fxT ? App.fxT(450) : 450); } // 전파 등 소환 뒤 효과가 먼저 끝나도록
+    if(needCycle()){ clearTimeout(cycleT); cycleT=setTimeout(cycle, App.fxT ? App.fxT(450) : 450); } // 전파 등 소환 뒤 효과가 먼저 끝나도록
   });
   App.on('roll:start', paint); // board.js가 칸 모습을 초기화한 뒤 소진 표시를 다시
   App.on('board:changed', ({source})=>{ if(busy) return; clearTimeout(cycleT); used.clear(); if(source!=='cycle') cycles=0; plan=null; paint(); });

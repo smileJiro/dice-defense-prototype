@@ -11,8 +11,8 @@
   const ROW={idle:0, walk:1, attack:2, skill:3}, MS={idle:200, walk:120, attack:85, skill:130}, LOOP={idle:true, walk:true};
   const UNITS=['war','mage','arch','cler','knight','berserker','paladin','guardian','swordsaint','warlord','pyro','frost','archmage','inferno','frostlord','chrono',
     'sniper','ranger','hawkeye','shadow','storm','arbalest','healer','judge','archbishop','lifebinder','crusader','exorcist'];
-  const ENEMIES=['goblin','skeleton','cultist','orcboss','demon','wolf','shaman','golem','lich','ooze','ooze_small'];
-  const BIG=new Set(['orcboss','golem','lich','ooze']);
+  const ENEMIES=['goblin','skeleton','cultist','orcboss','demon','wolf','shaman','golem','lich','ooze','ooze_small','crusher'];
+  const BIG=new Set(['orcboss','golem','lich','ooze','crusher']);
   const HAS=new Set([...UNITS, ...ENEMIES]);
   const url=k=>ENEMIES.includes(k) ? `art/px/enemies/${k}.png` : `art/px/units/${k}.png`;
   const size=k=>BIG.has(k) ? 256 : 128;

@@ -24,7 +24,7 @@
  *      dmg = 계산된 피해(화면 숫자) · lost = 실제로 깎인 체력(넘친 피해 제외) · overkill = 넘친 피해 · raw = 방어 전 피해 · mitigated = 방어로 줄인 양
  *      guard = 수호자가 대신 받은 몫(guardFor = 원래 맞을 아군) · buffParts = [[버프 시전자, 그 버프 덕에 늘어난 피해]] (공격력 버프만)
  *   combat:heal {src, dst, amt, want, overheal, atk, ability} · combat:status {dst, key, on, src, dur, mul}
- *   combat:buff {dst, buff} · combat:cast {f, t, ability} (마나 어빌리티 사용) · combat:death {f, by} · combat:revive {f, by}
+ *   combat:buff {dst, buff} · combat:cast {f, t, ability} (마나 어빌리티 사용) · combat:death {f, by} · combat:revive {f, by} · combat:charge {f, stage:'start'|'land'|'break', dur, ability, row?, by?} (보스 모으기 · 끊김)
  *   combat:spawn {f, src, wave?} (소환수 · 다음 웨이브 적) · combat:wave {n, total} · combat:purge {dst} · combat:arrive {f} · combat:end {win, time, timeout, alive, pending(아직 안 나온 적 수), wavesLeft(시작 안 한 웨이브 수), seed}
  *   (abilities.js) combat:ability {src, ability} · combat:skillfx {…}
  *  제공: App.combat = { start(setup?), stop(), running(), fighters(), speed(), cfg, _step(dt), occupied(c,r), seed(), hitStop(ms) 타격감용 잠깐 멈춤,
@@ -248,6 +248,10 @@
       emit:(ev, d)=>emit(ev, d), rng:()=>S.rng.next(), now:()=>S.t,
       friends:f=>friends(f), foes:f=>foes(f), cellDist:(a,b)=>cellDist(a,b),
       later:(t, fn)=>later(t, fn),
+      dims:()=>({cols:S.cols, rows:S.rows}),
+      // 모으기: dur초 동안 제자리에서 힘을 모은 뒤 land() — 그 사이 기절·에어본에 걸리면 취소되고 기절이 info.breakStun초 더 길어짐
+      charge:(f, dur, info, land)=>{ if(!f.alive) return; const c={...info, dur}; f.charge=c; emit('combat:charge', {f, ...c, stage:'start'});
+        later(dur, ()=>{ if(f.charge!==c) return; f.charge=null; if(f.alive){ emit('combat:charge', {f, ...c, stage:'land'}); land(); } }); },
       mana:(f, n)=>{ if(f.maxMana>0 && f.alive && f.manaLock<=0) f.mana=Math.min(f.maxMana, f.mana+n); }, // 막 스킬을 쓴 대상은 안 참
       summon:(src, id, max)=>summon(src, id, max),
       // 돌진: 대상 바로 옆(시전자 쪽 우선)의 빈 칸으로 순간 이동 — 빈 칸이 없으면 그 자리 그대로
@@ -282,7 +286,9 @@
       dst.hp+=a; emit('combat:heal', {src, dst, amt:a, want, overheal:want-a, atk, ability:atk.ability||null});
     }
     // 상태 이상: v.src = 건 전투원 (측정용) · 처음 걸릴 때만 'on' 이벤트 (다시 걸리면 지속만 갱신)
-    function addStatus(f, key, v){ const had=!!f.st[key]; f.st[key]=v; if(!had) emit('combat:status', {dst:f, key, on:true, src:v.src||null, dur:v.t, mul:v.mul}); else emit('combat:status', {dst:f, key, on:true, refresh:true, src:v.src||null, dur:v.t, mul:v.mul}); }
+    function addStatus(f, key, v){
+      if(f.charge && (key==='stun' || key==='airborne')){ const c=f.charge; f.charge=null; if(c.breakStun) v={...v, t:(v.t||0)+c.breakStun}; emit('combat:charge', {f, ...c, stage:'break', by:v.src||null}); }
+      const had=!!f.st[key]; f.st[key]=v; if(!had) emit('combat:status', {dst:f, key, on:true, src:v.src||null, dur:v.t, mul:v.mul}); else emit('combat:status', {dst:f, key, on:true, refresh:true, src:v.src||null, dur:v.t, mul:v.mul}); }
     function tickStatus(f, dt){
       for(const key of Object.keys(f.st)){
         const s=f.st[key]; s.t-=dt;
@@ -367,6 +373,7 @@
         if(!f.alive) continue;
         tickStatus(f, dt); if(!f.alive) continue;
         if(f.st.stun || f.st.airborne) continue;      // 기절·에어본: 이동·공격·마나 회복 멈춤
+        if(f.charge){ tickBuffs(f, dt); continue; }    // 모으는 중: 제자리에서 기다림 (어빌리티 시계도 멈춤)
         tickBuffs(f, dt); if(f.asc && !f.asc.empty) f.asc.tick(dt, api);
         if(f.maxMana>0){ if(f.manaLock>0) f.manaLock-=dt; else gainMana(f, rule('manaPerSec')*dt);
           if(f.mana>=f.maxMana && !f.entering && foes(f).length) cast(f); if(!f.alive) continue; } // 마나가 차면 스킬 자동 사용

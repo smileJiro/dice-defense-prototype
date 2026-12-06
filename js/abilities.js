@@ -66,6 +66,12 @@
     dash:  (f, t, e, ctx, api)=>later(e, api, ()=>{ if(!f.alive) return; let to=t; if(!to.alive){ ctx.dest=null; to=farthest(f, ctx, api); } if(to) api.dash(f, to, ctx.ability); }),
     // 소환 보드 흔적 (보스): 엔진은 보드를 만지지 않고 이벤트만 — 모으는 동안 'charge', delay초 뒤 시전자가 살아 있으면 'land' (board-hazards.js가 보드에 붙임)
     //  {kind:'ooze', count, delay} — 모으는 중에 쓰러지면 취소
+    // 보스 주사위 내려찍기: 주사위(1~전장 행 수)로 행을 정함 → delay초 모음(api.charge — 기절·에어본에 끊김) → 그 행에 몸이 걸친 적 모두 공격력 ×mul + 기절 stun초
+    slam:  (f, t, e, ctx, api)=>{ const rows=api.dims().rows, face=1+Math.floor(api.rng()*rows), row=face-1;
+      api.charge(f, e.delay||2.5, {ability:ctx.ability, kind:'slam', row, face, breakStun:e.breakStun||0}, ()=>{
+        const hit=api.foes(f).filter(o=>o.r<=row && row<o.r+(o.w||1));
+        for(const o of hit){ api.damage(f, o, {mul:e.mul??2, impact:'hit', fromSkill:true, ability:ctx.ability}); if(o.alive && e.stun) api.addStatus(o, 'stun', {t:e.stun, src:f}); }
+        api.emit('combat:slam', {src:f, row, face, targets:hit, ability:ctx.ability}); }); },
     board: (f, t, e, ctx, api)=>{ const d={src:f, kind:e.kind, count:e.count||1, delay:e.delay||0, ability:ctx.ability};
       api.emit('combat:board', {...d, stage:'charge'});
       later(e, api, ()=>{ if(f.alive) api.emit('combat:board', {...d, stage:'land'}); }); },

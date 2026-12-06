@@ -129,4 +129,10 @@ App.data.abilities={
     on:'hpBelow', value:0.66, effects:[{effect:'summon', target:'self', unit:'ooze_small', max:2, fx:'summon'}, {effect:'summon', target:'self', unit:'ooze_small', max:2}] },
   ooze_split2:{ name:'분열', icon:'💧', tags:['passive','summon'], desc:'체력이 처음으로 33% 아래로 떨어지면 작은 점액 2마리가 더 떨어져 나옴',
     on:'hpBelow', value:0.33, effects:[{effect:'summon', target:'self', unit:'ooze_small', max:4, fx:'summon'}, {effect:'summon', target:'self', unit:'ooze_small', max:4}] },
+  // ---- 보드 흔적 보스: 대지 분쇄자 (실험 — docs/drafts/monsters-bosses.md 4.3) ----
+  crusher_quake:{ name:'지진', icon:'🌋', tags:['passive','aoe','cc'], desc:'6초마다 주변 2칸의 적에게 공격력 ×0.8 피해 + 0.5초 기절',
+    on:'every', value:6, effects:[{effect:'damage', target:'foesNear', radius:2, mul:0.8, impact:'hit', fx:'quake'},
+                                  {effect:'status', target:'foesNear', radius:2, status:'stun', dur:0.5}] },
+  crusher_slam:{ name:'대지 내려찍기', icon:'🎲', tags:['passive','aoe','cc'], desc:'11초마다 빨간 주사위로 전장의 줄 하나를 정하고 2.5초 모은 뒤 그 줄의 적 모두에게 공격력 ×2.2 피해 + 1초 기절 (모으는 중 기절·에어본에 걸리면 취소되고 2초 더 기절)',
+    on:'every', value:11, effects:[{effect:'slam', target:'self', delay:2.5, mul:2.2, stun:1, breakStun:2}] },
 };

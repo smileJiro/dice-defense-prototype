@@ -29,7 +29,7 @@
     holyheal:['#6fefa0',0,'plus'], rally:['#ffd06a',1,'up'], guardup:['#6fd0ff',1,'up'], summon:['#b98cff',1,'burst'],
     blast:['#ff8a3a',2,'burst'], meteor:['#ff5a2a',3,'burst'], frost:['#8fe3ff',2,'burst'], chain:['#ffe866',1,'burst'],
     smite:['#fff1a0',2,'burst'], timewarp:['#7fe8d8',2,'burst'], volley:['#b8f070',1,'burst'],
-    slash:['#ff6b5e',1,'burst'], slash3:['#ff6b5e',1,'burst'], slash_heavy:['#ff6b5e',2,'burst'], whirlwind:['#ff9a6a',2,'burst'],
+    slash:['#ff6b5e',1,'burst'], slash3:['#ff6b5e',1,'burst'], slash_heavy:['#ff6b5e',2,'burst'], whirlwind:['#ff9a6a',2,'burst'], quake:['#ff8a2a',2,'burst'], slam:['#ff5a2a',3,'burst'],
   };
   const look=e=>{ const L=LOOK[e.fx]; if(!L) return null; const dark=e.fx==='blast' && e.src && e.src.atkDef && e.src.atkDef.impact==='dark';
     return {c:dark ? '#b98cff' : L[0], pow:L[1], part:L[2]}; };
@@ -70,8 +70,14 @@
       if(L.part==='plus') for(const t of (e.targets||[])) if(t){ const s=cellOf(t); setTimeout(()=>plusRise(layer, v.px(s.c, s.r), cs0, a, L.c), hold0+ms(60)); }
       return; }
     const list=cellsOf(e); if(!list.length) return;
-    const o=v.px(0,0), pitch=v.px(1,0).x-o.x, cs=v.cellPx(), cellArt=Math.max(4, Math.round(cs/a)), gapArt=Math.max(0, Math.round(pitch/a)-cellArt);
-    const lo=decal(list, cellArt, gapArt, L.c, false), hi=decal(list, cellArt, gapArt, L.c, true);
+    area(list, L.c, impact);
+    if(L.part==='plus'){ const cs=v.cellPx(); list.forEach(({c,r})=>setTimeout(()=>plusRise(layer, v.px(c,r), cs, a, L.c), Math.max(0, impact)+ms(60))); }
+  }
+  // 칸 묶음(list [{c,r}])에 장판을 깔고 hold ms 뒤 번쩍 → 사라짐. 돌려준 cancel()로 도중에 걷어 냄 (보스 모으기가 끊겼을 때)
+  function area(list, col, impact){
+    const v=V(), layer=v && v.layer(); if(!layer || !list.length) return {cancel(){}};
+    const a=ap(), o=v.px(0,0), pitch=v.px(1,0).x-o.x, cs=v.cellPx(), cellArt=Math.max(4, Math.round(cs/a)), gapArt=Math.max(0, Math.round(pitch/a)-cellArt);
+    const lo=decal(list, cellArt, gapArt, col, false), hi=decal(list, cellArt, gapArt, col, true);
     const p=v.px(lo.c0, lo.r0), el=document.createElement('div'); el.className='skTile';
     Object.assign(el.style, {width:lo.W*a+'px', height:lo.H*a+'px', transform:`translate(${snap(p.x)}px,${snap(p.y)}px)`, backgroundImage:`url(${lo.url})`});
     layer.appendChild(el);
@@ -81,7 +87,7 @@
       setTimeout(()=>{ if(!el.isConnected) return; el.style.backgroundImage=`url(${lo.url})`;
         el.animate([{opacity:.85},{opacity:0}], {duration:out, easing:'steps(3)', fill:'forwards'}).onfinish=()=>el.remove(); }, flashT);
     }, Math.max(show, hold));
-    if(L.part==='plus') list.forEach(({c,r})=>setTimeout(()=>plusRise(layer, v.px(c,r), cs, a, L.c), hold+ms(60)));
+    return {el, cancel(){ if(!el.isConnected) return; el.getAnimations().forEach(x=>x.cancel()); el.animate([{opacity:.85},{opacity:0}], {duration:ms(200), easing:'steps(2)', fill:'forwards'}).onfinish=()=>el.remove(); }};
   }
   // 회복: 칸 위로 + 모양 빛이 떠오름
   function plusRise(layer, p, cs, a, col){
@@ -156,5 +162,5 @@
       }, impact);
     }catch(err){ console.warn('[skill-fx]', e.fx, err); }
   });
-  App.skillFx={ cellsOf, ring, sparks, flash };
+  App.skillFx={ cellsOf, area, ring, sparks, flash, look:fx=>look({fx}) };
 })();

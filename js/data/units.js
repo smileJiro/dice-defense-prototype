@@ -173,10 +173,13 @@
                 attack:{name:'바위 주먹', kind:'melee', fx:'slash_heavy', impact:'hit', splash:1, splashMul:.5}, abilities:['stone_skin']},
       lich:    {tags:['ranged','dealer','aoe','epic'], name:'리치', src:'art/px/portraits/lich.png', w:2, h:2, facing:'right', role:'에픽 · 최종 보스', epic:true, desc:'멀리서 어둠의 구체로 광역 공격 · 7초마다 죽음의 파동으로 주변을 얼림',
                 attack:{name:'어둠의 구체', kind:'shot', proj:'dark', impact:'dark', splash:1, splashMul:.6}, abilities:['death_nova']},
-      // ---- 보드 흔적 보스 (실험 — docs/drafts/monsters-bosses.md 4.2) — 능력치는 임시로 여기 (엑셀에 없음) ----
+      // ---- 보드 흔적 보스 (실험 — docs/drafts/monsters-bosses.md 4.2 · 4.3) — 능력치는 임시로 여기 (엑셀에 없음) ----
       ooze:    {tags:['melee','tank','aoe','epic'], name:'부패의 어미', src:'art/px/portraits/ooze.png', w:2, h:2, facing:'right', role:'에픽 · 보스 · 오염', epic:true, desc:'느리고 질긴 점액 덩어리 · 9초마다 소환 보드에 점액을 뱉어 체인을 끊음 · 체력 66%·33%에서 작은 점액으로 갈라짐',
                 stats:{hp:15000, atk:90, def:15, aspd:0.5, range:1, mana:0},
                 attack:{name:'독 덮치기', kind:'melee', fx:'slash_heavy', impact:'hit', splash:1, splashMul:.5, burn:{ratio:.12, dur:2}}, abilities:['ooze_spew','ooze_split1','ooze_split2']},
+      crusher: {tags:['melee','tank','aoe','epic'], name:'대지 분쇄자', src:'art/px/portraits/crusher.png', w:2, h:2, facing:'right', role:'에픽 · 최종 보스 · 파괴', epic:true, desc:'용암이 흐르는 바위 거인 · 빨간 주사위로 고른 줄을 2.5초 모았다가 내려찍음 (모으는 중 기절·에어본이면 끊기고 더 오래 기절) · 6초마다 지진 · 준비 단계에 소환 보드를 부숨',
+                stats:{hp:16000, atk:115, def:35, aspd:0.45, range:1, mana:0},
+                attack:{name:'용암 주먹', kind:'melee', fx:'slash_heavy', impact:'hit', splash:1, splashMul:.5}, abilities:['crusher_quake','crusher_slam']},
     },
   };
 })();
