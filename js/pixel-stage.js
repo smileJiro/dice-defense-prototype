@@ -19,7 +19,7 @@
   background:#2a3a2a url(art/px/world/battlefield.png) 0 0/100% 100% no-repeat;image-rendering:pixelated;
   box-shadow:0 0 0 ${A(1)} #12101c,0 0 0 ${A(3)} #3b3550,0 0 0 ${A(4)} #12101c}
 #battleWrap #battle .stage .field{left:${A(14)};top:${A(140)};width:${A(484)};height:${A(220)};right:auto;bottom:auto;display:block;container-type:normal}
-#battleWrap #battle #bFight{top:${A(-30)}}
+#battleWrap #battle #bFight{top:${A(-72)}} /* 전투 시작: 산 위 하늘 (스테이지 리본 아래 · 나무와 진형을 가리지 않게) */
 #battleWrap #res{bottom:calc(${A(BH+GAP+10)} + 2px)} /* 결과 문구: 대기석 위 (전장 아래쪽) */
 #allyGrid{--cell:${A(CELL)};gap:0;width:${A(484)};height:${A(220)}}
 #allyGrid .slot,#allyGrid .ecell{position:relative;border:0;border-radius:0;background:url(art/px/world/cell.png) 0 0/400% 100% no-repeat;image-rendering:pixelated;transition:none}

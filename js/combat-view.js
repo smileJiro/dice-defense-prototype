@@ -75,6 +75,7 @@
 .cf.walk .body{animation:cfWalk .34s ease-in-out infinite alternate}
 @keyframes cfWalk{0%{transform:translateY(0) rotate(-2deg)}100%{transform:translateY(-5px) rotate(2deg)}}
 #bFight.on{animation:fightPulse 1.6s ease-in-out infinite}
+#bFight.gone{display:none!important}
 @keyframes fightPulse{50%{box-shadow:0 0 18px 4px rgba(255,100,90,.55)}}`);
 
   const grid=()=>App.battle && App.battle.grid();
@@ -179,6 +180,7 @@
     const b=$('bFight'); if(!b) return;
     const can=!App.combat.running() && !(grid() && grid().classList.contains('fighting')) && (App.battle.fieldUnits ? App.battle.fieldUnits() : App.battle.units()).length>0 && App.can('battle');
     b.disabled=!can; b.classList.toggle('on', can);
+    b.classList.toggle('gone', App.combat.running() || !!(grid() && grid().classList.contains('fighting'))); // 전투 중에는 숨김
   }
   App.onBoot(()=>{
     const b=$('bFight'); if(!b) return;

@@ -461,7 +461,7 @@ ${btn('#diceCard #bEnh','plq_gold',G[0])}
 #diceCard #bRoll .costTag,#diceCard #bEnh .costTag{font-size:${fx(12)}!important}
 /* 전투 시작 버튼 */
 ${btn('#bFight','plq_red',W)}
-#bFight{border-width:${px(4)} ${px(6)} ${px(8)} ${px(6)}!important;font-size:${fx(24)}!important}
+#bFight{border-width:${px(3)} ${px(5)} ${px(6)} ${px(5)}!important;font-size:${fx(17)}!important;padding:${px(1)} ${px(4)}!important}
 /* HUD 값 = 쇠판 */
 #hud .hPill,#hud .hCost,#bDps{${src('plate_iron')}}
 #hud .hStage{${src('frame_wood_s')}border-width:${px(5)}!important;border-image-width:${px(7)}!important}
