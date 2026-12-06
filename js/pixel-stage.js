@@ -1,7 +1,7 @@
 'use strict';
 /* pixel-stage.js — 픽셀 퍼펙트 전장 (exp/pixel-full)
  *  · 전장은 고정 아트 해상도 512×384 (art/px/world/battlefield.png). 화면에는 정수배 S로만 키움 → 픽셀이 고르게 또렷함
- *    S = 전투 화면(기기 픽셀)에 전장 + 대기석이 들어가는 가장 큰 정수. 정수배가 너무 작으면 0.5 단위 (1080p에서 2.5)
+ *    S = 전투 화면(기기 픽셀)에 전장 + 대기석이 꽉 차는 배율 (정수가 아니어도 됨 — 왼쪽 독을 빈 띠 없이 채움)
  *  · 아트 1px의 CSS 크기 --ap = S / (화면 배율 --uiz × devicePixelRatio). 스프라이트·칸·대기석 크기는 모두 --ap의 배수
  *  · 그리드 영역 (아트 px): x 14~498 · y 140~360 → 11열 × 5줄, 칸 44px (간격 없음)
  *  · 캐릭터(128px 프레임)는 발바닥(y118)이 칸 아래쪽(칸 위에서 36px)에 오도록 칸 밖으로 크게 서고, 줄 순서대로 겹침
@@ -14,7 +14,7 @@
   const A=n=>`calc(${n} * var(--ap))`;
   App.injectCSS(`
 #battleWrap #battle{border:0;border-radius:0;background:#0c0d12 url(art/px/world/battlefield_ext.png) 0 0/${A(64)} ${A(64)} repeat;image-rendering:pixelated}
-#battleWrap #battle::before{content:'';position:absolute;inset:0;background:rgba(6,7,12,.62);pointer-events:none}
+#battleWrap #battle::before{content:'';position:absolute;inset:0;background:rgba(6,7,12,.35);pointer-events:none}
 #battleWrap #battle .stage{inset:auto;left:var(--sx,0);top:var(--sy,0);transform:none;width:${A(AW)};height:${A(AH)};border-radius:0;
   background:#2a3a2a url(art/px/world/battlefield.png) 0 0/100% 100% no-repeat;image-rendering:pixelated;
   box-shadow:0 0 0 ${A(1)} #12101c,0 0 0 ${A(3)} #3b3550,0 0 0 ${A(4)} #12101c}
@@ -83,12 +83,8 @@
     const z=App.uiZ ? App.uiZ() : 1, dpr=devicePixelRatio||1, dev=z*dpr;   // CSS px → 기기 px
     const r=b.getBoundingClientRect(), W=r.width*dpr, H=r.height*dpr;          // 기기 px
     const need=AH+GAP+BH;
-    // 정수배가 빈 공간을 많이 남기면(맞는 크기의 90% 미만) 화면에 꽉 차게 0.5 단위로 키움 (2.5배 = 2·3px 번갈아 — 전투가 작게 보이는 것보다 낫다)
-    const fitS=Math.min(W/AW, H/need);
-    let s=Math.floor(fitS);
-    if(s<1) s=fitS;                                  // 아주 작은 창: 맞춤
-    else if(s/fitS<0.9) s=Math.floor(fitS*2)/2;
-    S=s; ap=S/dev;
+    // 전투 화면을 꽉 채움: 전장 + 대기석이 들어가는 가장 큰 배율 (정수가 아니어도 — 빈 띠를 남기는 것보다 낫다. 아트 1px이 2·3px로 섞일 수 있음)
+    S=Math.min(W/AW, H/need); ap=S/dev;
     const sx=Math.round((W-AW*S)/2), sy=Math.max(0, Math.round(H-need*S-2*dpr)); // 아래에 붙임 — 위쪽 남는 공간은 HUD(스테이지·기지·골드)가 씀
     const w=b.parentElement||b;  // #battleWrap — 결과 문구(#res)도 아트 px로 배치하려고 바깥에 둠
     w.style.setProperty('--ap', ap+'px'); w.style.setProperty('--S', S);

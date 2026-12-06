@@ -465,6 +465,11 @@ ${btn('#bFight','plq_red',W)}
 /* HUD 값 = 쇠판 */
 #hud .hPill,#hud .hCost,#bDps{${src('plate_iron')}}
 #hud .hStage{${src('frame_wood_s')}border-width:${px(5)}!important;border-image-width:${px(7)}!important}
+/* 전장이 왼쪽 독을 꽉 채우므로 HUD는 하늘 띠 안에 작게 · 서로 겹치지 않게: 스테이지 리본(위 왼쪽) → 그 아래 직군 결속 · 오른쪽 기지·골드·비용 → 딜량 */
+#hud .hStage b{font-size:${fx(28)}!important}
+#hud .hPill b{font-size:${fx(20)}!important}
+#synBar{top:108px!important;gap:${px(1)}!important}
+#dps{top:250px!important}
 #bench{${fr('frame_wood_s',[5,5,5,5])}}
 `);
 
