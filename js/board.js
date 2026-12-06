@@ -111,6 +111,7 @@
     const t=TYPES[cl.type]||{ico:'?', name:cl.type}, ms=cl.mods.map(k=>MODS[k]).filter(Boolean);
     el.innerHTML=`${G(t.ico, 2)}<small>${t.name}</small>${ms.length?`<span class="mods">${ms.map(m=>`<i style="color:${m.color||'#ffd84a'}" title="${m.name}: ${m.desc||''}">${G(m.ico, 1)}</i>`).join('')}</span>`:''}`;
     el.dataset.t=cl.type; // 직군 (픽셀 UI가 칸 그림을 고름)
+    el.dataset.mods=cl.mods.join(' '); // 속성 목록 (CSS가 칸 전체를 덮는 그림을 고를 때 — 예: 보드 흔적 [data-mods~=ooze])
     el.classList.toggle('hasMod', ms.length>0); if(ms.length) el.style.setProperty('--mc', ms[0].color||'#ffd84a'); else el.style.removeProperty('--mc');
     el.title=ms.length ? `${t.name} — ${ms.map(m=>`${m.name}: ${m.desc||''}`).join(' / ')}` : '';
   }

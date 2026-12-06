@@ -25,6 +25,7 @@
  *             'status' {status:'slow', mul, dur} | {status:'burn', ratio, dur} | {status:'stun', dur} | {status:'guard', ratio, dur} (대상이 받는 피해의 ratio를 시전자가 대신 받음, dur 없으면 전투 끝까지)
  *             'mana'   {amount | full:true}     'summon' {unit: summons id, max}     'scale' {stat, max} (on:'always')
  *             'revive' {hpRatio} (on:'death' 자신 / on:'allyDying' 그 아군)     'purge' 대상의 버프를 모두 지움
+ *             'board'  {kind:'ooze', count, delay} 소환 보드 흔적 (보스) — combat:board 이벤트만 냄, 보드에 붙이는 건 board-hazards.js
  *     fx      연출: 'slash3' · 'meteor' · 'rally' · 'holyheal' · 'chain' · 'summon' · 'timewarp' · 'guardup' · 'blast' · 'frost' · 'volley'
  */
 App.data=App.data||{};
@@ -121,4 +122,11 @@ App.data.abilities={
   death_nova:{ name:'죽음의 파동', icon:'☠', tags:['passive','aoe','cc'], desc:'7초마다 주변 2칸의 적에게 공격력 ×1 피해 + 2초 동안 40% 둔화',
     on:'every', value:7, effects:[{effect:'damage', target:'foesNear', radius:2, mul:1.0, impact:'dark', fx:'frost'},
                                   {effect:'status', target:'foesNear', radius:2, status:'slow', mul:0.6, dur:2}] },
+  // ---- 보드 흔적 보스: 부패의 어미 (실험 — docs/drafts/monsters-bosses.md 4.2) ----
+  ooze_spew:{ name:'토사', icon:'🟢', tags:['passive','board'], desc:'9초마다 1.2초 꿀렁인 뒤 소환 보드의 대기 노드 3개에 점액을 뱉음 (점액 노드는 체인에 이어지지 않음 · 모으는 중에 쓰러지면 취소)',
+    on:'every', value:9, effects:[{effect:'board', target:'self', kind:'ooze', count:3, delay:1.2}] },
+  ooze_split1:{ name:'분열', icon:'💧', tags:['passive','summon'], desc:'체력이 처음으로 66% 아래로 떨어지면 작은 점액 2마리가 떨어져 나옴',
+    on:'hpBelow', value:0.66, effects:[{effect:'summon', target:'self', unit:'ooze_small', max:2, fx:'summon'}, {effect:'summon', target:'self', unit:'ooze_small', max:2}] },
+  ooze_split2:{ name:'분열', icon:'💧', tags:['passive','summon'], desc:'체력이 처음으로 33% 아래로 떨어지면 작은 점액 2마리가 더 떨어져 나옴',
+    on:'hpBelow', value:0.33, effects:[{effect:'summon', target:'self', unit:'ooze_small', max:4, fx:'summon'}, {effect:'summon', target:'self', unit:'ooze_small', max:4}] },
 };

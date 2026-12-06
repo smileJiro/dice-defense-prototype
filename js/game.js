@@ -40,10 +40,11 @@
     get levelDef(){ return this.level!=null && App.enemies ? App.enemies.LEVELS[this.level] : null; }
     get title(){ return this.type==='shop' ? '상점' : (this.levelDef ? this.levelDef.name : NAME[this.type]); }
   }
+  const pickLv=i=>App.enemies && App.enemies.pick ? App.enemies.pick(i) : i; // 보스 풀: 교체 후보가 있으면 무작위 (enemies.js)
   class Run {
     constructor(rounds=ROUNDS, layout=ROUND_LAYOUT){
       this.stages=[]; let lv=0;
-      for(let r=1;r<=rounds;r++) layout.forEach((type,i)=>this.stages.push(new Stage(r, i+1, type, type==='shop' ? null : lv++)));
+      for(let r=1;r<=rounds;r++) layout.forEach((type,i)=>this.stages.push(new Stage(r, i+1, type, type==='shop' ? null : pickLv(lv++))));
       this.idx=0; this.gold=START_GOLD; this.hp=BASE_HP; this.phase='prep';
     }
     get current(){ return this.stages[this.idx]; }

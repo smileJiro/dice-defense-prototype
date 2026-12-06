@@ -34,7 +34,7 @@
     { round:2, name:'주술사의 고블린 떼', scale:3.96, desc:'고블린 여섯이 밀고 들어오고 뒤에서 주술사가 회복', more:[{goblin:6, shaman:1}, {goblin:5, wolf:2}], units:[['goblin',0,0],['goblin',0,1],['goblin',0,2],['goblin',0,3],['goblin',0,4],['goblin',1,2],['shaman',2,2]] }, // (새 적 — 다시 맞춰야 함)
     { round:2, name:'불꽃 의식', scale:4.44, desc:'광신도 다섯의 불꽃 세례', more:[{goblin:2, cultist:3}, {cultist:3, skeleton:2}], units:[['goblin',0,1],['goblin',0,3],['cultist',1,0],['cultist',1,2],['cultist',1,4],['cultist',2,1],['cultist',2,3]] },
     { round:2, name:'총공세', scale:3.64, desc:'적군 영역을 가득 채운 총공세', more:[{goblin:4, cultist:2, skeleton:2}, {goblin:4, skeleton:3}], units:[['goblin',0,0],['goblin',0,1],['goblin',0,2],['goblin',0,3],['goblin',0,4],['cultist',1,1],['cultist',1,3],['skeleton',2,0],['skeleton',2,2],['skeleton',2,4]] },
-    { round:2, name:'돌 골렘', scale:5.98, hpMul:0.35, atkMul:1.51, boss:true, desc:'돌 골렘이 앞줄을 막고, 주술사 둘이 뒤에서 회복 · 광신도가 불꽃', gap:18, more:[{goblin:3, cultist:2}, {wolf:3, shaman:1}], units:[['golem',0,1],['goblin',0,0],['goblin',0,3],['goblin',0,4],['shaman',2,0],['shaman',2,4],['cultist',2,2]] }, // (새 보스 — 다시 맞춰야 함)
+    { round:2, name:'돌 골렘', alts:[18], scale:5.98, hpMul:0.35, atkMul:1.51, boss:true, desc:'돌 골렘이 앞줄을 막고, 주술사 둘이 뒤에서 회복 · 광신도가 불꽃', gap:18, more:[{goblin:3, cultist:2}, {wolf:3, shaman:1}], units:[['golem',0,1],['goblin',0,0],['goblin',0,3],['goblin',0,4],['shaman',2,0],['shaman',2,4],['cultist',2,2]] }, // (새 보스 — 다시 맞춰야 함)
     // ---- 라운드 3 ----
     { round:3, name:'정예 습격', scale:5.28, desc:'고블린 셋·광신도 둘·궁수 셋의 균형 잡힌 부대', more:[{goblin:3, cultist:2, skeleton:3}, {goblin:4, skeleton:3}, {cultist:3, skeleton:3}], units:[['goblin',0,0],['goblin',0,2],['goblin',0,4],['cultist',1,1],['cultist',1,3],['skeleton',2,0],['skeleton',2,2],['skeleton',2,4]] },
     { round:3, name:'철벽', scale:7.38, hpMul:0.6, desc:'고블린 여덟 겹의 벽 뒤에 궁수 둘', more:[{goblin:6, skeleton:3}, {goblin:8}, {skeleton:5}], units:[['goblin',0,0],['goblin',0,1],['goblin',0,2],['goblin',0,3],['goblin',0,4],['goblin',1,0],['goblin',1,2],['goblin',1,4],['skeleton',2,1],['skeleton',2,3]] },
@@ -42,6 +42,8 @@
     { round:3, name:'광란의 의식', scale:6.1, desc:'광신도 다섯이 한 줄로 늘어서 불꽃', more:[{cultist:4, skeleton:3}, {cultist:5, goblin:3}, {cultist:4, goblin:4}], units:[['goblin',0,0],['goblin',0,2],['goblin',0,4],['cultist',1,0],['cultist',1,1],['cultist',1,2],['cultist',1,3],['cultist',1,4],['skeleton',2,2]] },
     { round:3, name:'최후의 공세', scale:6.33, hpMul:0.6, desc:'적군 영역 15칸을 모두 채운 대군', more:[{goblin:5, skeleton:4, cultist:3}, {goblin:5, skeleton:3, cultist:3}, {goblin:6, skeleton:4}, {cultist:5, skeleton:5}], units:[['goblin',0,0],['goblin',0,1],['goblin',0,2],['goblin',0,3],['goblin',0,4],['skeleton',1,0],['cultist',1,1],['skeleton',1,2],['cultist',1,3],['skeleton',1,4],['skeleton',2,0],['cultist',2,1],['skeleton',2,2],['cultist',2,3],['skeleton',2,4]] },
     { round:3, name:'리치 왕', scale:6.98, hpMul:0.35, atkMul:1.83, boss:true, desc:'최종 보스 — 리치가 뒤에서 어둠의 구체와 죽음의 파동, 오크 대장이 앞을 막고 해골 궁수·광신도가 받침', gap:18, more:[{goblin:4, skeleton:3, wolf:2}, {orcboss:1, shaman:2}, {skeleton:4, cultist:3}], units:[['lich',1,1],['orcboss',0,3],['goblin',0,0],['goblin',0,1],['cultist',2,0],['skeleton',2,3],['skeleton',2,4]] }, // (새 최종 보스 — 다시 맞춰야 함)
+    // ---- 보스 교체 후보 (alt: 대신할 레벨 번호 — 판을 시작할 때 원래 레벨과 후보 중 무작위 1, game.js Run) ----
+    { round:2, name:'부패의 어미', alt:11, scale:5.98, hpMul:0.35, atkMul:1.51, boss:true, desc:'부패의 어미가 앞을 막고 9초마다 소환 보드에 점액을 뱉음 · 고블린이 받치고 주술사가 회복', gap:18, more:[{goblin:3, cultist:2}, {wolf:3, shaman:1}], units:[['ooze',0,1],['goblin',0,0],['goblin',0,3],['goblin',0,4],['shaman',2,2],['cultist',2,0]] }, // (새 보스 — 배율은 골렘 그대로, 다시 맞춰야 함)
   ];
   App.enemies={ get ENEMIES(){ return App.units.data().enemies; }, LEVELS }; // ENEMIES: 예전 이름 (데이터 그대로)
   let level=0; try{ const v=+localStorage.getItem('coordDice.level'); if(LEVELS[v]) level=v; }catch(e){}
@@ -90,6 +92,8 @@
   App.enemies.laterWaves=()=>later.map(w=>w.map(p=>({...p}))); // 2 웨이브부터
   App.enemies.waveGap=()=>LEVELS[level].gap;
   App.enemies.wavesOf=wavesOf;
+  // 판을 시작할 때 레벨 i 대신 쓸 레벨: 원래 레벨과 교체 후보(alts) 중 무작위 1 (보스 풀 — docs/drafts/monsters-bosses.md 4.5)
+  App.enemies.pick=(i, rnd=Math.random)=>{ const L=LEVELS[i], c=L && L.alts ? [i, ...L.alts.filter(j=>LEVELS[j])] : [i]; return c[Math.floor(rnd()*c.length)]; };
   App.enemies.refresh=render;                     // 전투가 끝난 뒤 다시 배치
 
   App.onBoot(()=>{

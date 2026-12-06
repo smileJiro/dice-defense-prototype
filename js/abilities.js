@@ -64,6 +64,11 @@
     scale: (f, t, e, ctx, api)=>api.scale(t, {stat:e.stat, max:e.max??1}),
     // 돌진: 대상 바로 옆 빈 자리로 순간 이동 (delay 초 뒤 — 대상이 그새 쓰러졌으면 가장 먼 적에게)
     dash:  (f, t, e, ctx, api)=>later(e, api, ()=>{ if(!f.alive) return; let to=t; if(!to.alive){ ctx.dest=null; to=farthest(f, ctx, api); } if(to) api.dash(f, to, ctx.ability); }),
+    // 소환 보드 흔적 (보스): 엔진은 보드를 만지지 않고 이벤트만 — 모으는 동안 'charge', delay초 뒤 시전자가 살아 있으면 'land' (board-hazards.js가 보드에 붙임)
+    //  {kind:'ooze', count, delay} — 모으는 중에 쓰러지면 취소
+    board: (f, t, e, ctx, api)=>{ const d={src:f, kind:e.kind, count:e.count||1, delay:e.delay||0, ability:ctx.ability};
+      api.emit('combat:board', {...d, stage:'charge'});
+      later(e, api, ()=>{ if(f.alive) api.emit('combat:board', {...d, stage:'land'}); }); },
   };
 
   // ---- Ability: 능력 하나의 정의 (데이터를 감싸는 클래스. 특수 능력은 상속해서 canActivate·activate를 바꿈) ----

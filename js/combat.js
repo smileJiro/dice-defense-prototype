@@ -236,6 +236,8 @@
       for(let r=0;r<S.rows;r++) for(let c=0;c<S.cols;c++){ if(S.occ.has(key(c,r))) continue; const d=Math.max(Math.abs(c-src.c), Math.abs(r-src.r))+(src.side==='ally'?-c*0.01:c*0.01); if(d<bd){ bd=d; best={c,r}; } }
       if(!best) return;
       const s={...D.statsAt(src.ref.tier||1)}; // 소환수 능력치 = 시전자 단계 줄 (엑셀 Summon 시트)
+      // ofOwner {hp, atk}: 시전자 능력치의 비율 (적 보스의 분열체처럼 스테이지 배율을 따라가야 하는 소환수) — 체력은 Fighter가 hpMul을 다시 곱하므로 나눠 둠
+      const oo=D.d && D.d.ofOwner; if(oo){ if(oo.hp) s.hp=src.maxHp*oo.hp/rule('hpMul'); if(oo.atk) s.atk=src.b.atk*oo.atk; }
       const f=new Fighter(src.side, s, {c:best.c, r:best.r, w:1}, {summon:id, name:D.name, ico:D.ico, color:D.color, tier:src.ref.tier||1, owner:src}, D, D.abilities);
       f.owner=src; occupy(f, f.c, f.r); S.fs.push(f);
       emit('combat:spawn', {f, src});

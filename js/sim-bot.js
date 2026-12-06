@@ -16,7 +16,7 @@
   function cfg(){
     const G=App.game || {};
     return { cost:(G.COST && G.COST.summon) || 3, startGold:10, stageGold:(G.STAGE_GOLD)||10, baseHp:20, skipGold:3, relicSkipGold:8, layout:(G.ROUND_LAYOUT)||['battle','battle','battle','shop','battle','battle','boss'],
-      levels:App.enemies.LEVELS.map((L,i)=>i), dims:(App.battle && App.battle.dims()) || {cols:11, rows:5, ally:11}, reshuffle:App.deck.RESHUFFLE_AT };
+      levels:App.enemies.LEVELS.map((L,i)=>i).filter(i=>App.enemies.LEVELS[i].alt==null), /* 보스 교체 후보는 따로 */ dims:(App.battle && App.battle.dims()) || {cols:11, rows:5, ally:11}, reshuffle:App.deck.RESHUFFLE_AT };
   }
 
   // ---- 덱 (보드 + 소진 상태) ----
