@@ -123,8 +123,8 @@ App.data.abilities={
     on:'every', value:7, effects:[{effect:'damage', target:'foesNear', radius:2, mul:1.0, impact:'dark', fx:'frost'},
                                   {effect:'status', target:'foesNear', radius:2, status:'slow', mul:0.6, dur:2}] },
   // ---- 보드 흔적 보스: 부패의 어미 (실험 — docs/drafts/monsters-bosses.md 4.2) ----
-  ooze_spew:{ name:'토사', icon:'🟢', tags:['passive','board'], desc:'9초마다 1.2초 꿀렁인 뒤 소환 보드의 대기 노드 3개에 점액을 뱉음 (점액 노드는 체인에 이어지지 않음 · 모으는 중에 쓰러지면 취소)',
-    on:'every', value:9, effects:[{effect:'board', target:'self', kind:'ooze', count:3, delay:1.2}] },
+  ooze_spew:{ name:'토사', icon:'🟢', tags:['passive','board'], desc:'11초마다 1.2초 꿀렁인 뒤 소환 보드의 대기 노드 3개에 점액을 뱉음 (점액 노드는 체인에 이어지지 않음 · 모으는 중에 쓰러지면 취소)',
+    on:'every', value:11, effects:[{effect:'board', target:'self', kind:'ooze', count:3, delay:1.2}] },
   ooze_split1:{ name:'분열', icon:'💧', tags:['passive','summon'], desc:'체력이 처음으로 66% 아래로 떨어지면 작은 점액 2마리가 떨어져 나옴',
     on:'hpBelow', value:0.66, effects:[{effect:'summon', target:'self', unit:'ooze_small', max:2, fx:'summon'}, {effect:'summon', target:'self', unit:'ooze_small', max:2}] },
   ooze_split2:{ name:'분열', icon:'💧', tags:['passive','summon'], desc:'체력이 처음으로 33% 아래로 떨어지면 작은 점액 2마리가 더 떨어져 나옴',
