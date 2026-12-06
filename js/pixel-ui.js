@@ -66,7 +66,19 @@ ${st(':disabled')}{${src(name+'_d')}color:${P[4]}!important;opacity:1!important;
     const pxi=parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--pxi'))||1, C=(App.board && App.board.geo && App.board.geo.CELL)||56;
     document.documentElement.style.setProperty('--boardIco', Math.max(1, Math.floor(C*0.55/(16*pxi))));
   }
-  scale(); App.on('ui:scale', ()=>requestAnimationFrame(boardIco)); App.onBoot(()=>requestAnimationFrame(boardIco));
+  // 보드 좌표 맞추기: 픽셀 테마가 칸 사이 간격을 1 아트 px로 줄이므로, board.js의 geo(GAP · PITCH)와 행·열 머리표 위치를
+  // 실제 간격에 다시 맞춤 — 체인 테두리 · 행·열 영역 박스 · 배지가 모두 geo로 위치를 잡음
+  function syncGeo(){
+    const B=App.board, b=document.getElementById('board'); if(!B || !B.geo || !b) return;
+    const g=B.geo, gap=parseFloat(getComputedStyle(b).columnGap); if(!(gap>=0)) return;
+    g.GAP=gap; g.PITCH=g.CELL+gap;
+    for(let i=0;i<B.N;i++){
+      const ch=document.getElementById('ch'+(i+1)), rh=document.getElementById('rh'+(i+1));
+      if(ch) ch.style.left=(g.OX+i*g.PITCH)+'px'; if(rh) rh.style.top=(g.OY+i*g.PITCH)+'px';
+    }
+  }
+  const relayout=()=>requestAnimationFrame(()=>{ boardIco(); syncGeo(); });
+  scale(); App.on('ui:scale', relayout); App.onBoot(relayout);
   App.on('ui:scale', scale);
 
   App.injectCSS(`
