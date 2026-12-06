@@ -63,6 +63,32 @@ App.data.balanceTargets={
   },
   carryCap:0.60,  // 표준 팀에서 한 유닛의 피해 비중 상한 (넘으면 혼자 다 하는 구조)
 
+  // ---- 직군 태그 → 스탯 경향 (docs/design/13-tags.md · targets.md 17장) — App.sim.tagCheck()가 이 값으로 판정 ----
+  //  ~Rel = 기준 대비 배율 — 아군·소환수: 같은 단계의 단계 기초(엑셀 Tier, 직군 추가 전) · 적: 일반 = 고블린, 에픽 = 오크 대장
+  //   hpRel 체력 · dpsRel 초당 피해(공격력 × 공격 속도). 그 밖(def 방어 · mana 최대 마나 · aspd · range · heal)은 값 그대로
+  //  'a+b' = 두 태그를 다 가질 때만. [최소, 최대]
+  tagBands:{
+    ally:{
+      melee:{ hpRel:[1.4, 99], range:[1, 1] },
+      ranged:{ hpRel:[0, 0.85], def:[0, 5], range:[3, 99] },
+      'ranged+dealer':{ hpRel:[0, 0.7] },
+      tank:{ hpRel:[1.5, 99], def:[18, 999] },
+      dealer:{ dpsRel:[1.0, 99] },
+      support:{ dpsRel:[0, 0.6] },
+      control:{ dpsRel:[0, 1.4] },
+      assassin:{ hpRel:[0, 1.6], dpsRel:[1.5, 99] },
+      quick:{ mana:[1, 60] }, burst:{ mana:[100, 9999] },
+      rapid:{ aspd:[1.5, 99] }, sniper:{ range:[5, 99] }, heal:{ heal:[1, 1e9] },
+    },
+    enemy:{
+      melee:{ range:[1, 1] },
+      ranged:{ hpRel:[0, 0.6], def:[0, 5], range:[3, 99] },
+      tank:{ hpRel:[1.0, 99], def:[30, 999] },
+      dealer:{ dpsRel:[0.8, 99] }, support:{ dpsRel:[0, 0.6] },
+      assassin:{ hpRel:[0, 0.8], dpsRel:[1.2, 99] }, rapid:{ aspd:[1.5, 99] },
+    },
+  },
+
   // ---- L7 메타 건강 (S2 · S7) ----
   meta:{ diversity:0.75, topJobShare:0.40, dominance:0.20, dominanceWin:0.70 },
 

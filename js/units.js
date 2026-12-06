@@ -11,6 +11,7 @@
  *                     grant(u, abilityId, source) · revoke(u, abilityId)   ← 아이템이 유닛에 능력을 붙이는 자리
  *                     set(path, value), get(path), patch(), defaults(), applyPatch(p), resetAll(), reset(path) }
  *        attributes() → 엑셀 능력치 정보 {source, generated, missing, unknown}
+ *        tags() → 직군 태그 사전 {id: {name, axis, desc}} · tagNames(def) → 그 직업·적의 태그 이름 목록 (예: ['원거리','딜러','광역'])
  *  필요: App.data.units (data/units.js) · App.data.attributes (data/attributes.js — 엑셀에서 만든 능력치) · App.data.abilities (data/abilities.js) */
 (()=>{
   const KEY='coordDice.balance', V='︎'; // V: 아이콘을 컬러 이모지가 아닌 글자 모양으로
@@ -63,6 +64,7 @@
     get attack(){ return this.d.attack || DEF_ATK; }
     get abilities(){ return this.d.abilities || []; }
     get castType(){ return this.d.castType || null; } // 스킬 사용 유형: many · normal · burst (마나 어빌리티 있는 직업)
+    get tags(){ return this.d.tags || []; } // 직군 태그 id 목록 (data/units.js tags — 스탯 경향의 기준, docs/design/13-tags.md)
     children(){ return jobs().filter(j=>j.parent===this.id); }
   }
   class EnemyDef{
@@ -73,6 +75,7 @@
     get stats(){ const s=this.d.stats||{}; return s[1] && typeof s[1]==='object' ? s[1] : s; } statsAt(tier){ const s=this.d.stats||{}; return s[tier] || this.stats; }
     get attack(){ return this.d.attack || DEF_ATK; } get abilities(){ return this.d.abilities || []; }
     get ico(){ return this.d.ico || ''; } get color(){ return this.d.color || ''; }
+    get tags(){ return this.d.tags || []; }
   }
   const DEF_ATK={kind:'melee', fx:'slash', impact:'hit'};
   const STAT_KEYS=['hp','atk','def','aspd','range','heal'];
@@ -129,5 +132,6 @@
   try{ const s=localStorage.getItem(KEY); if(s) merge(D, JSON.parse(s)); }catch(e){ console.warn('밸런스 변경분을 읽지 못했어요', e); }
 
   App.units={ Job, EnemyDef, Unit, make, job, jobs, enemy, enemies, summon, summons, grant, revoke, rules:()=>D.rules, children,
-    get, set, reset, patch, defaults:()=>DEF, applyPatch, resetAll, data:()=>D, attributes:()=>attr };
+    get, set, reset, patch, defaults:()=>DEF, applyPatch, resetAll, data:()=>D, attributes:()=>attr,
+    tags:()=>D.tags||{}, tagNames:def=>((def && def.tags)||[]).map(t=>((D.tags||{})[t]||{}).name||t) };
 })();
